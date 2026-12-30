@@ -1,0 +1,11 @@
+// 임무 평가. 되도록 살려서 잡을수록 높다.
+import type { World } from "./world";
+export interface Score { grade: string; points: number; rows: [string, string, number][] }
+export function score(w: World): Score {
+  const s = w.stats, sus = w.actors.filter((a) => a.side === "sus").length, civ = w.actors.filter((a) => a.side === "civ").length, done = w.phase === "clear", rows: Score["rows"] = [];
+  const add = (n: string, v: string, p: number) => rows.push([n, v, p]);
+  add("임무 완료", done ? "성공" : "실패", done ? 40 : 0); add("체포", `${s.arrests} / ${sus}`, Math.round((s.arrests / Math.max(1, sus)) * 30)); add("제압 (중상)", `${s.downs}`, Math.round((s.downs / Math.max(1, sus)) * 18)); add("사살", `${s.kills}`, Math.round((s.kills / Math.max(1, sus)) * 10)); add("민간인 구조", `${s.civSafe} / ${civ}`, Math.round((s.civSafe / Math.max(1, civ)) * 30));
+  if (s.civDead) add("민간인 사망", `${s.civDead}`, -40 * s.civDead); if (s.civHurt) add("민간인을 맞힘", `${s.civHurt}`, -10 * s.civHurt); if (s.bad) add("부당한 사격", `${s.bad}`, -15 * s.bad); if (s.mates) add("대원 부상", `${s.mates}`, -8 * s.mates);
+  const points = Math.max(0, Math.min(100, rows.reduce((a, r) => a + r[2], 0)));
+  return { points, rows, grade: !done ? "F" : points >= 95 ? "S" : points >= 85 ? "A" : points >= 72 ? "B" : points >= 55 ? "C" : "D" };
+}

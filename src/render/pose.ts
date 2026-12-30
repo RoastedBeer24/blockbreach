@@ -1,0 +1,73 @@
+// 사람의 동작. 뼈를 직접 움직인다: 발은 디딘 자리에서 거꾸로 셈하고, 두 손은 총을 쥔 자리를 따라간다.
+import * as THREE from "three";
+import { JOINTS } from "../art/model/people";
+import { POINTS } from "../art/model/guns";
+import { clamp, damp, wrap } from "../sim/math";
+import type { Actor } from "../sim/world";
+
+const U = 1 / 16, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), DOWN = V(0, -1, 0);
+const THIGH = 6.4 * U, SHIN = 6.2 * U, ARM = 4.6 * U, FORE = 5.6 * U, SHOULDER = V(3.9 * U, 7.2 * U, 0.2 * U);
+export class Rig {
+  readonly root = new THREE.Object3D(); private b: Record<string, THREE.Object3D> = {}; private at: THREE.Vector3[]; readonly mats: THREE.Matrix4[]; readonly gun = new THREE.Matrix4(); gunOn = false; readonly head = V();
+  private s = { crouch: 0, kneel: 0, hands: 0, cuff: 0, cower: 0, ready: 0, run: 0, amp: 0, fall: 0, stun: 0, dx: 0, dz: -1, y: 0, first: true, roll: 0 };
+  constructor() {
+    this.at = JOINTS.map((j) => V(...j.pivot).multiplyScalar(U));
+    JOINTS.forEach((j, i) => { const o = new THREE.Object3D(); o.rotation.order = "YXZ"; o.position.copy(this.at[i]); if (j.parent) o.position.sub(this.at[JOINTS.findIndex((q) => q.name === j.parent)]); (j.parent ? this.b[j.parent] : this.root).add(o); this.b[j.name] = o; });
+    this.mats = JOINTS.map(() => new THREE.Matrix4());
+  }
+  private leg(side: "R" | "L", hipY: number, x: number, y: number, z: number, toe = 0): void {
+    // 엉덩이에서 발목까지. 무릎은 앞(-Z)으로 굽는다
+    const sx = side === "R" ? 1 : -1, hx = 1.75 * U * sx, dx = x - hx, dy = y - hipY, h = Math.min(Math.hypot(dy, z), THIGH + SHIN - 0.004), a = Math.atan2(-z, -dy), c = (THIGH * THIGH + h * h - SHIN * SHIN) / (2 * THIGH * h), k = Math.acos(clamp(c, -1, 1)), e = Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - h * h) / (2 * THIGH * SHIN), -1, 1));
+    this.b[`leg${side}`].rotation.set(a + k, 0, clamp(dx / Math.max(0.3, h), -0.6, 0.6)); this.b[`shin${side}`].rotation.set(-(Math.PI - e), 0, 0); this.b[`foot${side}`].rotation.set(-(a + k) + (Math.PI - e) + toe, 0, 0);
+  }
+  private tmp = { a: V(), b: V(), c: V(), d: V(), q: Q(), r: Q(), m: new THREE.Matrix4() };
+  /** 손을 target(가슴 뼈의 좌표)으로 뻗는다. pole은 팔꿈치가 향하는 쪽. */
+  private arm(side: "R" | "L", target: THREE.Vector3, pole: THREE.Vector3): void {
+    const { a, b, c, d, q, r } = this.tmp, S = a.copy(SHOULDER); if (side === "L") S.x *= -1; b.copy(target).sub(S); const L = Math.min(b.length(), ARM + FORE - 0.003); b.normalize();
+    const cos = clamp((ARM * ARM + L * L - FORE * FORE) / (2 * ARM * L), -1, 1), sin = Math.sqrt(1 - cos * cos); c.copy(pole).addScaledVector(b, -pole.dot(b)).normalize();
+    d.copy(b).multiplyScalar(cos).addScaledVector(c, sin); q.setFromUnitVectors(DOWN, d); this.b[`arm${side}`].quaternion.copy(q);
+    const elbow = d.multiplyScalar(ARM), f = c.copy(b).multiplyScalar(L).sub(elbow).normalize(); r.copy(q).invert(); f.applyQuaternion(r); this.b[`fore${side}`].quaternion.setFromUnitVectors(DOWN, f);
+  }
+  update(a: Actor, x: number, y: number, z: number, t: number, dt: number, gun: string | null): void {
+    const s = this.s, b = this.b, D = (k: "crouch" | "kneel" | "hands" | "cuff" | "cower" | "ready" | "run" | "amp" | "stun", to: number, r = 9) => (s[k] = s.first ? to : damp(s[k], to, r, dt)), dead = a.pose === "dead" || a.pose === "down";
+    const sp = Math.hypot(a.vx, a.vz), P = gun ? POINTS[gun] : null;
+    D("crouch", a.crouch); D("kneel", a.pose === "kneel" || a.pose === "cuffed" || a.pose === "cower" ? 1 : 0, 7); D("hands", a.pose === "hands" || a.pose === "kneel" ? 1 : 0, 8); D("cuff", a.pose === "cuffed" ? 1 : 0, 7); D("cower", a.pose === "cower" ? 1 : 0, 7); D("ready", a.aiming && !a.run ? 1 : 0, 10); D("run", clamp((sp - 2.8) / 1.4, 0, 1)); D("amp", clamp(sp / 2.4, 0, 1.15), 11); D("stun", a.stun > 0.3 && !dead ? 1 : 0, 9); s.y = s.first || Math.abs(y - s.y) > 0.6 ? y : damp(s.y, y, 14, dt);
+    if (sp > 0.25) { const c = Math.cos(a.yaw), n = Math.sin(a.yaw), lx = (a.vx * c - a.vz * n) / sp, lz = (a.vx * n + a.vz * c) / sp; s.dx = damp(s.dx, lx, 10, dt); s.dz = damp(s.dz, lz, 10, dt); }
+    s.first = false; s.fall = dead ? Math.min(1, s.fall + dt / 0.55) : 0; const f = s.fall * s.fall * (3 - 2 * s.fall), up = 1 - f;
+    // 걸음: 발은 땅을 딛는 동안 몸과 반대로 흐른다
+    const stride = 0.3 + s.run * 0.24, ph = (a.dist / (stride * 2.35)) * Math.PI, amp = Math.min(1, s.amp) * stride * up * (1 - s.kneel), breath = Math.sin(t * 1.7 + a.id) * 0.004;
+    const low = Math.max(s.crouch * 0.3, 0), hipY = (0.872 - low - s.run * 0.03 - Math.abs(Math.sin(ph)) * 0.025 * s.amp) * (1 - s.kneel) + 0.5 * s.kneel - s.cower * 0.05;
+    this.root.position.set(x, s.y, z); this.root.rotation.set(0, a.yaw, 0, "YXZ");
+    const hip = b.hips; hip.position.set(0, hipY + 0.028, 0); hip.rotation.set(0, 0, Math.sin(ph) * 0.03 * s.amp);
+    for (const sd of ["R", "L"] as const) {
+      const g = sd === "R" ? 1 : -1, p = ph + (sd === "R" ? 0 : Math.PI), sw = Math.sin(p), lift = Math.max(0, Math.cos(p)) * (0.09 + s.run * 0.1) * Math.min(1, s.amp) * up;
+      const stand = { x: g * 0.125, z: sd === "R" ? 0.06 + s.crouch * 0.12 : -0.05 - s.crouch * 0.14 }, kx = g * 0.12, kz = 0.3;
+      this.leg(sd, hipY, (stand.x + s.dx * sw * amp) * (1 - s.kneel) + kx * s.kneel, (0.09 + lift) * (1 - s.kneel) + 0.1 * s.kneel, (stand.z + s.dz * sw * amp) * (1 - s.kneel) + kz * s.kneel, s.kneel * -0.9);
+    }
+    // 상체
+    const pitch = a.pitch * (1 - s.kneel), lean = -a.lean * 0.34, hit = a.hit * 0.22, sn = Math.sin(a.hitDir - a.yaw), cs = Math.cos(a.hitDir - a.yaw);
+    b.spine.position.set(0, 1 * U + breath, 0); b.spine.rotation.set(-0.06 - s.run * 0.2 - s.crouch * 0.16 + pitch * 0.3 - s.cower * 0.75 - s.stun * 0.35 + hit * cs, 0, lean - hit * sn * 0.7);
+    b.head.rotation.set(pitch * 0.55 + s.crouch * 0.12 + s.run * 0.14 - s.cower * 0.35 - s.cuff * 0.35 - s.stun * 0.2, 0, -lean * 0.4);
+    // 팔: 가슴 뼈의 좌표에서 목표를 잡는다 (가슴 뼈의 축은 높이 15.4)
+    const { a: _a } = this.tmp; void _a; const T = V(), EL = V(-0.5, -1, 0.35), ER = V(0.55, -1, 0.35), free = 1 - Math.max(s.hands, s.cuff, s.cower, s.stun, f); this.gunOn = !!P && free > 0.4;
+    if (P && !dead) {
+      // 쥔 자리: 겨눌 때는 눈앞, 아니면 가슴 아래로 늘어뜨린다
+      const long = !P.pistol, r = s.ready, hold = long ? V(0.075, 0.44 + r * 0.075, -0.17 - r * 0.03) : V(0.03 + (1 - r) * 0.05, 0.2 + r * 0.33, -0.27 - r * 0.13), tilt = (1 - r) * (long ? -0.55 : -0.7) - s.run * 0.25, rl = a.reload > 0 ? Math.sin(t * 7) * 0.05 : 0;
+      const kick = clamp(1 - (t - 0) * 0, 0, 1) * a.kickP * 0.6, e = new THREE.Euler(tilt + pitch * 0.62 + s.crouch * 0.1 + s.run * 0.05 + kick * 0.5 + 0.06 + rl, (1 - r) * (long ? 0.62 : 0.3), (1 - r) * 0.12, "YXZ"), q = Q().setFromEuler(e); hold.z += a.kickP * 0.9; hold.y += pitch * 0.12;
+      this.tmp.m.compose(hold, q, V(1, 1, 1)); this.arm("R", T.set(0.01, -0.02, 0.045).applyMatrix4(this.tmp.m), ER);
+      const l = P.left[1] < -30 ? V(-0.22, 0.05, -0.18) : a.reload > 0 && P.mag ? V(P.mag[0] * 0.01, P.mag[1] * 0.01 - 0.1 + Math.sin(t * 7) * 0.08, P.mag[2] * 0.01).applyMatrix4(this.tmp.m) : V(P.left[0] * 0.01 - 0.01, P.left[1] * 0.01 - 0.03, P.left[2] * 0.01 + (long ? 0.03 : 0)).applyMatrix4(this.tmp.m); this.arm("L", l, EL);
+      this.gun.copy(this.tmp.m);
+    } else {
+      const sw = Math.sin(ph) * 0.24 * s.amp, m = (sx: number) => { const k = V(sx * 0.27, -0.13 + Math.abs(sw) * 0.05, -0.04 + (sx > 0 ? sw : -sw)); k.lerp(V(sx * 0.33, 0.86, -0.12), s.hands * (1 - s.kneel)); k.lerp(V(sx * 0.13, 0.76, 0.13), s.hands * s.kneel); k.lerp(V(sx * 0.05, 0.0, 0.24), s.cuff); k.lerp(V(sx * 0.15, 0.72, -0.1), s.cower); k.lerp(V(sx * 0.12, 0.68, -0.2), s.stun); if (f) k.lerp(V(sx * (0.42 + 0.06 * (a.id % 3)), sx > 0 ? 0.62 : 0.1, -0.02 + (a.fall ? 0.06 : 0)), f); return k; };
+      const out = s.hands || s.cower ? 1.2 : 0.4; this.arm("R", m(1), V(out, s.hands > 0.5 ? 0.1 : -0.6, s.cuff > 0.5 ? 0.3 : 0.6)); this.arm("L", m(-1), V(-out, s.hands > 0.5 ? 0.1 : -0.6, s.cuff > 0.5 ? 0.3 : 0.6));
+    }
+    if (f > 0) {
+      // 쓰러진다: 맞은 쪽에 따라 뒤로 눕거나 앞으로 엎어진다. 몸의 가운데가 선 자리에 오게 당긴다
+      const dir = a.fall ? -1 : 1; this.root.rotation.set(dir * (Math.PI / 2) * f, a.yaw, Math.sin(a.id * 3) * 0.15 * f, "YXZ"); const n = Math.sin(a.yaw), c = Math.cos(a.yaw); this.root.position.x += -dir * n * 0.85 * f; this.root.position.z += -dir * c * 0.85 * f; this.root.position.y += 0.15 * f + Math.sin(f * Math.PI) * 0.12;
+      b.legR.rotation.x = 0.35 * f + b.legR.rotation.x * up; b.shinR.rotation.x = -0.6 * f + b.shinR.rotation.x * up; b.legL.rotation.x = 0.08 * f + b.legL.rotation.x * up; b.shinL.rotation.x = -0.15 * f + b.shinL.rotation.x * up; b.legL.rotation.z = -0.14 * f; b.legR.rotation.z = 0.12 * f; b.head.rotation.y = 0.5 * f * (a.id % 2 ? 1 : -1); hip.position.y = hipY * up + 0.875 * f + 0.028; b.footR.rotation.x = b.footL.rotation.x = -0.4 * f;
+    } else b.head.rotation.y = 0;
+    this.root.updateMatrixWorld(true);
+    JOINTS.forEach((j, i) => this.mats[i].copy(b[j.name].matrixWorld).multiply(this.tmp.m.makeTranslation(-this.at[i].x, -this.at[i].y, -this.at[i].z)));
+    this.gun.premultiply(b.spine.matrixWorld); this.head.setFromMatrixPosition(b.head.matrixWorld); void wrap;
+  }
+}

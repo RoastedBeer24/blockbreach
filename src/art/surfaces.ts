@@ -1,0 +1,62 @@
+// 벽과 바닥의 무늬. 한 장이 4미터 x 4미터, 1미터에 64픽셀. pixelfx의 잡음으로 결을 낸다.
+// 벽은 아래에서 위로 한 번만 놓이므로 걸레받이와 몰딩까지 한 장에 그린다.
+import { rand, tileFbm } from "pixelfx";
+type C3 = [number, number, number];
+const N = 256, K = 64;
+const h = (s: string): C3 => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+const mul = (c: C3, k: number): C3 => [c[0] * k, c[1] * k, c[2] * k];
+/** x, y는 픽셀. y는 아래에서 위로 센다. */
+type Tex = (x: number, y: number) => C3;
+const grain = (x: number, y: number, s: number, seed: number) => tileFbm(x / s, y / s, N / s, N / s, seed, 3) - 0.5;
+const stripe = (v: number, n: number) => ((v % n) + n) % n;
+
+const wall = (base: string, o: { trim?: string; pattern?: (x: number, y: number) => number; low?: [number, string]; seed?: number } = {}): Tex => {
+  const c = h(base), t = h(o.trim ?? "#e9e6dc"), lo = o.low && h(o.low[1]);
+  return (x, y) => {
+    // 걸레받이 9픽셀, 천장 몰딩은 2.7미터 바로 아래
+    if (y < 9) return mul(t, y === 8 ? 1.06 : y === 7 ? 0.8 : 0.96 + grain(x, y, 32, 3) * 0.05);
+    if (y >= 167 && y < 173) return mul(t, y === 167 ? 0.78 : y === 172 ? 1.05 : 0.97);
+    if (o.low && y < o.low[0]) { if (y >= o.low[0] - 4) return mul(t, y === o.low[0] - 4 ? 0.76 : y === o.low[0] - 1 ? 1.05 : 0.97); const p = stripe(x, 32), e = Math.min(p, 31 - p, y - 9, o.low[0] - 5 - y); return mul(lo!, e === 3 ? 0.82 : e === 4 ? 1.07 : 1 + grain(x, y, 16, 5) * 0.04); }
+    return mul(c, 1 + grain(x, y, 64, o.seed ?? 1) * 0.1 + (rand(x, y, 4) - 0.5) * 0.025 + (o.pattern?.(x, y) ?? 0));
+  };
+};
+const tiles = (base: string, line: string, w: number, hh: number, o: { vary?: number; bond?: boolean; alt?: string } = {}): Tex => {
+  const c = h(base), l = h(line), a = o.alt ? h(o.alt) : c;
+  return (x, y) => { const r = Math.floor(y / hh), X = o.bond && r % 2 ? x + w / 2 : x, i = Math.floor(X / w), u = stripe(X, w), v = stripe(y, hh); if (u === 0 || v === 0) return mul(l, 1 + (rand(x, y, 2) - 0.5) * 0.06); const k = 1 + (rand(i % (N / w), r, 9) - 0.5) * (o.vary ?? 0.08) + (u === 1 || v === hh - 1 ? 0.06 : u === w - 1 || v === 1 ? -0.07 : 0) + grain(x, y, 32, 6) * 0.05; return mul((i + r) & 1 ? a : c, k); };
+};
+const planks = (pal: string[], w: number, len: number): Tex => {
+  const P = pal.map(h);
+  return (x, y) => { const i = Math.floor(x / w), off = Math.floor(rand(i, 3) * len), j = Math.floor(stripe(y + off, N) / len), u = stripe(x, w), v = stripe(y + off, len), c = P[Math.floor(rand(i, j, 7) * P.length)]; if (u === 0 || v === 0) return mul(c, 0.62); const g = Math.sin((u + grain(x, y, 64, 11 + i) * 14) * 1.5) * 0.035 + grain(x * 4, y, 32, 12) * 0.12; return mul(c, 1 + g + (u === 1 ? 0.06 : 0)); };
+};
+const speck = (base: string, g: number, s: number, dot = 0.06, seed = 1): Tex => { const c = h(base); return (x, y) => mul(c, 1 + grain(x, y, s, seed) * g + (rand(x, y, seed) - 0.5) * dot); };
+
+export const SURFACES: Record<string, Tex> = {
+  wall_cream: wall("#cdbd9d", { low: [62, "#e4decd"] }), wall_sage: wall("#93a488", { seed: 2 }), wall_kitchen: wall("#d8c48f", { seed: 3 }),
+  wall_navy: wall("#48607c", { low: [62, "#8a6644"], trim: "#7a5838", seed: 4 }), wall_rose: wall("#b88f86", { seed: 5, pattern: (x, y) => (stripe(x, 32) < 2 ? 0.07 : 0) + (stripe(x + 16, 32) < 1 ? -0.06 : 0) + (void y, 0) }),
+  wall_sky: wall("#7ea3b8", { seed: 6, pattern: (x, y) => { const a = stripe(x, 64) - 32, b = stripe(y + (Math.floor(x / 64) % 2) * 32, 64) - 32; return Math.abs(a) + Math.abs(b) < 5 ? 0.2 : 0; } }),
+  wall_tile: (() => { const a = tiles("#a9c4c4", "#7f9696", 16, 16), b = wall("#d6dcd8"); return (x, y) => (y < 90 ? a(x, y) : y < 94 ? h("#5d8288") : b(x, y)); })(),
+  wall_raw: (() => { const a = tiles("#9a9a96", "#7d7d79", 32, 16, { bond: true, vary: 0.1 }); return a; })(),
+  wall_office: (() => { const a = wall("#b9bec4", { trim: "#33404f", seed: 7 }); return (x, y) => (y >= 74 && y < 86 ? h(y === 74 || y === 85 ? "#1b2a40" : "#2b4468") : y >= 167 && y < 173 ? a(x, 100) : a(x, y)); })(),
+  brick: tiles("#8a4c3c", "#5b4a44", 16, 8, { bond: true, vary: 0.3 }),
+  siding: (x, y) => { const v = stripe(y, 13), c = h("#b7bdb9"); return mul(c, (v === 0 ? 0.62 : v === 12 ? 1.06 : 0.92 + v * 0.008) + grain(x, y, 64, 3) * 0.08); },
+  stone: tiles("#84827c", "#5f5d58", 32, 16, { bond: true, vary: 0.2 }),
+  floor_oak: planks(["#9a7046", "#a67b4f", "#8d653e", "#a07549", "#94693f"], 10, 88), deck: planks(["#6e5a45", "#776250", "#66523f"], 9, 128),
+  floor_tile: tiles("#c9c5bb", "#8f8b82", 32, 32, { alt: "#b5b0a4", vary: 0.05 }), floor_vinyl: tiles("#8e979c", "#7c8589", 64, 64, { alt: "#868f94", vary: 0.03 }),
+  carpet: (x, y) => mul(h("#8a7a68"), 1 + (rand(x, y, 8) - 0.5) * 0.2 + ((x + y) & 1 ? 0.03 : -0.03) + grain(x, y, 64, 9) * 0.1), carpet_blue: (x, y) => mul(h("#48566a"), 1 + (rand(x, y, 8) - 0.5) * 0.2 + (stripe(x, 32) === 0 || stripe(y, 32) === 0 ? -0.12 : 0)),
+  concrete: (x, y) => mul(h("#8b8a86"), 1 + grain(x, y, 64, 10) * 0.28 + (rand(x, y, 3) - 0.5) * 0.06 + (stripe(x, 128) === 0 || stripe(y, 128) === 0 ? -0.3 : 0)),
+  asphalt: speck("#4b4d52", 0.25, 64, 0.24, 11), path: tiles("#a19d93", "#75716a", 64, 64, { vary: 0.08 }),
+  grass: (x, y) => { const g = grain(x, y, 32, 12) * 0.5 + (rand(x, y, 5) - 0.5) * 0.3; return mul(h("#4c6b38"), 1 + g + (rand(x, y >> 1, 6) > 0.93 ? 0.25 : 0)); },
+  sand: speck("#a08a63", 0.3, 32, 0.18, 13), stripe: () => h("#d8b13a"),
+  ceil: (x, y) => mul(h("#dedbd2"), 1 + grain(x, y, 64, 14) * 0.05 + (rand(x, y, 7) - 0.5) * 0.05), ceil_raw: speck("#77777a", 0.12, 64, 0.05, 15),
+  ceil_panel: (x, y) => { const u = stripe(x, 64), v = stripe(y, 64); return u < 2 || v < 2 ? h("#a9adaf") : mul(h("#d5d6d2"), 1 + (rand(x, y, 6) > 0.94 ? -0.14 : 0) + (u === 2 || v === 2 ? -0.08 : 0)); },
+  trim: (x, y) => mul(h("#e2ddd0"), 0.97 + grain(x, y, 32, 16) * 0.05), stair: planks(["#8a623b", "#7f5934"], 256, 256), rail: (x, y) => mul(h("#e0dacb"), 0.95 + (stripe(x, 16) < 2 ? -0.12 : 0) + (void y, 0)),
+  roof: (x, y) => { const r = Math.floor(y / 12), u = stripe(x + (r % 2) * 8, 16), v = stripe(y, 12); return mul(h("#4a4550"), (u === 0 || v === 0 ? 0.6 : 1) + (rand(Math.floor((x + (r % 2) * 8) / 16), r, 3) - 0.5) * 0.25); },
+};
+export const LAYER: Record<string, number> = Object.fromEntries(Object.keys(SURFACES).map((k, i) => [k, i]));
+/** 모든 무늬를 한 줄로 이은 RGBA. */
+export function paintSurfaces(used: Set<string>): { size: number; depth: number; data: Uint8Array } {
+  const names = Object.keys(SURFACES), data = new Uint8Array(N * N * 4 * names.length);
+  names.forEach((n, l) => { if (!used.has(n)) return; const f = SURFACES[n]; let o = l * N * N * 4; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = f(x, y); data[o++] = Math.min(255, c[0]); data[o++] = Math.min(255, c[1]); data[o++] = Math.min(255, c[2]); data[o++] = 255; } });
+  return { size: N, depth: names.length, data };
+}
+void K;

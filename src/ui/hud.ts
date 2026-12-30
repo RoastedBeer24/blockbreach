@@ -1,0 +1,73 @@
+// 화면 위의 정보. 필요한 것만, 가장자리에.
+import { AMMO, GUNS, VESTS } from "../sim/arms";
+import { clamp } from "../sim/math";
+import type { Stage } from "../render/stage";
+import type { World } from "../sim/world";
+
+export const TEAM = ["#9aa6b4", "#5aa2e8", "#e8b84a"];
+const SLOT = ["주무기", "권총", "테이저", "섬광탄"];
+const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
+export interface WheelItem { label: string; run: () => void }
+export class Hud {
+  readonly el = document.getElementById("hud")!; private $: Record<string, HTMLElement> = {}; private last: Record<string, string> = {}; private subs: { h: string; t: number }[] = []; private notes: { h: string; t: number }[] = []; private tags = new Map<string, HTMLElement>(); private marks: { p: { x: number; y: number; z: number }; t: number; text: string }[] = []; private hits: { el: HTMLElement; t: number }[] = []; private red = 0; private white = 0;
+  wheel: { title: string; items: WheelItem[]; x: number; y: number; pick: number } | null = null; map = false; fps = "";
+  constructor() {
+    this.el.innerHTML = `<div class="abs" id="white"></div><div class="abs" id="hurt"></div><div class="abs" id="low"></div><div class="abs" id="scope" hidden><p><kbd>F</kbd>카메라 빼기</p></div><div class="abs" id="tags"></div><div class="abs" id="cross"></div><div class="abs" id="bar" hidden><b></b></div><div class="abs" id="prompt"></div><div class="abs" id="ammo"></div><div class="abs" id="team"></div><div class="abs" id="body"></div><div class="abs" id="goal"></div><div class="abs" id="note"></div><div class="abs" id="subs"></div><div class="abs" id="wheel"></div><div class="abs" id="map" hidden></div><div class="abs" id="fps"></div>`;
+    for (const e of this.el.querySelectorAll<HTMLElement>("[id]")) this.$[e.id] = e;
+  }
+  private put(id: string, h: string): void { if (this.last[id] !== h) { this.last[id] = h; this.$[id].innerHTML = h; } }
+  say(name: string, color: string, text: string): void { this.subs.push({ h: `<span><b style="color:${color}">${esc(name)}</b>${esc(text)}</span>`, t: 2.2 + text.length * 0.07 }); if (this.subs.length > 3) this.subs.shift(); }
+  note(text: string, t = 2.6): void { if (this.notes.some((n) => n.h === text)) return; this.notes.push({ h: text, t }); if (this.notes.length > 3) this.notes.shift(); }
+  mark(p: { x: number; y: number; z: number }, text: string): void { this.marks = this.marks.filter((m) => m.text !== text); this.marks.push({ p, t: 1.8, text }); }
+  hurt(dir: number, k: number): void { this.red = Math.min(1, this.red + 0.25 + k / 60); const e = document.createElement("div"); e.className = "hitdir"; e.style.transform = `rotate(${(-dir * 180) / Math.PI}deg)`; this.el.append(e); this.hits.push({ el: e, t: 1.1 }); }
+  bang(k: number): void { this.white = Math.max(this.white, Math.min(1, k)); }
+  reset(): void { this.subs = []; this.notes = []; this.marks = []; this.red = this.white = 0; this.wheel = null; for (const e of this.tags.values()) e.remove(); this.tags.clear(); for (const h of this.hits) h.el.remove(); this.hits = []; }
+  update(w: World, st: Stage, dt: number, o: { slot: number; prompt: string; goal: string; semi: boolean }): void {
+    const a = w.me, g = w.gunOf(a), $ = this.$, scope = st.scope >= 0; $.scope.hidden = !scope;
+    // ---- 조준점
+    if (g) { const G = GUNS[g.id], sp = Math.hypot(a.vx, a.vz) / 2.5, r = Math.round(4 + (G.hip * (1 + sp * 0.8) * (1 - a.crouch * 0.22) + (G.spread ?? 0) * 0.7 + a.bloom) * innerHeight * 0.62), hide = a.ads > 0.35 || a.run || scope || this.wheel || a.hp <= 0 || o.slot === 3, L = Math.round(innerHeight / 135); this.put("cross", hide ? "" : [[-r - L, -1, L, 2], [r, -1, L, 2], [-1, -r - L, 2, L], [-1, r, 2, L]].map((q) => `<i style="left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;height:${q[3]}px"></i>`).join("") + `<i style="left:-1px;top:-1px;width:2px;height:2px"></i>`); }
+    this.put("prompt", scope || this.wheel ? "" : o.prompt); $.bar.hidden = !w.hold.k; if (w.hold.k) ($.bar.firstElementChild as HTMLElement).style.width = `${clamp(w.hold.t / w.hold.need) * 100}%`;
+    // ---- 탄약
+    if (g) {
+      const G = GUNS[g.id], left = G.single ? g.mags[0] : g.mags.filter((m) => m > 0).length, bang = o.slot === 3;
+      this.put("ammo", `<div class="g">${bang ? "CTS 7290 섬광탄" : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.bangsLeft : g.load}<small>${bang ? "개" : G.single ? `/ ${left}발` : `/ 탄창 ${left}`}</small></div><div class="m">${bang ? "왼쪽 단추로 던지기" : `${AMMO[g.ammo].name}${G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.bangsLeft}` : ""}</span>`).join("")}</div>`);
+    }
+    // ---- 몸
+    const v = a.vest; this.put("body", `${a.bleed > 0.1 ? `<div class="bleed">피가 난다 <kbd>H</kbd>붕대 ${w.kits}</div>` : ""}<div class="t"><span>체력</span><b>${Math.max(0, Math.ceil(a.hp))}</b></div><div class="meter"><b style="width:${clamp(a.hp / 100) * 100}%;${a.hp < 35 ? "background:var(--red)" : ""}"></b></div><div class="t"><span>${VESTS[v].name}</span><b>${v === "plate" ? Math.max(0, Math.round(a.plate)) : v === "soft" ? "정상" : ""}</b></div>${v === "plate" ? `<div class="meter v"><b style="width:${clamp(a.plate / 100) * 100}%"></b></div>` : ""}`);
+    // ---- 팀
+    if (w.mission) {
+      const p = w.squad.pick, name = p === 0 ? "전체" : p === 1 ? "A조" : p === 2 ? "B조" : w.actors[p - 10]?.name ?? "";
+      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", idle: "" }[q.k]; };
+      const l = w.actors.filter((b) => b.side === "cop" && b !== a); this.put("team", l.length ? `<p><kbd>Tab</kbd>명령 받을 사람 <b>${name}</b></p>` + l.map((b) => `<div class="${b.hp <= 0 ? "x" : p === 0 || p === b.team || p === 10 + b.id ? "on" : ""}" style="--c:${TEAM[b.team]}"><b>${b.name}</b><span>${st2(b)}</span></div>`).join("") : "");
+    } else this.put("team", "");
+    this.put("goal", o.goal);
+    // ---- 말과 알림
+    for (const s of this.subs) s.t -= dt; this.subs = this.subs.filter((s) => s.t > 0); this.put("subs", this.subs.map((s) => s.h).join("<br>")); for (const s of this.notes) s.t -= dt; this.notes = this.notes.filter((s) => s.t > 0); this.put("note", this.notes.map((s) => `<div>${esc(s.h)}</div>`).join(""));
+    // ---- 이름표와 명령 표시
+    const want = new Set<string>(), tag = (k: string, x: number, y: number, h: string, c: string, cls = "") => { want.add(k); let e = this.tags.get(k); if (!e) { e = document.createElement("div"); e.innerHTML = h; e.className = `tag ${cls}`; e.style.setProperty("--c", c); this.$.tags.append(e); this.tags.set(k, e); } e.style.left = `${x}px`; e.style.top = `${y}px`; };
+    if (!scope) {
+      if (w.mission) for (const b of w.actors) { if (b.side !== "cop" || b === a || b.hp <= 0) continue; const h = st.headOf(b.id); if (!h) continue; const d = Math.hypot(b.x - a.x, b.z - a.z); if (d > 26) continue; const s = st.project({ x: h.x, y: h.y + 0.5, z: h.z }); if (s) tag(`a${b.id}`, s.x, s.y, `${b.name}<i></i>`, TEAM[b.team]); }
+      for (const m of this.marks) { m.t -= dt; const s = st.project({ x: m.p.x, y: m.p.y + 0.15, z: m.p.z }); if (s && m.t > 0) tag(`m${m.text}`, s.x, s.y, `${esc(m.text)}<i></i>`, "", "mark"); } this.marks = this.marks.filter((m) => m.t > 0);
+    }
+    for (const [k, e] of this.tags) if (!want.has(k)) { e.remove(); this.tags.delete(k); }
+    // ---- 섬광, 피해
+    this.white = Math.max(0, Math.min(this.white, 1) - dt * (this.white > 0.75 ? 0.2 : 0.42)); $.white.style.opacity = String(clamp(this.white * 1.1)); this.red = Math.max(0, this.red - dt * 1.4); $.hurt.style.opacity = String(clamp(this.red)); $.low.style.opacity = String(a.hp <= 0 ? 1 : clamp((40 - a.hp) / 45)); for (const h of this.hits) { h.t -= dt; h.el.style.opacity = String(clamp(h.t)); if (h.t <= 0) h.el.remove(); } this.hits = this.hits.filter((h) => h.t > 0);
+    this.drawWheel(); $.map.hidden = !this.map; if (this.map) this.plan(w); this.put("fps", this.fps);
+  }
+  private drawWheel(): void {
+    const q = this.wheel; if (!q) return this.put("wheel", ""); const n = q.items.length, len = Math.hypot(q.x, q.y); if (len > 26) { const a = (Math.atan2(q.x, -q.y) + Math.PI * 2) % (Math.PI * 2); q.pick = Math.round((a / (Math.PI * 2)) * n) % n; }
+    this.put("wheel", `<div class="r"></div><div class="h">${esc(q.title)}<br>마우스를 밀어 고르기</div>` + q.items.map((it, i) => { const a = (i / n) * Math.PI * 2; return `<div class="o ${i === q.pick ? "on" : ""}" style="left:${(Math.sin(a) * 9.6).toFixed(2)}rem;top:${(-Math.cos(a) * 6.4).toFixed(2)}rem">${esc(it.label)}</div>`; }).join(""));
+  }
+  /** 지금 있는 층의 평면도. */
+  private plan(w: World): void {
+    const a = w.me, up = a.y > 1.6 ? 1 : 0, D = w.map.def, R = D.rooms.filter((r) => (up ? r.y > 1 || r.h > 4 : r.y < 1)), bx = R.flatMap((r) => r.rects), x0 = Math.min(...bx.map((q) => q[0])) - 1, x1 = Math.max(...bx.map((q) => q[2])) + 1, z0 = Math.min(...bx.map((q) => q[1])) - 1, z1 = Math.max(...bx.map((q) => q[3])) + 1, k = Math.min((innerWidth * 0.6) / (x1 - x0), (innerHeight * 0.62) / (z1 - z0)), X = (x: number) => (x - x0) * k, Z = (z: number) => (z - z0) * k; let c = this.$.map.querySelector("canvas"); if (!c) { this.$.map.innerHTML = "<canvas></canvas><p></p>"; c = this.$.map.querySelector("canvas")!; } c.width = X(x1); c.height = Z(z1); this.$.map.querySelector("p")!.textContent = w.mission ? `${up ? "2층" : "1층"} · 파랑 A조, 노랑 B조` : "경찰 본부"; paintPlan(c, w.map.def, up, X, Z, k);
+    const g = c.getContext("2d")!; for (const b of w.actors) { const show = b.side === "cop" || b.safe; if (!show || (w.mission && (b.y > 1.6 ? 1 : 0) !== up)) continue; g.save(); g.translate(X(b.x), Z(b.z)); g.rotate(-b.yaw); g.fillStyle = b === a ? "#fff" : b.side === "cop" ? TEAM[b.team] : b.side === "civ" ? "#6fc48a" : "#8b5a55"; if (b.side === "cop" && b.hp > 0) { g.beginPath(); g.moveTo(0, -0.42 * k); g.lineTo(0.28 * k, 0.28 * k); g.lineTo(-0.28 * k, 0.28 * k); g.fill(); } else g.fillRect(-0.2 * k, -0.2 * k, 0.4 * k, 0.4 * k); g.restore(); }
+  }
+}
+export function paintPlan(c: HTMLCanvasElement, D: World["map"]["def"], up: number, X: (x: number) => number, Z: (z: number) => number, k: number): void {
+  const g = c.getContext("2d")!, R = D.rooms.filter((r) => (up ? r.y > 1 || r.h > 4 : r.y < 1)); g.fillStyle = "#141d29"; g.fillRect(0, 0, c.width, c.height);
+  for (const { b } of D.mass) { g.fillStyle = "#5d6b7b"; g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k); } g.fillStyle = "#22303f"; for (const r of R) for (const q of r.rects) g.fillRect(X(q[0]), Z(q[1]), (q[2] - q[0]) * k, (q[3] - q[1]) * k);
+  for (const { b } of D.carve) if ((b.y0 > 1 ? 1 : 0) === up) { g.fillStyle = "#22303f"; g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k); }
+  for (const [l, col, wd] of [[D.windows, "#7fb4dd", 1], [D.doors, "#d9b25a", 0.96]] as const) for (const d of l) if ((d.y > 1 ? 1 : 0) === up) { const W = ((d.w ?? wd) * k), T = 0.24 * k; g.fillStyle = col; if (d.axis === "x") g.fillRect(X(d.x) - W / 2, Z(d.z) - T / 2, W, T); else g.fillRect(X(d.x) - T / 2, Z(d.z) - W / 2, T, W); }
+  g.fillStyle = "#cfd8e2"; g.font = `600 ${Math.round(k * 0.5)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; for (const r of R) { const q = [...r.rects].sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0]; g.save(); g.translate(X((q[0] + q[2]) / 2), Z((q[1] + q[3]) / 2)); if (g.measureText(r.name).width > (q[2] - q[0]) * k) g.rotate(-Math.PI / 2); g.fillText(r.name, 0, 0); g.restore(); }
+}

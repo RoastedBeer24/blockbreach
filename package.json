@@ -1,0 +1,29 @@
+{
+  "name": "blockbreach",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "model": "tsx tools/model.ts",
+    "bake": "tsx tools/bake.ts",
+    "shot": "node tools/shot.mjs",
+    "play": "tsx tools/play.ts",
+    "e2e": "node tools/e2e.mjs"
+  },
+  "dependencies": {
+    "pixelfx": "github:patch-gg/pixelfx#5294518",
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.171.0",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^2.1.9"
+  }
+}

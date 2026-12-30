@@ -1,0 +1,44 @@
+// 경찰 본부. 상황실, 장비실, 사격장, 차고가 복도 하나로 이어진다.
+import { box } from "../sim/math";
+import type { MapDef, PropDef } from "./types";
+
+const H = 3;
+const P: PropDef[] = [];
+const put = (m: string, x: number, z: number, turn = 0, y = 0) => P.push({ m, x, z, turn, y });
+// 상황실 (0.3..8.8, 0.3..7.8)
+put("brief_screen", 4.5, 0.4, 0, 1.75); put("big_table", 4.5, 3.6); for (const x of [3.4, 4.5, 5.6]) { put("office_chair", x, 5.0, 2); } put("board", 0.38, 3.2, 1, 1.6); put("desk_pc", 0.95, 6.4, 1); put("office_chair", 1.9, 6.4, 3); put("coffee_corner", 8.2, 1.3, 3); put("plant", 0.75, 0.75); put("plant", 8.35, 7.35);
+// 장비실 (9..17.4, 0.3..7.8)
+put("gun_rack", 11, 0.6); put("gun_rack", 13.3, 0.6); put("locker", 16.4, 0.6); put("locker", 17.1, 2.1, 3); put("locker", 17.1, 3.35, 3); put("big_table", 12.7, 4); put("ammo_crate", 9.5, 1.4, 1); put("ammo_crate", 9.5, 2.5, 1); put("bench", 16.2, 6.6, 1); put("ammo_crate", 9.5, 7.2);
+// 복도 (0.3..17.4, 8..10.4)
+put("bench", 2.7, 8.3); put("board", 8.2, 8.08, 0, 1.6); put("picture_a", 15, 8.05, 0, 1.6); put("trash_can", 0.7, 8.4); put("plant", 17, 10.0); put("sofa_dark", 11.2, 9.85, 2);
+// 사격장 (17.6..24.7, -14..10.4)
+for (const x of [18.8, 21.1, 23.4]) put("range_booth", x, 6.3); put("ammo_crate", 18.95, 9.9); put("bench", 22.6, 9.8); put("picture_c", 24.66, 8.6, 3, 1.6);
+// 차고 (0.3..17.4, 10.6..20.7)
+put("van", 9.6, 16.2, 3); put("workbench", 3.4, 10.98); put("shelf_metal", 0.55, 14, 1); put("shelf_metal", 0.55, 15.3, 1); put("boxes", 0.95, 17.6); put("pallet", 1.1, 19.4); put("cone", 5.4, 19.6); put("cone", 13.6, 19.6); put("trash_can", 16.9, 11.1); put("garage_door", 9.5, 20.85, 0, 0.02); put("garage_door", 6.5, 20.85, 0, 0.02);
+const lamps: MapDef["lamps"] = [];
+for (const [x, z, p, t] of [[2.6, 2.6, 0.75, 0], [6.4, 2.6, 0.75, 0], [4.5, 6, 0.75, 0], [11, 2.6, 0.8, 0], [15, 2.6, 0.8, 0], [13, 6, 0.7, 0], [3, 9.2, 0.7, 0], [8.8, 9.2, 0.7, 0], [14.6, 9.2, 0.7, 0], [21.1, 8.4, 0.85, 0], [21.1, 3, 0.75, 1], [21.1, -3, 0.8, 1], [21.1, -8.4, 1.0, 1], [21.1, -12.2, 1.1, 1], [4, 14.4, 1.0, 0], [13.4, 13, 1.0, 0], [13.4, 18.4, 0.9, 0], [5, 18.6, 0.9, 0]] as const) { put("tube_lamp", x, z, t, H); lamps.push({ x, y: H - 0.16, z, power: p, ch: 1 }); }
+
+export const RANGE = { lanes: [18.8, 21.1, 23.4], far: [-2, -6, -11] };
+export const hqMap: MapDef = {
+  id: "hq",
+  ground: [{ b: box(-4, -0.4, -18, 29, 0, 25), mat: "asphalt" }],
+  mass: [{ b: box(0, 0, 0, 17.6, 3.4, 21), mat: "brick", stuff: "brick" }, { b: box(17.4, 0, -14.3, 25, 3.4, 10.7), mat: "brick", stuff: "brick" }],
+  rooms: [
+    { id: "brief", name: "상황실", rects: [[0.3, 0.3, 8.8, 7.8]], y: 0, h: H, wall: "wall_office", floor: "carpet_blue", ceil: "ceil_panel" },
+    { id: "armory", name: "장비실", rects: [[9, 0.3, 17.4, 7.8]], y: 0, h: H, wall: "wall_office", floor: "concrete", ceil: "ceil_panel" },
+    { id: "corridor", name: "복도", rects: [[0.3, 8, 17.4, 10.4]], y: 0, h: H, wall: "wall_office", floor: "floor_vinyl", ceil: "ceil_panel" },
+    { id: "range", name: "사격장", rects: [[17.6, -14, 24.7, 10.4]], y: 0, h: H, wall: "wall_raw", floor: "concrete", ceil: "ceil_raw" },
+    { id: "garage", name: "차고", rects: [[0.3, 10.6, 17.4, 20.7]], y: 0, h: H, wall: "wall_raw", floor: "concrete", ceil: "ceil_raw" },
+  ],
+  carve: [{ b: box(5, 0, 20.7, 11, 2.21, 21), mat: "trim" }],
+  extras: [{ b: box(17.6, 0.0, -14, 24.7, 2.2, -13.4), mat: "sand", stuff: "soil" }, { b: box(17.6, 0, 5.74, 24.7, 0.02, 5.84), mat: "stripe", stuff: "stone", walk: true }],
+  doors: [
+    { x: 4.6, z: 7.9, y: 0, axis: "x", model: "door_steel", name: "상황실", w: 0.96 }, { x: 13, z: 7.9, y: 0, axis: "x", model: "door_steel", name: "장비실" }, { x: 17.5, z: 9.2, y: 0, axis: "z", model: "door_steel", name: "사격장" }, { x: 8.2, z: 10.5, y: 0, axis: "x", model: "door_steel", name: "차고" },
+  ],
+  windows: [{ x: 0.15, z: 5, y: 0, axis: "z", w: 1.6, h: 1.2, sill: 1 }, { x: 0.15, z: 1.4, y: 0, axis: "z", w: 1.2, h: 1.2, sill: 1, bare: true }],
+  props: P, lamps,
+  bounds: box(-4, -0.4, -18, 29, 7, 25),
+  spawn: [{ x: 4.5, y: 0, z: 6.6, yaw: 0 }, { x: 2.7, y: 0, z: 2.2, yaw: -1.2 }, { x: 14.6, y: 0, z: 5.8, yaw: 1.2 }, { x: 6, y: 0, z: 12.6, yaw: 2.6 }, { x: 10.8, y: 0, z: 8.7, yaw: 2.9 }],
+  sus: [], civ: [], sky: 0.4,
+  uses: [{ k: "brief", label: "작전 브리핑", x: 4.5, y: 0.9, z: 3.6, r: 1.5 }, { k: "gear", label: "장비 고르기", x: 11, y: 1.2, z: 0.6, r: 1.1 }, { k: "gear", label: "장비 고르기", x: 13.3, y: 1.2, z: 0.6, r: 1.1 }, { k: "gear", label: "장비 고르기", x: 12.7, y: 0.9, z: 4, r: 1.4 }, { k: "van", label: "출동", x: 9.6, y: 1.2, z: 16.2, r: 2.9 }],
+};

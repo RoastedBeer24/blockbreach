@@ -13,3 +13,29 @@
 - 3D 모델은 Blockbench로, 이펙트와 무늬는 pixelfx로 만든다.
 - 그림이나 동작을 고치면 반드시 렌더해서 직접 본다. 동작은 이어지는 여러 장으로 본다.
 - 이 저장소는 공개다. 열쇠, 비밀번호, 메일 주소, 서버 프로젝트 이름을 적지 않는다.
+
+## 명령
+
+```
+npm run dev            # 개발 서버
+npm run build          # 타입 검사 + 빌드. 결과는 dist/index.html 한 파일이고, 두 번 누르면 열린다
+npm test               # 맵의 겹침, 길, 아무 입력 시험
+npm run model -- m4a1  # Blockbench로 모델을 조립해 뽑는다 (이름이 없으면 전부). 소품의 충돌 상자도 함께 나온다
+npm run bake           # 맵, 등, 소품의 자리를 고친 뒤 빛을 다시 굽는다 (이름을 주면 그 맵만)
+npm run shot -- house 이름 "x,y,z,방향,위아래,코드"   # 빌드한 게임을 찍는다 (records/shots)
+npm run play -- 10 1   # 봇이 임무를 끝까지 해 본다 (판 수, 첫 씨앗). 규칙이나 난이도를 고치면 돌린다
+npm run e2e            # 빌드한 게임을 진짜로 눌러 본다
+```
+
+## 구조
+
+```
+src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사격과 피해, arms.ts 총과 방어구의 수치, space.ts 충돌과 문과 빛살, nav.ts 길 찾기, suspects.ts 용의자, squad.ts 팀원과 명령, civs.ts 민간인, talk.ts 대사, score.ts 평가
+src/maps/   맵. house.ts 2층 주택, hq.ts 본부, solid.ts 덩어리에서 방을 파내 면과 충돌을 함께 뽑는다
+src/art/    모델(model/*.ts → .bbmodel, .gltf), 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
+src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, pose.ts 사람의 동작, view.ts 1인칭 손과 총, lightmap.ts 구운 빛의 자리표
+src/ui/     화면 정보 hud.ts, 창 screens.ts, 소리 sound.ts, 설정 settings.ts
+```
+
+- 벽과 바닥은 방을 파내어 만든다. 벽을 상자로 덧대지 않는다 (겹친 면이 깜박인다). 더할 것은 `extras`에 적는다.
+- 소품을 옮기면 `npm test`가 벽, 다른 소품, 문 앞과 겹치는지 알려 준다. 그다음 `npm run bake`.

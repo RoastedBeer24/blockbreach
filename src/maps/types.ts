@@ -1,0 +1,32 @@
+// 맵을 적는 형식. 건물은 꽉 찬 덩어리에서 방과 문과 창을 파내어 만든다 (solid.ts).
+import type { Box } from "../sim/math";
+
+export type Stuff = "brick" | "plaster" | "wood" | "metal" | "glass" | "cloth" | "stone" | "soil" | "ceramic";
+export interface RoomDef { id: string; name: string; rects: [number, number, number, number][]; y: number; h: number; wall: string; floor: string; ceil: string }
+/** axis: 문이 놓인 벽이 뻗은 쪽. "x"면 벽이 x로 뻗고 문은 z로 지난다. */
+export interface DoorDef { x: number; z: number; y: number; axis: "x" | "z"; w?: number; h?: number; model: string; locked?: boolean; name?: string; shut?: boolean }
+export interface WindowDef { x: number; z: number; y: number; axis: "x" | "z"; w: number; h: number; sill: number; bare?: boolean }
+export interface PropDef { m: string; x: number; z: number; y?: number; turn?: number }
+/** ch 0: 따뜻한 등, 1: 차가운 등. */
+export interface Lamp { x: number; y: number; z: number; power: number; ch: 0 | 1; r?: number }
+export interface Extra { b: Box; mat: string; stuff: Stuff; ghost?: boolean; walk?: boolean }
+export interface Spot { x: number; z: number; y: number; yaw?: number; room: string }
+export interface MapDef {
+  id: string;
+  mass: { b: Box; mat: string; stuff: Stuff }[];
+  rooms: RoomDef[];
+  carve: { b: Box; mat: string }[];
+  extras: Extra[];
+  doors: DoorDef[];
+  windows: WindowDef[];
+  props: PropDef[];
+  lamps: Lamp[];
+  ground: { b: Box; mat: string }[];
+  bounds: Box;
+  spawn: { x: number; y: number; z: number; yaw: number }[];
+  sus: Spot[];
+  civ: Spot[];
+  sky: number;
+  /** 다가가서 쓰는 자리. */
+  uses: { k: string; label: string; x: number; y: number; z: number; r: number }[];
+}
