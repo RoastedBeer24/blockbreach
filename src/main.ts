@@ -17,9 +17,9 @@ import { Sound } from "./ui/sound";
 
 const canvas = document.getElementById("view") as HTMLCanvasElement, query = new URLSearchParams(location.search), TEST = query.has("test");
 const stage = new Stage(canvas), hud = new Hud(), snd = new Sound();
-let w: World, inp: Input = { ...IDLE }, busy = true, locked = false, free = TEST, slot = 0, toss = -1, tossed = false, back = 0, endT = 0, crouch = false, crouchT = 0, look = { x: 0, y: 0 }, started = false, tips = 0;
+let w: World, inp: Input = { ...IDLE }, busy = true, locked = false, free = TEST, slot = 0, toss = -1, tossed = false, back = 0, endT = 0, crouch = false, look = { x: 0, y: 0 }, started = false, tips = 0;
 const keys = new Set<string>(); let press: { code: string; t: number; done: boolean } | null = null;
-const screens = new Screens({ resume: () => resume(), mission: () => void start("house"), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; snd.setVolume(settings.volume); quality(); } });
+const screens = new Screens({ resume: () => resume(), mission: () => void start("house"), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; stage.blood = settings.blood; snd.setVolume(settings.volume); quality(); } });
 
 // ---- 화질: 느리면 그리는 크기를 줄인다
 let act: Act = { k: "none", t: 0 }, actLen = 1, actEnd: (() => void) | null = null;
@@ -81,13 +81,15 @@ function orders(a: Aim | null): { title: string; items: WheelItem[] } {
 }
 function doorWheel(i: number): { title: string; items: WheelItem[] } {
   const d = w.sp.doors[i], shut = Math.abs(d.to) < 0.5, items: WheelItem[] = [];
-  if (shut) items.push({ label: "살짝 열기", run: () => { if (!w.openDoor(d, w.me, "peek")) hud.note("잠겨 있다"); } }, { label: "발로 차기", run: () => { doing("kick", 0.62); setTimeout(() => { w.me.kickP -= 0.05; w.openDoor(d, w.me, "kick"); }, 240); } }, { label: "문틈 카메라", run: () => doing("scope", 0.5, () => (stage.scope = i)) }, { label: d.wedged ? "쐐기 빼기" : "쐐기 박기", run: () => doing("wedge", 0.9, () => { d.wedged = !d.wedged; w.ev.push({ t: "door", door: i, how: "wedge", p: doorAt(i) }); }) });
+  if (shut) items.push({ label: "당겨 열기", run: () => { doing("door", 0.55); if (!w.openDoor(d, w.me, "pull")) hud.note(d.wedged ? "쐐기가 박혀 있다" : "잠겨 있다"); } }, { label: "살짝 열기", run: () => { if (!w.openDoor(d, w.me, "peek")) hud.note("잠겨 있다"); } }, { label: "발로 차기", run: () => { doing("kick", 0.62); setTimeout(() => { w.me.kickP -= 0.05; w.openDoor(d, w.me, "kick"); }, 240); } }, { label: "문틈 카메라", run: () => doing("scope", 0.5, () => (stage.scope = i)) }, { label: d.wedged ? "쐐기 빼기" : "쐐기 박기", run: () => doing("wedge", 0.9, () => { d.wedged = !d.wedged; w.ev.push({ t: "door", door: i, how: "wedge", p: doorAt(i) }); }) });
   else items.push({ label: "닫기", run: () => void w.openDoor(d, w.me, "close") }, { label: "살짝만 열어 두기", run: () => void w.openDoor(d, w.me, "peek") });
   return { title: d.def.name ?? "문", items };
 }
 function swapTo(n: number): void { const a = w.me; if (n === slot || toss >= 0 || a.hp <= 0) return; if (n === 3 && w.bangsLeft <= 0) return hud.note("섬광탄이 없다"); slot = n; if (n < 3) { a.slot = n; a.swap = 0.46; } a.reload = 0; a.ads = 0; w.letGo(); snd.small("swap"); }
 function throwBang(): void { if (!w.mission) return hud.note("본부 안에서는 섬광탄을 쓸 수 없다"); if (toss >= 0 || w.bangsLeft <= 0) return void (w.bangsLeft <= 0 && hud.note("섬광탄이 없다")); back = slot; toss = 0.001; tossed = false; w.me.reload = 0; }
 
+/** 눈앞에 말을 걸 사람이 있는가 (F로도 외친다). */
+const seen = () => w.mission && w.actors.some((b) => b.side !== "cop" && b.hp > 0 && !b.safe && dist3(b, w.me) < 14 && w.sees(w.me, b, 0.3, 14));
 // ---- 입력
 function down(code: string): void {
   const a = w.me; if (code === "Enter" && w.phase === "clear") return finish(); if (a.hp <= 0) return;
@@ -96,14 +98,14 @@ function down(code: string): void {
     case "Digit1": case "Digit2": case "Digit3": case "Digit4": swapTo(+code[5] - 1); break; case "KeyR": if (slot < 3) w.startReload(a); break; case "KeyG": throwBang(); break; case "KeyI": stage.view.look(); break; case "KeyL": a.torch = !a.torch; snd.small("ui"); break;
     case "KeyB": if (GUNS[w.gunOf(a)!.id].auto) { w.semi = !w.semi; snd.small("empty", { gain: 0.5 }); } break; case "KeyV": w.shout(a); break; case "KeyM": hud.map = !hud.map; break; case "KeyX": if (w.mission) { if (w.squad.groups.some((g) => g.hold)) order({ k: "go" }, ""); else order({ k: "follow" }, ""); } break;
     case "Tab": if (w.mission) { const l = [0, 1, 2, ...w.actors.filter((b) => b.side === "cop" && b !== a && b.hp > 0).map((b) => 10 + b.id)].filter((p) => p === 0 || p > 9 || w.actors.some((b) => b.team === p && b.hp > 0)); w.squad.pick = l[(l.indexOf(w.squad.pick) + 1) % l.length]; snd.small("ui"); } break;
-    case "KeyC": crouch = !crouch; crouchT = 0; break; case "KeyF": case "KeyT": press = { code, t: 0, done: false }; if (code === "KeyF") { const f = w.focus(); if (f.k === "use") { press.done = true; use(f.id); } else if (f.k === "none") press.done = true; else if (f.k === "cuff") press.done = true; } break;
+    case "KeyC": if (!settings.crouchHold) crouch = !crouch; break; case "KeyF": case "KeyT": press = { code, t: 0, done: false }; if (code === "KeyF") { const f = w.focus(); if (f.k === "use") { press.done = true; use(f.id); } else if (f.k === "none") { press.done = true; if (seen()) w.shout(a); } else if (f.k === "cuff") press.done = true; } break;
   }
 }
 function up(code: string): void {
-  if (code === "KeyF" || code === "KeyH") w.letGo(); if (code === "KeyC" && crouchT > 0.3) crouch = false;
+  if (code === "KeyF" || code === "KeyH") w.letGo();
   if (press?.code !== code) return; const q = hud.wheel;
   if (q) { const it = q.pick >= 0 ? q.items[q.pick] : null; hud.wheel = null; press = null; if (it) it.run(); return; }
-  if (!press.done) { if (code === "KeyT") { const c = quick(aimed()); if (c) c.run(); } else { const f = w.focus(); if (f.k === "door") { const d = w.sp.doors[f.id]; if (w.me.reload <= 0) doing("door", 0.55); if (Math.abs(d.to) > 0.5) w.openDoor(d, w.me, "close"); else if (!w.openDoor(d, w.me, "open")) hud.note(d.wedged ? "쐐기가 박혀 있다" : "잠겨 있다. F를 길게 눌러 다른 방법을 고르세요"); } } }
+  if (!press.done) { if (code === "KeyT") { const c = quick(aimed()); if (c) c.run(); } else { const f = w.focus(); if (f.k === "door") { const d = w.sp.doors[f.id]; if (w.me.reload <= 0) doing("door", 0.55); if (Math.abs(d.to) > 0.5) w.openDoor(d, w.me, "close"); else if (!w.openDoor(d, w.me, keys.has("KeyS") ? "pull" : "open")) hud.note(d.wedged ? "쐐기가 박혀 있다" : "잠겨 있다. F를 길게 눌러 다른 방법을 고르세요"); } } }
   press = null;
 }
 function use(i: number): void { const u = w.map.def.uses[i]; const win = (f: () => void) => { letGo(); f(); if (document.pointerLockElement) document.exitPointerLock(); }; if (u.k === "brief") win(() => screens.brief()); else if (u.k === "gear") win(() => screens.gear(() => resume())); else if (u.k === "power") { w.setPower(!w.power); } else if (u.k === "van") { if (!w.mission) win(() => screens.brief()); else if (w.phase === "clear") finish(); else hud.note("아직 임무가 끝나지 않았다"); } }
@@ -148,7 +150,7 @@ function prompt(): string {
 }
 let cmdAim: Aim | null = null, aimT = 0, hopAim = "";
 function tick(): void {
-  const on = playing() && !hud.wheel, k = (c: string) => (on && keys.has(c) ? 1 : 0), scoped = stage.scope >= 0; inp.mx = scoped ? 0 : k("KeyD") - k("KeyA"); inp.mz = scoped ? 0 : k("KeyS") - k("KeyW"); inp.run = !!(k("ShiftLeft") || k("ShiftRight")) && toss < 0; if (keys.has("KeyC")) crouchT += DT; if (inp.run && inp.mz < 0 && !k("KeyC")) crouch = false; inp.crouch = crouch; inp.jump = !scoped && !!k("Space"); if (inp.jump && crouch && !w.me.climb && !w.sp.leap(w.me, inp.yaw)) { crouch = false; inp.jump = false; keys.delete("Space"); } inp.lean = scoped ? 0 : k("KeyE") - k("KeyQ");
+  const on = playing() && !hud.wheel, k = (c: string) => (on && keys.has(c) ? 1 : 0), scoped = stage.scope >= 0; inp.mx = scoped ? 0 : k("KeyD") - k("KeyA"); inp.mz = scoped ? 0 : k("KeyS") - k("KeyW"); inp.run = !!(k("ShiftLeft") || k("ShiftRight")) && toss < 0; if (settings.crouchHold) crouch = false; else if (inp.run && inp.mz < 0) crouch = false; inp.crouch = crouch || (settings.crouchHold && !!k("KeyC")); inp.jump = !scoped && !!k("Space"); if (inp.jump && crouch && !w.me.climb && !w.sp.leap(w.me, inp.yaw)) { crouch = false; inp.jump = false; keys.delete("Space"); } inp.lean = scoped ? 0 : k("KeyE") - k("KeyQ");
   const fire = inp.fire && slot < 3 && toss < 0 && act.k === "none" && !hud.wheel && !scoped && on && !w.me.climb; if (!on) inp.fire = false;
   // 누르고 있는 일
   if (press && !press.done) { press.t += DT; if (press.t > 0.24) { press.done = true; const m = press.code === "KeyT" ? (w.mission && picked(w).length ? orders(aimed()) : null) : doorWheel(w.focus().id); if (m) hud.wheel = { ...m, x: 0, y: 0, pick: -1 }; } }
@@ -169,7 +171,7 @@ function draw(dt: number): void {
   if ((aimT -= dt) <= 0) { aimT = 0.1; cmdAim = aimed(); const l = w.me.hp > 0 && !w.me.climb && !w.me.air ? w.sp.leap(w.me, w.me.yaw) : null; hopAim = !l || l === "high" ? "" : l.pane >= 0 ? "창을 깨고 넘기" : l.over ? "뛰어넘기" : "올라서기"; } const a = w.me; snd.listen(a.x, a.y + 1.6, a.z, a.yaw);
   stage.frame(w, clamp(acc / DT), dt, look, shown(), w.t); look = { x: 0, y: 0 }; hud.el.classList.toggle("off", !!screens.open && screens.open !== "pause"); hud.update(w, stage, run ? dt : 0, { slot, prompt: run ? prompt() : "", goal: goal(), semi: w.semi }); pace(dt);
 }
-stage.fov = settings.fov; snd.volume = settings.volume; quality(); stage.fx.onCase = (p) => snd.small("case", { p, far: 5 });
+stage.fov = settings.fov; stage.blood = settings.blood; snd.volume = settings.volume; quality(); stage.fx.onCase = (p) => snd.small("case", { p, far: 5 });
 if (TEST) Object.assign(window, { bb: { get w() { return w; }, stage, hud, screens, start, get inp() { return inp; }, down, up, tick, draw, keys, shown, doing, command: (c: Cmd) => command(w, c), set: (o: { slot?: number }) => { if (o.slot !== undefined) swapTo(o.slot); }, get busy() { return busy; } } });
 else requestAnimationFrame(frame);
 void start(TEST ? query.get("map") ?? "hq" : "hq").catch((e: Error) => { screens.show("err", `<div class="win"><h1>게임을 켜지 못했습니다</h1><p>${e.message}</p></div>`, () => {}); console.error(e); });

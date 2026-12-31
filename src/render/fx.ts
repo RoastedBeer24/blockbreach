@@ -2,9 +2,9 @@
 import * as THREE from "three";
 import { clearFrame, createFrame, createFx } from "pixelfx";
 import { FX } from "../art/fx";
-import type { V3 } from "../sim/math";
+import { v3, type V3 } from "../sim/math";
 import type { Space } from "../sim/space";
-import { FLASHES, looseMaterial, shardMaterial, shared, spriteMaterial } from "./material";
+import { bloodMaterial, FLASHES, looseMaterial, shardMaterial, shared, spriteMaterial } from "./material";
 
 interface Sheet { tex: THREE.DataTexture; n: number; cols: number; rows: number; w: number; h: number; ox: number; oy: number; fps: number }
 const sheets = new Map<string, Sheet>();
@@ -36,14 +36,14 @@ interface Bit { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vec
 /** 튀고 구르다 바닥에 남는 작은 것들. */
 class Loose {
   readonly mesh: THREE.InstancedMesh; private l: Bit[] = []; private n = 0; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private S = new THREE.Vector3();
-  constructor(root: THREE.Group, g: THREE.BufferGeometry, mat: THREE.Material, private max: number, private o: { bounce: number; flat: number; lie: "flat" | "side" | "any"; life?: number }, private hit?: (p: V3) => void) { this.mesh = new THREE.InstancedMesh(g, mat, max); this.mesh.count = 0; this.mesh.frustumCulled = false; root.add(this.mesh); }
+  constructor(root: THREE.Group, g: THREE.BufferGeometry, mat: THREE.Material, private max: number, private o: { bounce: number; flat: number; lie: "flat" | "side" | "any"; /** 닿으면 사라진다 (핏방울) */ splat?: boolean }, private hit?: (p: V3) => void) { this.mesh = new THREE.InstancedMesh(g, mat, max); this.mesh.count = 0; this.mesh.frustumCulled = false; root.add(this.mesh); }
   add(p: THREE.Vector3, v: THREE.Vector3, spin: number, s: THREE.Vector3, r: THREE.Euler, grow = 1, c?: THREE.Color): void { const R = () => (Math.random() - 0.5) * spin, b: Bit = { p: p.clone(), v: v.clone(), r, w: new THREE.Vector3(R(), R(), R()), s, t: 0, rest: false, grow }; let i = this.l.length; if (i < this.max) this.l.push(b); else this.l[(i = this.n++ % this.max)] = b; if (c) this.mesh.setColorAt(i, c); if (c && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
   clear(): void { this.l = []; this.n = 0; this.mesh.count = 0; }
   update(dt: number, sp: Space): void {
     let dirty = false; this.l.forEach((b, i) => {
       if (b.rest) return; dirty = true; b.t += dt; b.v.y -= 9.8 * dt; const ox = b.p.x, oz = b.p.z; b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; b.r.z += b.w.z * dt;
       const h = Math.hypot(b.p.x - ox, b.p.z - oz); if (h > 0.004) { const d = { x: (b.p.x - ox) / h, y: 0, z: (b.p.z - oz) / h }, q = sp.ray({ x: ox, y: b.p.y, z: oz }, d, h + 0.01); if (q) { b.p.x = ox; b.p.z = oz; if (q.n.x) b.v.x *= -0.35; if (q.n.z) b.v.z *= -0.35; } }
-      const g = sp.ground(b.p.x, b.p.y - 0.36, b.p.z, 0.01); if (g > -5 && b.p.y < g + this.o.flat) { b.p.y = g + this.o.flat + (i % 9) * 0.0006; if (b.v.y < -1.1) { if (b.v.y < -1.8) this.hit?.(b.p); b.v.y *= -this.o.bounce; b.v.x *= 0.55; b.v.z *= 0.55; b.w.multiplyScalar(0.6); } else { b.rest = true; if (this.o.lie === "flat") (b.r.x = (i % 5) * 0.03 - 0.06), (b.r.z = (i % 7) * 0.02 - 0.06); else if (this.o.lie === "side") b.r.x = b.r.z = 0; } }
+      const g = sp.ground(b.p.x, b.p.y - 0.36, b.p.z, 0.01); if (g > -5 && b.p.y < g + this.o.flat) { b.p.y = g + this.o.flat + (i % 9) * 0.0006; if (this.o.splat) { b.rest = true; this.hit?.(b.p); this.mesh.setMatrixAt(i, this.M.makeScale(0, 0, 0)); return; } if (b.v.y < -1.1) { if (b.v.y < -1.8) this.hit?.(b.p); b.v.y *= -this.o.bounce; b.v.x *= 0.55; b.v.z *= 0.55; b.w.multiplyScalar(0.6); } else { b.rest = true; if (this.o.lie === "flat") (b.r.x = (i % 5) * 0.03 - 0.06), (b.r.z = (i % 7) * 0.02 - 0.06); else if (this.o.lie === "side") b.r.x = b.r.z = 0; } }
       if (b.t > 5) b.rest = true; const k = 1 + (b.grow - 1) * Math.max(0, 1 - b.t / 0.3); this.M.compose(b.p, this.Q.setFromEuler(b.r), this.S.copy(b.s).multiplyScalar(k)); this.mesh.setMatrixAt(i, this.M);
     });
     this.mesh.count = this.l.length; if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
@@ -55,7 +55,7 @@ interface Live { m: THREE.Mesh; mat: THREE.ShaderMaterial; s: Sheet; t: number; 
 export class FxLayer {
   readonly root = new THREE.Group(); readonly viewRoot = new THREE.Group();
   private pool: Live[] = []; private vpool: Live[] = []; private flashes: { t: number; life: number; c: THREE.Color; r: number; p: THREE.Vector3 }[] = [];
-  private holes: THREE.InstancedMesh; private holeN = 0; private cases = new Map<string, Loose>(); private bits: Loose; private chips: Loose;
+  private holes: THREE.InstancedMesh; private holeN = 0; private cases = new Map<string, Loose>(); private stains: THREE.InstancedMesh; private kinds: THREE.InstancedBufferAttribute; private stainN = 0; private bits: Loose; private chips: Loose; private drops: Loose; private now = 0; private sp: Space | null = null;
   private lines: { m: THREE.Mesh; t: number; a: THREE.Vector3; d: THREE.Vector3; l: number }[] = [];
   onCase: ((p: V3) => void) | null = null;
   private M = new THREE.Matrix4(); private Qt = new THREE.Quaternion();
@@ -67,7 +67,9 @@ export class FxLayer {
     const tx = new THREE.DataTexture(px, 12, 12, THREE.RGBAFormat); tx.magFilter = THREE.NearestFilter; tx.needsUpdate = true;
     this.holes = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.055, 0.055), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, color: 0x9a9a9a }), 160); this.holes.count = 0; this.holes.frustumCulled = false; this.holes.renderOrder = 3;
     this.root.add(this.holes); const brass = looseMaterial(1); for (const [k, r] of Object.entries(CASE)) this.cases.set(k, new Loose(this.root, caseGeometry(r), brass, k === "shell" ? 24 : 70, { bounce: 0.36, flat: k === "shell" ? 0.0105 : 0.0052, lie: "side" }, (p) => this.onCase?.(p)));
+    const ball = new THREE.IcosahedronGeometry(0.5, 1); ball.setAttribute("tone", new THREE.Float32BufferAttribute(Array.from({ length: ball.attributes.position.count }, () => [0.2, 0.006, 0.006]).flat(), 3)); this.drops = new Loose(this.root, ball, looseMaterial(1.4), 160, { bounce: 0, flat: 0.001, lie: "any", splat: true }, (p) => { if (this.sp && Math.random() < 0.7) this.stain(this.sp, v3(p.x, this.sp.ground(p.x, p.y - 0.3, p.z, 0.01), p.z), v3(0, 1, 0), 0, 0.02 + Math.random() * 0.045); });
     const cube = new THREE.BoxGeometry(1, 1, 1); cube.setAttribute("tone", new THREE.Float32BufferAttribute(new Array(cube.attributes.position.count * 3).fill(1), 3)); this.chips = new Loose(this.root, cube, looseMaterial(0), 260, { bounce: 0.25, flat: 0.005, lie: "any" }); this.chips.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    const pg = new THREE.PlaneGeometry(1, 1); this.kinds = new THREE.InstancedBufferAttribute(new Float32Array(420 * 4), 4); pg.setAttribute("kind", this.kinds); this.stains = new THREE.InstancedMesh(pg, bloodMaterial(), 420); this.stains.count = 0; this.stains.frustumCulled = false; this.stains.renderOrder = 3; this.root.add(this.stains);
     const tri = new THREE.BufferGeometry(); tri.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, -0.42, 0.5, 0, -0.2, -0.08, 0, 0.62], 3)); tri.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); this.bits = new Loose(this.root, tri, shardMaterial(), 360, { bounce: 0.22, flat: 0.005, lie: "flat" }); this.bits.mesh.renderOrder = 4;
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; this.root.add(m); this.lines.push({ m, t: 0, a: new THREE.Vector3(), d: new THREE.Vector3(), l: 0 }); }
   }
@@ -83,13 +85,21 @@ export class FxLayer {
   tracer(a: V3, b: V3): void { const q = this.lines.find((e) => !e.m.visible); if (!q) return; q.a.set(a.x, a.y, a.z); q.d.set(b.x - a.x, b.y - a.y, b.z - a.z); q.l = q.d.length(); if (q.l < 1.5) return; q.d.divideScalar(q.l); q.t = 0; q.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), q.d); q.m.visible = true; }
   /** 탄피. grow는 눈앞의 총에서 나올 때의 크기. */
   shell(kind: string, p: THREE.Vector3, v: THREE.Vector3, yaw: number, grow = 1): void { this.cases.get(kind)?.add(p, v, 34, new THREE.Vector3(1, 1, 1), new THREE.Euler(0, yaw, 0), grow); }
+  /** 핏자국 하나. 벽 모서리 밖으로 삐져나가지 않게, 네 귀퉁이가 면에 닿을 때까지 줄인다. at을 주면 그 자리의 것을 고친다. */
+  stain(sp: Space, p: V3, n: V3, kind: 0 | 1 | 2, size: number, at = -1, seed = Math.random() * 90): number {
+    const N = new THREE.Vector3(n.x, n.y, n.z), up = Math.abs(n.y) > 0.7 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0), X = new THREE.Vector3().crossVectors(up, N).normalize(), Y = new THREE.Vector3().crossVectors(N, X), P = new THREE.Vector3(p.x, p.y, p.z); if (kind !== 1) { const a = seed, x = X.clone(); X.multiplyScalar(Math.cos(a)).addScaledVector(Y, Math.sin(a)); Y.multiplyScalar(Math.cos(a)).addScaledVector(x, -Math.sin(a)); }
+    for (let k = 0; k < 4; k++) { const o = size * (kind === 1 ? 0.24 : 0.36); if ([[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([a, b]) => { const c = P.clone().addScaledVector(X, a * o).addScaledVector(Y, b * o).addScaledVector(N, 0.05), h = sp.ray(c, { x: -n.x, y: -n.y, z: -n.z }, 0.12); return !!h && !h.door; })) break; size *= 0.62; if (k === 3) return -1; }
+    const i = at >= 0 ? at : this.stainN++ % 420; this.M.makeBasis(X.multiplyScalar(size), Y.multiplyScalar(size), N).setPosition(P.addScaledVector(N, 0.004 + (i % 11) * 0.0005)); this.stains.setMatrixAt(i, this.M); if (at < 0) this.kinds.setW(i, this.now); this.kinds.setX(i, kind); this.kinds.setY(i, seed); this.kinds.setZ(i, size); this.kinds.needsUpdate = this.stains.instanceMatrix.needsUpdate = true; this.stains.count = Math.min(420, Math.max(this.stains.count, i + 1)); return i;
+  }
+  /** 튀는 핏방울. */
+  spray(p: V3, d: V3, n: number): void { const R = (k: number) => (Math.random() - 0.5) * k; for (let i = 0; i < n; i++) { const v = 0.5 + Math.random() * 2.6, s = 0.004 + Math.random() ** 2 * 0.012; this.drops.add(new THREE.Vector3(p.x, p.y, p.z), new THREE.Vector3(d.x * v + R(1.5), d.y * v + R(1.3) + 0.5, d.z * v + R(1.5)), 6, new THREE.Vector3(s, s * (1 + Math.random()), s), new THREE.Euler(R(6), R(6), 0)); } }
   /** 맞은 자리에서 조각이 튄다. */
   debris(p: V3, n: V3, stuff: string, many = 1): void { const [c, k] = CHIP[stuff] ?? CHIP.plaster, R = (q: number) => (Math.random() - 0.5) * q; for (let i = 0; i < k * many; i++) { const v = 0.6 + Math.random() * 2.4, s = 0.004 + Math.random() ** 3 * 0.02, q = c * (0.75 + Math.random() * 0.5), wood = stuff === "wood"; this.chips.add(new THREE.Vector3(p.x + n.x * 0.02, p.y + n.y * 0.02, p.z + n.z * 0.02), new THREE.Vector3(n.x * v + R(1.6), n.y * v + R(1.8) + 0.5, n.z * v + R(1.6)), 40, new THREE.Vector3(s, s * 0.7, s * (wood ? 3.2 : 1.1)), new THREE.Euler(R(6), R(6), R(6)), 1, stuff === "wood" ? new THREE.Color(q, q * 0.62, q * 0.32) : stuff === "brick" ? new THREE.Color(q, q * 0.5, q * 0.4) : new THREE.Color(q, q * 0.97, q * 0.9)); } }
-  reset(): void { for (const c of this.cases.values()) c.clear(); this.bits.clear(); this.chips.clear(); this.holeN = this.holes.count = 0; }
+  reset(): void { for (const c of this.cases.values()) c.clear(); this.bits.clear(); this.chips.clear(); this.drops.clear(); this.holeN = this.holes.count = this.stainN = this.stains.count = 0; }
   update(dt: number, cam: THREE.Camera, sp: Space): void {
     for (const l of [this.pool, this.vpool]) for (const e of l) { if (!e.on) continue; const i = Math.floor(e.t * e.s.fps); if (i >= e.s.n) { e.on = false; e.m.visible = false; continue; } e.mat.uniforms.uCell.value.set((i % e.s.cols) / e.s.cols, Math.floor(i / e.s.cols) / e.s.rows, 1 / e.s.cols, 1 / e.s.rows); if (l === this.pool) e.m.quaternion.copy(cam.quaternion); else e.m.quaternion.identity(); if (e.roll) e.m.rotateZ(e.roll); e.t += dt; }
     const P = shared.uFlashP.value, C = shared.uFlashC.value; this.flashes = this.flashes.filter((f) => (f.t += dt) < f.life); for (let i = 0; i < FLASHES; i++) { const f = this.flashes[i]; if (!f) { P[i].set(0, -99, 0, 0.01); C[i].setRGB(0, 0, 0); continue; } const k = 1 - f.t / f.life; P[i].set(f.p.x, f.p.y, f.p.z, f.r); C[i].copy(f.c).multiplyScalar(k * k); }
     for (const l of this.lines) { if (!l.m.visible) continue; const v = 190, s = Math.min(l.l, l.t * v), e = Math.min(l.l, s + 3.2); if (l.t > 0 && s >= l.l) { l.m.visible = false; continue; } l.m.position.copy(l.a).addScaledVector(l.d, (s + e) / 2); l.m.scale.set(0.012, 0.012, Math.max(0.02, e - s)); l.t += dt; }
-    for (const c of this.cases.values()) c.update(dt, sp); this.bits.update(dt, sp); this.chips.update(dt, sp);
+    for (const c of this.cases.values()) c.update(dt, sp); this.sp = sp; this.now += dt; (this.stains.material as THREE.ShaderMaterial).uniforms.uNow.value = this.now; this.bits.update(dt, sp); this.chips.update(dt, sp); this.drops.update(dt, sp);
   }
 }

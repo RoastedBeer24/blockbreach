@@ -1,8 +1,9 @@
 // 사람. 16단위가 1미터, -Z를 본다. 동작은 게임이 뼈를 직접 움직여 만든다 (src/render/pose.ts).
 import { hash, on, sculpt, type Paint, type Ramp } from "./kit";
+import { gloss } from "./gunkit";
 import { ramp } from "./kit";
 import { POLICE } from "./city";
-import { C, cloth, flat, sel } from "./stuff";
+import { C, sel } from "./stuff";
 import type { BoneDef, ModelDef, RGBA, V3 } from "./types";
 
 export const JOINTS: BoneDef[] = [
@@ -14,103 +15,155 @@ export const JOINTS: BoneDef[] = [
   { name: "legR", parent: "hips", pivot: [1.75, 14, 0] }, { name: "shinR", parent: "legR", pivot: [1.75, 7.6, 0.1] }, { name: "footR", parent: "shinR", pivot: [1.75, 1.4, 0.3] },
   { name: "legL", parent: "hips", pivot: [-1.75, 14, 0] }, { name: "shinL", parent: "legL", pivot: [-1.75, 7.6, 0.1] }, { name: "footL", parent: "shinL", pivot: [-1.75, 1.4, 0.3] },
 ];
-const SKIN = { fair: ramp("#a8694f", "#c78566", "#dda081", "#edb898", "#f7cfb2"), tan: ramp("#7a4a31", "#965e40", "#b27551", "#c98d66", "#dca681"), deep: ramp("#3f241a", "#543225", "#6b4230", "#83543d", "#9b684e") };
+const SKIN = { fair: ramp("#9a5f49", "#bd7b60", "#d8997c", "#ebb497", "#f6cdb2"), pale: ramp("#a56a58", "#c98a74", "#e2a88f", "#f1c3aa", "#fad9c6"), tan: ramp("#74452e", "#935b3e", "#b07353", "#c88b65", "#dba580"), deep: ramp("#38201a", "#4e2f23", "#66432f", "#7f543b", "#98694c") };
+const EYE = { brown: [74, 46, 30], blue: [70, 112, 150], green: [84, 112, 74], grey: [104, 116, 124] } as const;
 interface Look {
-  name: string; skin: Ramp; hair: Ramp; hairdo: "short" | "long" | "bald" | "bun" | "none"; top: Ramp; topFold?: number; pants: Ramp; shoes: Ramp; gloves?: Ramp; stripe?: [number, Ramp];
-  mask?: Ramp; hood?: Ramp; helmet?: Ramp; vest?: { r: Ramp; police?: boolean }; jacket?: Ramp; beard?: Ramp; slim?: boolean; glasses?: boolean; cap?: Ramp; pads?: boolean; badge?: boolean; skirt?: Ramp;
+  name: string; skin: Ramp; hair: Ramp; hairdo: "short" | "messy" | "part" | "long" | "bob" | "bald" | "bun" | "none"; eye?: keyof typeof EYE; brow?: number; angry?: number; beard?: number; old?: boolean; lips?: number;
+  top: "tee" | "hoodie" | "shirt" | "plaid" | "combat" | "blouse" | "cardigan" | "tank"; color: Ramp; under?: Ramp; jacket?: Ramp; pants: Ramp; cut?: "jeans" | "cargo" | "slacks" | "skirt"; shoes: Ramp; boots?: boolean; gloves?: Ramp;
+  mask?: Ramp; hood?: Ramp; cap?: Ramp; glasses?: boolean; badge?: boolean; gear?: "police" | "rig"; goggles?: boolean; shades?: boolean; w?: number; belly?: number; tie?: Ramp; scarf?: Ramp; chain?: boolean;
 }
-/** 얼굴: 1단위에 5픽셀. 눈은 흰자와 눈동자, 눈썹, 코의 그늘, 입. */
+type T = Parameters<Paint>[0];
+/** 천. 접힌 주름과 올, 솔기와 단. seed로 옷마다 주름이 다르다. */
+const fab = (r: Ramp, v = 0.5, o: { crease?: number; hem?: boolean; seam?: number; knit?: number; seed?: number; worn?: number; plaid?: Ramp; stripe?: Ramp } = {}): Paint => (t) => {
+  const p = on(t), s = o.seed ?? 1, c = Math.sin(t.y * 1.75 + Math.sin(t.x * 1.15 + t.z * 1.55 + s) * 1.7 + s), k = o.crease ?? 1; let q = v, R2 = r;
+  const m = Math.sin(t.x * 0.62 + t.y * 0.41 + s * 2.3) * 0.5 + 0.5; q += (c > 0.88 ? -0.1 : c > 0.66 ? 0.05 : 0) * k * m + (hash(Math.floor(t.x * 5), Math.floor(t.y * 5), Math.floor(t.z * 5)) - 0.5) * 0.07 + ((Math.floor(p.u * 5) + Math.floor(p.v * 5)) & 1 ? 0.012 : -0.012);
+  if (p.n !== 1) q += 0.07 * (p.v / p.h - 0.5) + (p.top < 0.2 ? 0.08 : p.low < 0.2 ? -0.1 : 0); else q += t.ny > 0 ? 0.08 : -0.1;
+  if (o.knit && Math.floor(p.u * 5) % 2) q -= 0.07 * o.knit; if (o.worn) q += o.worn * Math.max(0, 1 - Math.abs(t.x - Math.sign(t.x) * 1.75) / 1.1) * (t.nz < -0.5 ? 0.24 : 0.06);
+  if (o.seam && Math.abs(t.nx) > 0.5 && Math.abs(t.z - o.seam + 0.1) < 0.11) q -= 0.2; if (o.hem && p.n !== 1 && p.low > 0.5 && p.low < 0.72) q -= 0.16;
+  if (o.plaid) { const a = ((t.x + t.z + 40) % 2.2) / 2.2, b = ((t.y + 40) % 2.2) / 2.2; if (a < 0.4 && b < 0.4) (R2 = o.plaid), (q -= 0.05); else if (a < 0.4 || b < 0.4) { const m = sel(r, q - 0.05), n = sel(o.plaid, q); return m.map((x, i) => (i < 3 ? (x + n[i]) / 2 : 255)) as RGBA; } else if (a > 0.68 && a < 0.76 || b > 0.68 && b < 0.76) q += 0.22; }
+  if (o.stripe && ((t.y + 40) % 1.6) < 0.55 && p.n !== 1) R2 = o.stripe;
+  return sel(R2, q);
+};
+/** 가죽, 플라스틱, 쇠처럼 윤이 나는 것. */
+const hard = (r: Ramp, v = 0.5, g = 0.25, n = 0.08): Paint => (t) => { const p = on(t), e = Math.min(p.side, p.top, p.low), q = v + (hash(Math.floor(t.x * 5), Math.floor(t.y * 5), Math.floor(t.z * 5)) - 0.5) * n + (Math.min(p.w, p.h) > 0.8 && e < 0.2 ? 0.16 : 0) + (p.n === 1 ? 0.06 : 0); return gloss(sel(r, q), g + (e < 0.2 ? 0.12 : 0)); };
+/** 몰리: 가로로 박음질한 띠. */
+const molle = (r: Ramp, v = 0.5): Paint => (t) => { const p = on(t), b = ((t.y + 40) % 0.84) / 0.84; if (p.n === 1) return sel(r, v); const st = ((t.x + t.z + 40) % 1.2) < 0.2; return sel(r, v + (b < 0.2 ? -0.24 : b < 0.36 ? 0.1 : 0.03) - (st && b >= 0.2 ? 0.14 : 0) + (hash(Math.floor(p.u * 5), Math.floor(p.v * 5)) - 0.5) * 0.08); };
+const skin = (r: Ramp, v = 0.6): Paint => (t) => { const p = on(t); return sel(r, v + (p.n === 1 ? (t.ny > 0 ? 0.08 : -0.16) : 0.1 * (p.v / p.h - 0.5)) + (hash(Math.floor(t.x * 4), Math.floor(t.y * 4), Math.floor(t.z * 4)) - 0.5) * 0.035); };
+/** 머리카락: 결을 따라 흐르고 정수리에 윤이 걸린다. */
+const locks = (r: Ramp, v = 0.5): Paint => (t) => { const p = on(t), s = Math.floor((p.n === 0 ? t.z : t.x) * 4 + 60 + Math.sin(t.y * 0.9) * 0.8), h = hash(s, Math.round(t.nx + t.nz * 3), 5); return gloss(sel(r, v + (h > 0.75 ? 0.14 : h < 0.28 ? -0.18 : 0) + (p.n === 1 ? 0.06 : 0.12 * (p.v / p.h - 0.5)) + (p.n !== 1 && p.top > 0.35 && p.top < 0.8 ? 0.1 : 0)), 0.12); };
+/** 얼굴. 자리는 모델의 좌표로 잡아, 머리를 여러 덩이로 나누어도 이어진다. */
 const face = (o: Look): Paint => (t) => {
-  const p = on(t), u = Math.floor((t.x + 2.2) * 5), v = Math.floor((t.y - 24.4) * 5), base = sel(o.skin, 0.6 + (p.n === 1 ? 0.1 : 0.14 * (p.v / p.h - 0.6)));
-  if (t.nz > -0.5) return o.mask ? cloth(o.mask, 0.5)(t) : base;
-  const m = Math.min(u, 21 - u);
-  if (o.mask && !(v >= 10 && v <= 14 && m >= 2)) return cloth(o.mask, 0.5)(t);
-  if (v === 13 || v === 12) { // 눈
-    if (m === 4 || m === 7) return [236, 236, 232, 255];
-    if (m === 5 || m === 6) return v === 13 && m === 5 ? [70, 52, 44, 255] : [28, 22, 24, 255];
-  }
-  if (v === 14 && m >= 3 && m <= 8) return sel(o.skin, 0.2);
-  if (v === 15 && m >= 3 && m <= 8) return sel(o.hairdo === "bald" ? C.grey : o.hair, 0.3);
-  if (o.glasses && (v === 11 || v === 14 || v === 15) && m >= 3 && m <= 8) return [30, 30, 34, 255];
-  if (o.glasses && (m === 2 || m === 9 || m === 10) && v >= 12 && v <= 14 && (v === 13 || m < 10)) return [30, 30, 34, 255];
-  if ((u === 9 && v >= 8 && v <= 12) || (v === 7 && u >= 9 && u <= 12)) return sel(o.skin, 0.32);
-  if (v === 4 && u >= 7 && u <= 14) return sel(o.skin, 0.05);
-  if (v === 3 && u >= 8 && u <= 13) return sel(o.skin, 0.36);
-  if (o.beard && (v < 3 || (v < 6 && m < 6) || v === 5)) return sel(o.beard, 0.35 + hash(u, v) * 0.3);
-  return base;
+  const p = on(t), x = t.x, y = t.y, ax = Math.abs(x), n8 = hash(Math.floor(x * 8), Math.floor(y * 8), Math.floor(t.z * 8)), s0 = 0.6 + (p.n === 1 ? (t.ny > 0 ? 0.08 : -0.16) : 0) + (n8 - 0.5) * 0.03, knit = (): RGBA => sel(o.mask!, 0.5 + (Math.floor((p.n === 0 ? t.z : x) * 5 + 60) % 2 ? -0.08 : 0.04) + (n8 - 0.5) * 0.1);
+  const stub = (q: number): RGBA => { const a = sel(o.skin, q), b = sel(o.hair, 0.36 + n8 * 0.36), k = Math.min(0.94, (o.beard ?? 0) * (0.72 + n8 * 0.45)); return a.map((e, i) => (i < 3 ? e + (b[i] - e) * k : 255)) as RGBA; };
+  if (t.nz > -0.5) { if (o.mask) return knit(); if (o.beard && y < 25.9 + (t.z < 0 ? 0.5 : 0) && t.z < 0.6) return stub(s0 - 0.05); return sel(o.skin, s0 - (y < 25 ? 0.08 : 0)); }
+  const slit = y > 26.45 && y < 27.75 && ax < 1.78; if (o.mask && !slit) return slit ? sel(o.mask, 0.1) : Math.abs(y - 26.38) < 0.09 || Math.abs(y - 27.82) < 0.09 ? sel(o.mask, 0.1) : knit();
+  const dx = ax - 0.98, dy = y - 26.95, w = 0.47, hh = 0.235 * (1 - (dx / w) ** 2 * 0.55);
+  if (Math.abs(dx) < w && Math.abs(dy) < hh) { if (dy > hh - 0.13) return [34, 22, 20, 255]; if (Math.abs(dx) < 0.075 && Math.abs(dy) < 0.1) return [12, 10, 12, 255]; if (Math.abs(dx) < 0.2) return gloss([...EYE[o.eye ?? "brown"], 255] as unknown as RGBA, 0.4); return dx * (x > 0 ? 1 : 1) > 0.3 || dx < -0.32 ? [196, 178, 170, 255] : [236, 232, 226, 255]; }
+  const by = 27.5 + dx * (o.angry ?? 0) * 0.42 - Math.max(0, dx - 0.2) * 0.35, th = o.brow ?? 0.17; if (dx > -0.52 && dx < 0.58 && Math.abs(y - by) < th * (dx > 0.3 ? 0.7 : 1)) return sel(o.hairdo === "bald" ? C.black : o.hair, 0.28 + n8 * 0.2);
+  let v = s0; if (Math.abs(dx) < 0.52 && dy > 0.2 && dy < 0.42) v -= 0.14; if (Math.abs(dx) < 0.42 && dy < -0.24 && dy > -0.4) v -= o.old ? 0.26 : 0.1; if (ax < 0.42 && y > 25.7 && y < 27.3) v += ax < 0.16 ? 0.1 : -0.07; if (ax > 1.62) v -= 0.1; if (y < 24.8) v -= 0.08;
+  if (ax > 0.95 && ax < 1.6 && y > 25.7 && y < 26.35) v += 0.06; if (ax < 0.42 && y > 25.6 && y < 25.76) v -= 0.3;
+  // 입
+  const m = 0.74 - (o.lips ?? 0) * 0.1; if (ax < m && Math.abs(y - 25.16) < 0.065) return sel(o.skin, 0.03); const lip = (k: number): RGBA => { const c = sel(o.skin, k), f = 0.25 + (o.lips ?? 0) * 0.55; return [c[0] * (1 - f) + 176 * f, c[1] * (1 - f) + 78 * f, c[2] * (1 - f) + 76 * f, 255 - (o.lips ? 14 : 0)] as RGBA; };
+  if (ax < m - 0.1 && y > 25.2 && y < 25.36 && !(ax < 0.1 && y > 25.3)) return lip(0.42); if (ax < m - 0.18 && y < 25.12 && y > 24.93) return lip(0.55); if (ax < 0.4 && y < 24.9 && y > 24.78) v -= 0.14;
+  if (o.old && ((Math.abs(y - 28.05) < 0.06 || Math.abs(y - 28.4) < 0.06) && ax < 1.4 || Math.abs(ax - 0.95 - (25.6 - y) * 0.25) < 0.07 && y > 24.9 && y < 25.8)) v -= 0.18;
+  if (o.beard && !o.mask && ((ax > 1.35 && y < 26.3) || y < 24.88 || (ax < 0.95 && y > 25.38 && y < 25.62) || (ax > 0.82 && y < 25.6)) && (o.beard > 0.5 || !(ax < 0.95 && y > 25.62))) return stub(v);
+  return sel(o.skin, v);
 };
-const word = (base: Paint, top: number, k: number): Paint => (t) => {
-  if (Math.abs(t.nz) < 0.5) return base(t);
-  const u = (t.nz < 0 ? -t.x : t.x) / k + 11.5, v = (top - t.y) / k;
-  return POLICE[Math.floor(v)]?.[Math.floor(u)] === "#" ? [238, 240, 242, 255] : base(t);
-};
+const PATCH: RGBA = [222, 226, 228, 255];
+const word = (base: Paint, top: number, k: number): Paint => (t) => { if (Math.abs(t.nz) < 0.5) return base(t); const u = (t.nz < 0 ? -t.x : t.x) / k + 11.5, v = (top - t.y) / k, r = Math.floor(v), c = Math.floor(u); if (v > -1.2 && v < 6.2 && u > -1.6 && u < 24.6) return POLICE[r]?.[c] === "#" ? PATCH : sel(C.black, v < -0.8 || v > 5.8 || u < -1.2 || u > 24.2 ? 0.75 : 0.25); return base(t); };
 
 function person(o: Look): ModelDef {
-  const S = sculpt(), { add, pair } = S, W = o.slim ? 0.88 : 1;
-  const top = cloth(o.top, 0.5, { fold: o.topFold ?? 0.12, stripe: o.stripe }), topLo = cloth(o.top, 0.36, { fold: 0.12, stripe: o.stripe }), pants = cloth(o.pants, 0.5, { fold: 0.12 }), sk = flat(o.skin, 0.6, { grain: 0.04, edge: 0.1 }), shoe = flat(o.shoes, 0.5);
-  const D = (n: number, d: number) => { for (const b of S.boxes.slice(n)) b.density = d; };
-  // 다리와 엉덩이
-  add("hips", [-3.3 * W, 12.6, -1.9], [3.3 * W, 15.8, 2.1], pants);
-  add("hips", [-3.4 * W, 15, -2], [3.4 * W, 16, 2.2], flat(C.black, 0.5)); add("hips", [-0.6, 15, -2.25], [0.6, 16, -2], flat(C.steel, 0.5));
-  if (o.skirt) add("hips", [-3.7 * W, 9.4, -2.4], [3.7 * W, 15, 2.6], cloth(o.skirt, 0.5, { fold: 0.2 }));
-  pair("legR", [0.2, 7.2, -1.75], [3.3, 14, 1.75], pants); pair("shinR", [0.35, 1.8, -1.5], [3.1, 7.8, 1.65], o.skirt ? sk : cloth(o.pants, 0.44, { fold: 0.14 }));
-  pair("footR", [0.25, 0.35, -3.1], [3.2, 2.6, 1.8], shoe); pair("footR", [0.15, 0, -3.2], [3.3, 0.45, 1.9], flat(C.black, 0.3));
-  // 몸통
-  add("spine", [-3.1 * W, 15.6, -1.8], [3.1 * W, 19.4, 1.9], topLo); add("spine", [-3.6 * W, 19, -2], [3.6 * W, 23.6, 2.1], top); add("spine", [-2.4, 23.4, -1.5], [2.4, 24, 1.8], top);
-  add("spine", [-1.1, 23.6, -1.1], [1.1, 25, 1.4], o.mask ? cloth(o.mask, 0.4) : sk);
-  if (o.jacket) {
-    const j = cloth(o.jacket, 0.5, { fold: 0.1 });
-    add("spine", [-3.75 * W, 14.6, 0.6], [3.75 * W, 23.8, 2.45], j); pair("spine", [1.1, 14.6, -2.35], [3.8 * W, 23.8, 0.6], j); pair("spine", [1, 21, -2.6], [2.2, 23.9, -2.35], cloth(o.jacket, 0.75));
+  const S = sculpt(), { add, pair } = S, W = o.w ?? 1, seed = hash(o.name.length, o.name.charCodeAt(o.name.length - 1)) * 6, sk = skin(o.skin), cop = o.gear === "police", D = (n: number, d: number) => { for (const b of S.boxes.slice(n)) b.density = d; };
+  /** 모서리를 접은 기둥: 넓은 것과 깊은 것을 겹친다. */
+  const soft = (bone: string, a: V3, b: V3, p: Paint, c = 0.4, both = false) => { const f = both ? pair : add; f(bone, a, [b[0], b[1], b[2]].map((v, k) => (k === 2 ? v - c : v)) as V3 , p); S.boxes[S.boxes.length - 1].from[2] += c; if (both) S.boxes[S.boxes.length - 2].from[2] += c; f(bone, [a[0] + c, a[1] + 0.03, a[2]], [b[0] - c, b[1] - 0.03, b[2]], p); };
+  const cut = o.cut ?? "slacks", jean = cut === "jeans", pants = fab(o.pants, 0.5, { seam: 0.2, seed, worn: jean ? 1 : 0, crease: cut === "slacks" ? 0.6 : 1 }), shin = cut === "skirt" ? sk : fab(o.pants, 0.44, { seam: 0.2, seed: seed + 2, hem: true, worn: jean ? 0.6 : 0 });
+  // ---- 다리
+  soft("hips", [-3.25 * W, 12.7, -2], [3.25 * W, 15.8, 2.2], pants, 0.45); add("hips", [-0.16, 12.8, -2.12], [0.16, 15, -1.98], fab(o.pants, 0.3));
+  if (cut === "skirt") { soft("hips", [-3.6, 11.6, -2.3], [3.6, 15.4, 2.5], fab(o.pants, 0.5, { seed }), 0.5); for (let i = 0; i < 6; i++) add("hips", [-3.7 + i * 1.24, 8.9, -2.55 + (i % 2) * 0.14], [-2.5 + i * 1.24, 11.8, 2.75 - (i % 2) * 0.14], fab(o.pants, 0.46 + (i % 2) * 0.12, { seed: i, hem: true })); }
+  else { for (const x of [-1, 1]) { add("hips", [x > 0 ? 1.3 : -2.8, 13.9, -2.1], [x > 0 ? 2.8 : -1.3, 14.1, -1.95], fab(o.pants, 0.24)); add("hips", [x > 0 ? 0.6 : -2.6, 12.9, 2.12], [x > 0 ? 2.6 : -0.6, 14.7, 2.34], fab(o.pants, 0.58, { hem: true })); } }
+  soft("legR", [0.2, 7.3, -1.75], [3.25, 14, 1.8], pants, 0.42, true); soft("shinR", [0.4, 1.9, -1.45], [3.05, 7.9, 1.65], shin, 0.4, true);
+  if (cut !== "skirt") { pair("shinR", [0.62, 6.9, -1.72], [2.84, 8.1, -1.3], fab(o.pants, 0.55, { crease: 1.4, seed })); pair("shinR", [0.3, 1.7, -1.56], [3.14, 2.9, 1.78], fab(o.pants, 0.5, { crease: 1.6, seed: 4 })); }
+  if (cut === "cargo") { pair("legR", [3.2, 8.6, -1.1], [3.72, 11.8, 1.2], fab(o.pants, 0.52, { seed: 3 })); pair("legR", [3.22, 11.2, -1.2], [3.84, 12.1, 1.3], fab(o.pants, 0.6)); }
+  // ---- 신발
+  if (o.boots) {
+    const b = hard(o.shoes, 0.5, 0.18), so = hard(C.black, 0.34, 0.05); soft("shinR", [0.55, 1.4, -1.3], [2.95, 3.5, 1.5], b, 0.35, true); pair("footR", [0.4, 0.5, -2.2], [3.05, 2.5, 1.7], b); pair("footR", [0.5, 0.5, -3.1], [2.95, 1.75, -2.1], hard(o.shoes, 0.56, 0.32)); pair("footR", [0.72, 0.5, -3.35], [2.73, 1.4, -3], hard(o.shoes, 0.6, 0.35));
+    pair("footR", [0.3, 0, -3.4], [3.15, 0.55, 1.85], (t) => (Math.abs(t.ny) < 0.5 && Math.floor((t.x + t.z + 40) * 2.2) % 2 && t.y < 0.3 ? sel(C.black, 0.05) : so(t))); for (let i = 0; i < 4; i++) pair("footR", [1.05, 1.85 + i * 0.32, -2.36 + i * 0.4], [2.4, 2.02 + i * 0.32, -2.06 + i * 0.4], hard(C.grey, 0.3, 0)); pair("footR", [1.2, 2.2, 1.6], [2.3, 3.2, 1.9], hard(C.black, 0.6, 0.1));
+  } else {
+    const b = hard(o.shoes, 0.52, 0.12), so = hard(o.shoes === C.white ? C.cream : C.white, 0.62, 0.05); pair("footR", [0.42, 0.55, -2.3], [3.02, 2.3, 1.65], b); pair("footR", [0.55, 0.55, -3.1], [2.9, 1.5, -2.2], hard(o.shoes, 0.6, 0.14)); pair("footR", [0.32, 0, -3.25], [3.12, 0.62, 1.8], so); pair("footR", [0.7, 1.4, 1.2], [2.74, 2.75, 1.8], b); for (let i = 0; i < 3; i++) pair("footR", [1.1, 1.62 + i * 0.26, -2.5 + i * 0.42], [2.34, 1.8 + i * 0.26, -2.2 + i * 0.42], hard(C.white, 0.8, 0)); pair("footR", [2.98, 0.9, -1.4], [3.1, 1.5, 0.6], hard(C.red, 0.5, 0.1));
   }
-  // 팔
-  const sleeve = cloth(o.jacket ?? o.top, 0.5, { fold: 0.12, stripe: o.jacket ? undefined : o.stripe }), hand = o.gloves ? flat(o.gloves, 0.5) : sk;
-  pair("armR", [2.75, 18, -1.25], [5.15, 23.3, 1.65], sleeve); pair("foreR", [2.85, 13.7, -1.05], [4.95, 18.3, 1.4], sleeve);
-  pair("handR", [3.05, 11.7, -1], [4.75, 13.9, 1.2], hand); pair("handR", [2.75, 12.3, -1.45], [3.55, 13.7, -0.2], hand);
-  // 머리
-  let n = S.boxes.length;
-  add("head", [-2.2, 24.4, -2.4], [2.2, 29, 2.2], face(o)); D(n, 5); n = S.boxes.length;
-  pair("head", [2.2, 26, -0.4], [2.6, 27.4, 0.7], o.mask ? cloth(o.mask, 0.45) : sk);
-  if (!o.mask) add("head", [-0.4, 25.7, -2.85], [0.4, 26.8, -2.4], sk);
-  const h = cloth(o.hair, 0.5, { fold: 0.2 });
-  if (o.hairdo !== "none" && o.hairdo !== "bald" && !o.helmet) {
-    add("head", [-2.45, 28, -2.7], [2.45, 29.9, 2.55], h); pair("head", [1.7, 26.9, -1.9], [2.5, 28.1, 2.5], h); add("head", [-2.4, 25.4, 1.5], [2.4, 28.2, 2.6], h);
-    if (o.hairdo === "long") { add("head", [-2.5, 21.6, 1.7], [2.5, 26, 2.9], cloth(o.hair, 0.4, { fold: 0.25 })); pair("head", [2.1, 22.8, -1.2], [2.8, 28, 2.2], h); add("head", [-2.3, 28.2, -3], [0.6, 29.2, -2.6], h); }
-    if (o.hairdo === "bun") { add("head", [-1.2, 28.2, 2.4], [1.2, 30.4, 4.4], h); }
+  // ---- 허리띠
+  if (cut !== "skirt") { const lb = hard(cop ? C.black : C.walnut, cop ? 0.5 : 0.35, 0.3); add("hips", [-3.42 * W, 14.9, -2.2], [3.42 * W, 15.75, 2.4], lb); add("hips", [-0.62, 14.8, -2.42], [0.62, 15.85, -2.18], hard(C.steel, 0.6, 0.85)); add("hips", [-0.36, 15.05, -2.48], [0.36, 15.6, -2.4], hard(C.black, 0.3, 0.3)); if (!cop) for (const x of [-2.5, 1.5, 2.6, -1.6]) add("hips", [x - 0.16, 14.75, -2.32], [x + 0.16, 15.9, -2.18], fab(o.pants, 0.55)); }
+  // ---- 몸통
+  const cop2 = o.top === "combat", topP = fab(o.color, 0.52, { seed, plaid: o.top === "plaid" ? C.black : undefined, stripe: undefined, knit: o.top === "cardigan" ? 1 : 0 }), lowP = fab(o.color, 0.46, { seed: seed + 1, hem: true, plaid: o.top === "plaid" ? C.black : undefined, knit: o.top === "cardigan" ? 1 : 0, crease: 1.4 }), under = fab(o.under ?? C.white, 0.6, { seed });
+  const B = o.belly ?? 0; soft("spine", [-3.05 * W - B * 0.4, 15.5, -1.85 - B], [3.05 * W + B * 0.4, 19.4, 2], lowP, 0.45); soft("spine", [-3.55 * W, 19, -2.05 - B * 0.3], [3.55 * W, 23.2, 2.15], topP, 0.5); add("spine", [-2.9 * W, 23, -1.5], [2.9 * W, 23.75, 1.8], topP); add("spine", [-1.9, 23.6, -1.25], [1.9, 24.05, 1.6], topP);
+  soft("spine", [-1.12, 23.4, -1.15], [1.12, 25.2, 1.35], o.mask ? fab(o.mask, 0.45, { knit: 1 }) : sk, 0.25);
+  if (o.top === "tee" || o.top === "tank") { for (const x of [-1, 1]) add("spine", [x > 0 ? 0.3 : -1.35, 23.35, -1.75], [x > 0 ? 1.35 : -0.3, 23.75, -1.4], fab(o.color, 0.4), [0, 0, x * 18]); add("spine", [-0.5, 23.1, -2.1], [0.5, 23.5, -1.9], sk); }
+  if (o.top === "shirt" || o.top === "blouse" || o.top === "plaid" || cop2) { const co = fab(o.color, 0.64, { crease: 0.3, plaid: o.top === "plaid" ? C.black : undefined }); for (const x of [-1, 1]) add("spine", [x > 0 ? 0.25 : -1.6, 23.2, -2.05], [x > 0 ? 1.6 : -0.25, 24.25, -1.5], co, [14, 0, x * 16]); add("spine", [-1.6, 23.5, 1.2], [1.6, 24.4, 1.75], co); add("spine", [-0.22, 15.7, -2.16 - B], [0.22, 23, -1.98 - B * 0.3], fab(o.color, 0.6, { crease: 0 })); for (let i = 0; i < 5; i++) add("spine", [-0.1, 17 + i * 1.3, -2.24 - B * (i < 2 ? 1 : 0.3)], [0.1, 17.2 + i * 1.3, -2.1 - B * (i < 2 ? 0.9 : 0.3)], hard(C.cream, 0.9, 0.3)); if (!cop2) add("spine", [1.1, 20.4, -2.16], [2.7, 22, -2], fab(o.color, 0.58, { hem: true, plaid: o.top === "plaid" ? C.black : undefined })); }
+  if (o.tie) { add("spine", [-0.42, 22.6, -2.3], [0.42, 23.4, -2], fab(o.tie, 0.7, { crease: 0 })); add("spine", [-0.5, 17, -2.28], [0.5, 22.7, -2.12], fab(o.tie, 0.5, { crease: 0.4 })); }
+  if (o.top === "hoodie") { add("spine", [-2.2 * W, 16.2, -2.3], [2.2 * W, 18.6, -1.9], fab(o.color, 0.58, { hem: true, seed: 2 })); add("spine", [-3.15 * W, 15.2, -2], [3.15 * W, 16, 2.15], fab(o.color, 0.4, { knit: 2 })); pair("spine", [0.45, 20.4, -2.25], [0.62, 23.2, -2.08], hard(C.white, 0.8, 0)); pair("spine", [0.4, 20, -2.28], [0.66, 20.45, -2.05], hard(C.steel, 0.6, 0.6)); add("spine", [-2.4, 21.4, 1.9], [2.4, 24.2, 3.1], fab(o.color, 0.44, { crease: 1.5 })); }
+  if (o.top === "cardigan") { add("spine", [-0.75, 15.5, -2.12], [0.75, 23.2, -1.96], under); pair("spine", [0.7, 15.4, -2.26], [1.05, 23.3, -2], fab(o.color, 0.62, { knit: 2 })); for (let i = 0; i < 4; i++) add("spine", [0.76, 16.6 + i * 1.6, -2.34], [1, 16.85 + i * 1.6, -2.22], hard(C.brass, 0.6, 0.5)); }
+  if (o.jacket) { // 가죽 재킷: 깃, 지퍼, 어깨와 주머니의 솔기
+    const j = hard(o.jacket, 0.48, 0.3, 0.16), j2 = hard(o.jacket, 0.62, 0.36, 0.1), z = hard(C.steel, 0.6, 0.8); soft("spine", [-3.75 * W, 15, 0.4], [3.75 * W, 23.5, 2.55], j, 0.4); pair("spine", [1.15, 15, -2.4], [3.75 * W, 23.3, 0.7], j); pair("spine", [1.02, 15, -2.5], [1.2, 21.4, -2.3], z); pair("spine", [0.95, 20.9, -2.75], [2.3, 23.4, -2.3], j2, [8, 0, -14]); add("spine", [-1.9, 23.2, 1.2], [1.9, 24.7, 2.2], j2); pair("spine", [1.7, 16.6, -2.5], [1.9, 18.6, -2.36], z, [0, 0, -14]); add("spine", [-3.8 * W, 14.9, -2.45], [-1.1, 15.7, 2.6], j2); add("spine", [1.1, 14.9, -2.45], [3.8 * W, 15.7, 2.6], j2);
   }
-  if (o.hood) { const c = cloth(o.hood, 0.55); add("head", [-2.7, 28.2, -2.5], [2.7, 30, 2.9], c); pair("head", [2.15, 24.2, -2.1], [2.85, 28.6, 2.9], c); add("head", [-2.6, 24, 2.1], [2.6, 28.6, 3.1], c); }
-  if (o.cap) { const c = cloth(o.cap, 0.55); add("head", [-2.45, 28, -2.6], [2.45, 30, 2.5], c); add("head", [-2, 28, -4.4], [2, 28.5, -2.4], c); }
-  if (o.helmet) {
-    const c = flat(o.helmet, 0.55, { grain: 0.1 }), k = flat(C.black, 0.4);
-    add("head", [-2.8, 28, -2.9], [2.8, 30.4, 2.9], c); add("head", [-2.4, 30.4, -2.4], [2.4, 31, 2.4], c); pair("head", [2.2, 26.8, -1.6], [2.85, 28.2, 2.8], c); add("head", [-2.6, 26, 2], [2.6, 28.4, 2.95], c);
-    pair("head", [2.5, 25.4, -1], [3.5, 27.8, 1.4], k); pair("head", [2.85, 28.2, -1.4], [3.1, 29, 2], flat(C.grey, 0.4)); add("head", [-0.9, 28.6, -3.4], [0.9, 30.2, -2.8], k);
-    add("head", [-2.35, 28.1, -3.2], [2.35, 29.4, -2.8], (t) => (t.nz < -0.5 && Math.abs(t.x) < 2 ? sel(C.screen, 0.7 + (t.x + t.y) % 1.6 * 0.15) : k(t)));
-    pair("head", [1.9, 24.2, -1.2], [2.3, 26.2, -0.7], k); add("head", [-1.4, 23.95, -2.2], [1.4, 24.5, -1.2], k); add("head", [-3.3, 25.1, -2.6], [-3, 25.5, -0.6], k); add("head", [-3.2, 25, -3], [-1.2, 25.5, -2.6], k);
+  // ---- 팔: 어깨, 접힌 팔꿈치, 소맷단
+  const short = o.top === "tee" || o.top === "blouse" || o.top === "tank", armC = o.jacket ?? o.color, arm: Paint = o.jacket ? hard(o.jacket, 0.5, 0.3, 0.16) : fab(armC, 0.52, { seed: seed + 3, crease: 1.4, plaid: o.top === "plaid" ? C.black : undefined, knit: o.top === "cardigan" ? 1 : 0 }), fore: Paint = short && !o.jacket ? sk : o.jacket ? hard(o.jacket, 0.46, 0.28, 0.16) : fab(armC, 0.5, { seed: seed + 5, crease: 1.2, plaid: o.top === "plaid" ? C.black : undefined, knit: o.top === "cardigan" ? 1 : 0 });
+  if (o.top === "tank") soft("armR", [2.95, 18, -1.1], [4.95, 23.1, 1.5], sk, 0.35, true); else { soft("armR", [2.8, 19.4, -1.3], [5.1, 23.35, 1.7], arm, 0.4, true); soft("armR", [2.95, 17.9, -1.1], [4.95, 19.7, 1.5], short && !o.jacket ? sk : arm, 0.35, true); if (short && !o.jacket) pair("armR", [2.72, 19.2, -1.38], [5.18, 19.7, 1.78], fab(armC, 0.62, { crease: 0 })); }
+  soft("foreR", [2.95, 14.2, -1], [4.88, 18.3, 1.35], fore, 0.34, true); if (!(short && !o.jacket)) pair("foreR", [2.86, 13.7, -1.1], [4.96, 14.6, 1.45], o.jacket ? hard(o.jacket, 0.6, 0.3) : fab(armC, 0.42, { knit: o.top === "hoodie" ? 2 : 0, crease: 0 })); if (cop2 || o.jacket || o.top === "hoodie") pair("foreR", [3.1, 16.6, 1.2], [4.7, 18.5, 1.6], arm);
+  // ---- 손: 마디가 굽은 네 손가락과 엄지
+  const hp = o.gloves ? fab(o.gloves, 0.5, { crease: 0.6 }) : sk, hk = o.gloves ? hard(o.gloves, 0.7, 0.15) : skin(o.skin, 0.66); let n = S.boxes.length; pair("handR", [3.25, 12.55, -1], [4.55, 14, 1.15], hp); if (o.gloves) { pair("handR", [4.45, 12.7, -0.85], [4.75, 13.3, 1], hk); pair("foreR", [3, 13.3, -1.12], [4.8, 13.9, 1.3], hard(o.gloves, 0.36, 0.05)); }
+  for (let i = 0; i < 4; i++) { const z = -0.98 + i * 0.54, l = [0.95, 1.12, 1.02, 0.8][i]; pair("handR", [3.55, 12.65 - l, z], [4.42, 12.75, z + 0.47], hk); pair("handR", [3.02, 12.72 - l, z + 0.03], [3.72, 13.25 - l, z + 0.44], hp); } pair("handR", [3.02, 12.35, -1.52], [3.72, 13.75, -0.95], hp, [0, 0, 12]); pair("handR", [2.86, 11.9, -1.4], [3.4, 12.6, -0.9], hk); D(n, 6);
+  // ---- 머리: 앞뒤로 둥근 두 겹, 좁아지는 턱
+  n = S.boxes.length; const f = face(o); add("head", [-2.18, 25.5, -2.05], [2.18, 28.9, 2], f); add("head", [-1.82, 25.4, -2.42], [1.82, 29.1, 2.35], f); add("head", [-1.92, 24.55, -1.95], [1.92, 25.6, 1.5], f); add("head", [-1.5, 24.35, -2.36], [1.5, 25.5, 1.2], f); D(n, 8); n = S.boxes.length;
+  if (!o.mask) { add("head", [-0.24, 26.3, -2.72], [0.24, 27.2, -2.36], sk); add("head", [-0.4, 25.7, -2.95], [0.4, 26.4, -2.36], skin(o.skin, 0.66)); pair("head", [0.3, 25.72, -2.76], [0.56, 26.1, -2.36], skin(o.skin, 0.5)); pair("head", [2.1, 26.1, -0.35], [2.5, 27.35, 0.55], (t) => (t.nx * t.x > 0 && Math.abs(t.y - 26.75) < 0.32 && Math.abs(t.z - 0.1) < 0.22 ? sel(o.skin, 0.3) : sk(t))); } else add("head", [-0.36, 25.75, -2.72], [0.36, 26.35, -2.36], f); D(n, 6);
+  // ---- 머리카락
+  const hr = locks(o.hair, 0.5), h2 = locks(o.hair, 0.62), h3 = locks(o.hair, 0.38); n = S.boxes.length; if (!o.gear || !cop) {
+    if (o.hairdo === "short" || o.hairdo === "messy" || o.hairdo === "part") {
+      add("head", [-2.35, 28.2, -2.1], [2.35, 29.55, 2.3], hr); add("head", [-1.95, 28.5, -2.6], [1.95, 29.95, 2.55], h2); pair("head", [2.02, 27, -1.3], [2.36, 28.6, 2.1], h3); add("head", [-2.1, 25.7, 1.85], [2.1, 28.6, 2.55], h3); pair("head", [2.08, 26.3, -1.25], [2.3, 27.2, -0.6], h3);
+      if (o.hairdo === "messy") for (let i = 0; i < 7; i++) add("head", [-2.2 + i * 0.64, 28.6 + hash(i, 1) * 0.3, -2.85 + (i % 2) * 0.3], [-1.5 + i * 0.64, 30 + hash(i, 3) * 0.7, -0.6 + hash(i, 2) * 2], i % 2 ? hr : h2, [-12 + hash(i, 4) * 26, 0, -14 + i * 4.6]); else if (o.hairdo === "part") { add("head", [-2.3, 28.5, -2.75], [1.1, 29.3, -2.2], h2, [0, 0, -7]); add("head", [-2.1, 29.7, -2.2], [1.2, 30.3, 1.8], hr); } else for (let i = 0; i < 5; i++) add("head", [-1.9 + i * 0.78, 28.35 + hash(i, 6) * 0.2, -2.72], [-1.2 + i * 0.78, 29.3, -2.35], i % 2 ? h2 : hr);
+    }
+    if (o.hairdo === "long" || o.hairdo === "bob") { const y = o.hairdo === "long" ? 21.4 : 24.6; add("head", [-2.4, 28.2, -2.15], [2.4, 29.6, 2.4], hr); add("head", [-2, 28.6, -2.62], [2, 30, 2.6], h2); for (let i = 0; i < 5; i++) add("head", [-2.35 + i * 0.94, y + hash(i, 5) * 0.7, 1.7 + (i % 2) * 0.16], [-1.4 + i * 0.94, 28.6, 2.75 + (i % 2) * 0.16], i % 2 ? hr : h3); for (let i = 0; i < 3; i++) pair("head", [2.02 + (i % 2) * 0.1, y + 0.6 + i * 0.35, -1.6 + i * 1.15], [2.62 + (i % 2) * 0.1, 28.6, -0.5 + i * 1.15], i % 2 ? h2 : hr); add("head", [-2.35, 27.9, -2.85], [0.5, 29.2, -2.3], h2, [0, 0, -16]); add("head", [0.6, 28, -2.8], [2.3, 29.2, -2.3], hr, [0, 0, 24]); }
+    if (o.hairdo === "bun") { add("head", [-2.32, 28.1, -2.05], [2.32, 29.4, 2.25], hr); add("head", [-1.95, 28.5, -2.55], [1.95, 29.8, 2.5], h2); add("head", [-2.1, 26, 1.8], [2.1, 28.6, 2.5], h3); pair("head", [2, 27, -1.2], [2.32, 28.4, 2], h3); add("head", [-1.1, 28.4, 2.3], [1.1, 30.4, 4.1], hr); add("head", [-0.8, 28.7, 2.2], [0.8, 30.7, 4.3], h2); add("head", [-1.2, 28.9, 2.2], [1.2, 29.3, 2.7], hard(C.red, 0.5, 0.2)); }
+  } D(n, 6);
+  if (o.hood) { const c = fab(o.hood, 0.54, { crease: 1.3, seed }), d = fab(o.hood, 0.3); add("head", [-2.5, 28.7, -2.4], [2.5, 30, 2.6], c); add("head", [-1.9, 29.5, -1.9], [1.9, 30.5, 2.2], c); pair("head", [2.1, 24.3, -2.15], [2.75, 29.3, 2.7], c); pair("head", [1.85, 24.6, -2.62], [2.55, 28.9, -2], c, [0, 0, 3]); add("head", [-2, 28.2, -2.75], [2, 29.2, -2.2], c); add("head", [-2.4, 24, 2.2], [2.4, 29, 3.1], c); add("head", [-1.7, 24.4, 2.8], [1.7, 28.4, 3.5], c); add("head", [-2, 24, -2.3], [2, 24.5, -1.6], d); }
+  if (o.cap) { const c = fab(o.cap, 0.55, { crease: 0 }), v = fab(o.cap, 0.42, { crease: 0 }); add("head", [-2.36, 28.1, -2.1], [2.36, 29.5, 2.35], c); add("head", [-1.95, 28.1, -2.5], [1.95, 30, 2.6], c); add("head", [-1.5, 29.8, -1.7], [1.5, 30.35, 1.7], c); add("head", [-0.2, 30.3, -0.2], [0.2, 30.5, 0.2], c); add("head", [-1.95, 28.05, -4.1], [1.95, 28.4, -2.3], v, [5, 0, 0]); add("head", [-1.5, 28.02, -4.5], [1.5, 28.36, -4], v, [5, 0, 0]); add("head", [-0.7, 28.7, -2.62], [0.7, 29.5, -2.48], fab(C.white, 0.7)); add("head", [-1.9, 26.2, 1.9], [1.9, 28.2, 2.4], h3); }
+  if (o.glasses) { const g = hard(C.black, 0.4, 0.4); n = S.boxes.length; for (const x of [-1, 1]) { const a = (u0: number, u1: number, y0: number, y1: number) => add("head", [Math.min(x * u0, x * u1), y0, -2.66], [Math.max(x * u0, x * u1), y1, -2.5], g); a(0.36, 1.66, 27.26, 27.4); a(0.36, 1.66, 26.5, 26.62); a(0.36, 0.5, 26.5, 27.4); a(1.54, 1.68, 26.5, 27.4); } add("head", [-0.38, 26.98, -2.78], [0.38, 27.12, -2.6], g); pair("head", [2.18, 27, -2.5], [2.32, 27.2, 0.4], g); pair("head", [1.6, 27, -2.6], [2.3, 27.2, -2.44], g); D(n, 6); }
+  if (o.chain) { for (const x of [-1, 1]) add("spine", [x > 0 ? 0.1 : -1.3, 22.1, -2.3], [x > 0 ? 1.3 : -0.1, 22.3, -2.1], hard(C.brass, 0.7, 0.9), [0, 0, x * 42]); }
+  if (o.scarf) { soft("spine", [-1.8, 23.5, -1.7], [1.8, 24.7, 2], fab(o.scarf, 0.55, { crease: 1.6 }), 0.35); add("spine", [0.4, 19.6, -2.5], [1.5, 23.8, -2.05], fab(o.scarf, 0.48, { knit: 1 })); }
+  if (o.badge) { add("spine", [1.35, 20.7, -2.34], [2.35, 21.9, -2.1], hard(C.brass, 0.75, 0.9)); add("spine", [1.6, 21, -2.42], [2.1, 21.6, -2.3], hard(C.blue, 0.6, 0.6)); add("spine", [-2.5, 21, -2.3], [-1.1, 21.4, -2.1], hard(C.brass, 0.6, 0.8)); pair("spine", [2.2, 23.2, -0.9], [3.5 * W, 23.62, 1.2], fab(C.navy, 0.35, { crease: 0 })); }
+  if (cop) {
+    // ---- 방탄복: 앞뒤 판, 띠, 어깨끈, 앞주머니와 탄창
+    const v = molle(C.black, 0.62), v0 = fab(C.black, 0.6, { crease: 0.3 }), k = hard(C.black, 0.5, 0.2), web = fab(C.dark, 0.66, { crease: 0 }); n = S.boxes.length;
+    add("spine", [-3.05, 17, -3], [3.05, 22.4, -1.9], word(v, 21.9, 0.22)); add("spine", [-2.4, 22.3, -2.85], [2.4, 23, -1.9], v0); add("spine", [-3.2, 16.7, 1.95], [3.2, 22.9, 3.1], word(v, 21.9, 0.25)); add("spine", [-0.9, 22.8, 2.3], [0.9, 23.5, 2.7], web);
+    pair("spine", [2.95, 16.9, -2.4], [3.95, 19.6, 2.6], v); pair("spine", [1.55, 22.2, -2.7], [2.75, 24, -1.3], v0); pair("spine", [1.5, 23.55, -1.7], [2.8, 24.15, 2.4], v0); pair("spine", [1.85, 22, -2.85], [2.45, 22.5, -2.6], hard(C.dark, 0.7, 0.4)); pair("spine", [1.55, 22.4, 2.1], [2.75, 23.9, 3], v0);
+    for (const [i, x] of [-2.9, -0.92, 1.06].entries()) { add("spine", [x, 16.5, -3.95], [x + 1.84, 19, -3], molle(C.black, 0.56)); add("spine", [x + 0.25, 18.7, -3.72], [x + 1.6, 20.1, -3.16], hard(C.dark, 0.4 + i * 0.03, 0.2)); add("spine", [x + 0.35, 20, -3.66], [x + 1.5, 20.25, -3.2], hard(C.brass, 0.5, 0.7)); add("spine", [x + 0.7, 17.8, -4.05], [x + 1.15, 20.35, -3.9], web); }
+    // 무전기와 말아 쥔 선, 뒤의 구급 주머니
+    add("spine", [2.55, 19.7, -3.4], [3.75, 22.2, -2.3], k); add("spine", [2.7, 22.2, -3.2], [3.6, 22.6, -2.5], hard(C.dark, 0.5, 0.3)); add("spine", [3.3, 22.4, -2.9], [3.52, 26, -2.68], hard(C.black, 0.3, 0.1)); for (let i = 0; i < 6; i++) add("spine", [2.4 - i * 0.12, 22.4 + i * 0.3, -2.95 + i * 0.16], [2.72 - i * 0.12, 22.62 + i * 0.3, -2.65 + i * 0.16], hard(C.black, 0.6, 0.3)); add("spine", [-2.9, 17, 3], [-0.2, 20.1, 4.1], v); add("spine", [-2.6, 19.2, 3.9], [-0.5, 19.9, 4.2], web); add("spine", [0.5, 17, 3], [2.8, 19.6, 3.9], fab(C.red, 0.42)); add("spine", [1.4, 17.6, 3.88], [1.9, 19.2, 3.96], hard(C.white, 0.9, 0)); add("spine", [0.9, 18.15, 3.88], [2.4, 18.65, 3.96], hard(C.white, 0.9, 0));
+    // 허벅지의 권총집, 왼쪽 허리의 테이저, 수갑과 탄창 주머니
+    add("legR", [3.2, 9.2, -1.2], [3.6, 14.2, 1.1], web); add("legR", [3.5, 9.8, -1.3], [4.4, 13, 0.9], k); add("legR", [3.6, 12.8, -0.9], [4.3, 13.6, 1], hard(C.dark, 0.6, 0.4)); add("legR", [3.65, 13, 0.1], [4.25, 14.9, 1.4], hard(C.black, 0.62, 0.15), [-16, 0, 0]); add("legR", [0.1, 10.4, -1.9], [3.4, 10.9, 1.95], web); add("hips", [-4.15, 13.4, -1.5], [-3.35, 15.4, 0.7], k); add("hips", [-4.1, 15, -0.4], [-3.45, 16.8, 0.9], hard(C.yellow, 0.6, 0.35)); add("hips", [-2.6, 13.9, 2.3], [-0.8, 15.6, 3.2], k); add("hips", [0.6, 13.7, 2.3], [2.4, 15.6, 3.1], v); pair("hips", [2.2, 13.8, -2.9], [3.1, 15.7, -2.2], v);
+    // 어깨 휘장, 무릎과 팔꿈치 보호대
+    pair("armR", [5.08, 20.4, -0.7], [5.26, 22.3, 1.1], (t) => (Math.abs(t.nx) < 0.5 ? sel(C.navy, 0.3) : Math.abs(t.y - 21.35) + Math.abs(t.z - 0.2) > 1.35 ? sel(C.navy, 0.5) : Math.abs(t.y - 21.35) < 0.14 ? sel(C.white, 0.9) : t.y > 21.35 ? sel(C.blue, 0.8) : sel(C.blue, 0.45)));
+    pair("shinR", [0.7, 6.4, -2.2], [2.8, 8.7, -1.5], hard(C.dark, 0.42, 0.2)); pair("shinR", [1, 6.8, -2.45], [2.5, 8.3, -2.1], hard(C.dark, 0.6, 0.28)); pair("shinR", [0.35, 7.6, -1.6], [3.15, 7.95, 1.8], web); pair("foreR", [3.2, 16.8, 1.4], [4.6, 18.6, 2], hard(C.dark, 0.42, 0.2)); D(n, 5);
+    // ---- 헬멧: 둥근 겉껍질, 옆 레일, 야투경 받침, 귀마개와 마이크
+    n = S.boxes.length; const s = (t: T): RGBA => { const p = on(t), a = hash(Math.floor(t.x * 5), Math.floor(t.y * 5), Math.floor(t.z * 5)); return sel(C.dark, 0.62 + (a - 0.5) * 0.12 + (p.n === 1 ? 0.1 : 0) + (p.n !== 1 && p.low < 0.2 ? -0.2 : 0)); };
+    add("head", [-2.65, 28, -2.3], [2.65, 30, 2.6], s); add("head", [-2.2, 28.1, -2.85], [2.2, 30.1, 2.95], s); add("head", [-2.15, 29.8, -2.2], [2.15, 30.75, 2.3], s); add("head", [-1.5, 30.5, -1.6], [1.5, 31.05, 1.7], s); pair("head", [2.2, 26.9, 0.7], [2.68, 28.3, 2.5], s); add("head", [-2.3, 26.2, 2.1], [2.3, 28.3, 2.9], s); add("head", [-0.55, 30.3, -2.4], [0.55, 31.12, 2.3], fab(C.black, 0.6, { crease: 0 })); add("head", [-0.75, 28.7, -3.15], [0.75, 30, -2.75], hard(C.black, 0.5, 0.35)); add("head", [-0.35, 29, -3.3], [0.35, 29.6, -3.1], hard(C.grey, 0.4, 0.5));
+    pair("head", [2.6, 28.2, -1.3], [2.92, 28.95, 2], (t) => (Math.abs(t.nx) > 0.5 && Math.floor((t.z + 20) * 2.4) % 2 ? sel(C.black, 0.1) : hard(C.black, 0.6, 0.3)(t))); pair("head", [2.35, 25.7, -0.75], [3.15, 27.75, 1.15], hard(C.dark, 0.5, 0.15)); pair("head", [3.1, 26, -0.5], [3.45, 27.45, 0.9], hard(C.black, 0.56, 0.3)); pair("head", [2.5, 27.6, 0], [2.9, 28.4, 0.4], hard(C.steel, 0.4, 0.6)); add("head", [-3.3, 25.7, -0.9], [-3.05, 26, -0.4], k); add("head", [-3.25, 25.2, -2.7], [-3.05, 25.4, -0.6], k, [-9, 0, 0]); add("head", [-3.2, 24.95, -3.05], [-1.2, 25.2, -2.8], k, [0, 8, 0]); add("head", [-1.5, 24.85, -3.15], [-0.8, 25.3, -2.75], fab(C.black, 0.3));
+    pair("head", [1.95, 24.6, -0.9], [2.28, 27, -0.5], web, [0, 0, 5]); add("head", [-1.5, 24.1, -1.9], [1.5, 24.45, -1.2], web);
+    if (o.goggles) { add("head", [-2.3, 28.5, -3.35], [2.3, 30, -2.8], k); add("head", [-2, 28.7, -3.5], [2, 29.8, -3.3], (t) => gloss(sel(C.screen, 0.55 + (((t.x + t.y * 0.6 + 20) % 2.6) < 0.5 ? 0.35 : 0)), 0.95)); pair("head", [2.2, 28.9, -2.9], [2.75, 29.5, 1.6], web); }
+    if (o.shades) { for (const x of [-1, 1]) add("head", [x > 0 ? 0.14 : -1.84, 26.5, -2.74], [x > 0 ? 1.84 : -0.14, 27.42, -2.5], (t) => gloss([26, 30, 34, 255], t.nz < -0.5 ? 0.95 : 0.4)); add("head", [-1.9, 27.3, -2.78], [1.9, 27.5, -2.44], k); pair("head", [1.8, 27, -2.6], [2.34, 27.3, 0.4], k); }
+    D(n, 6);
   }
-  if (o.vest) {
-    const v = cloth(o.vest.r, 0.5), v2 = cloth(o.vest.r, 0.68), k = flat(C.black, 0.5);
-    n = S.boxes.length;
-    add("spine", [-3.3, 16.6, -3.1], [3.3, 23, -1.9], o.vest.police ? word(v, 22.3, 0.24) : v); add("spine", [-3.4, 16.6, 1.9], [3.4, 23.4, 3.2], o.vest.police ? word(v, 22, 0.24) : v); D(n, 5);
-    pair("spine", [3.3, 16.8, -2], [4, 19.8, 2.2], v); pair("spine", [1.5, 22.9, -2.4], [2.9, 24.1, 2.8], v2);
-    for (const x of [-3, -0.95, 1.1]) { add("spine", [x, 16.4, -4], [x + 1.85, 19.4, -3.1], v2); add("spine", [x + 0.3, 19.4, -3.8], [x + 1.55, 20, -3.2], k); }
-    add("spine", [3.3, 19.9, -2.7], [4.2, 22.3, -1.7], k); add("spine", [3.6, 22.3, -2.4], [3.85, 25.2, -2.15], k); add("spine", [-3.2, 17, 3.2], [-0.2, 20, 4], v2); add("spine", [0.4, 17, 3.2], [3, 19.4, 3.8], flat(C.red, 0.4));
-    if (o.vest.police) { add("legR", [3.3, 9.6, -1.4], [4.2, 13.6, 0.9], k); add("legR", [3.4, 13, -0.6], [4.1, 14.6, 1.4], flat(C.dark, 0.7)); add("legL", [-4, 10, -1], [-3.3, 12.8, 1], v2); pair("armR", [5.15, 20.6, -0.7], [5.35, 22.4, 1.1], (t) => (Math.abs(t.y - 21.5) < 0.3 ? sel(C.white, 0.9) : sel(C.blue, 0.6))); }
+  if (o.gear === "rig") { // 용의자의 가슴 조끼: 낡은 캔버스와 탄창 셋
+    const v = fab(C.tan, 0.5, { crease: 1.2, seed: 2 }), v2 = fab(C.tan, 0.62, { crease: 0.4 }), m = hard(C.rust, 0.28, 0.35); add("spine", [-3.2, 16.8, -2.95], [3.2, 22.4, -1.9], molle(C.tan, 0.5)); add("spine", [-3.3, 16.8, 1.95], [3.3, 22.8, 2.95], v); pair("spine", [3.05, 17, -2.3], [3.9, 19.8, 2.5], v); pair("spine", [1.6, 22.2, -2.6], [2.7, 24.1, 2.7], v2); for (const x of [-2.85, -0.9, 1.05]) { add("spine", [x, 16.4, -4], [x + 1.8, 19.4, -2.9], v2); add("spine", [x + 0.2, 19.2, -3.8], [x + 1.6, 20.6, -3.1], m, [-8, 0, 0]); add("spine", [x + 0.65, 18, -4.12], [x + 1.15, 20, -3.95], fab(C.walnut, 0.4)); } add("spine", [2.5, 20.2, -3.3], [3.5, 22, -2.6], v2); add("spine", [-2.8, 17.4, 2.9], [2.8, 21.6, 4.2], v); add("spine", [-2.4, 21, 3.2], [2.4, 22, 4], v2);
+    pair("shinR", [0.65, 6.4, -2.15], [2.85, 8.6, -1.5], hard(C.dark, 0.36, 0.15));
   }
-  if (o.pads) { const k = flat(C.dark, 0.4); pair("shinR", [0.6, 6, -2.15], [2.9, 8.6, -1.45], k); pair("foreR", [3.1, 16.6, 1.35], [4.7, 18.6, 1.95], k); }
-  if (o.badge) add("spine", [1.4, 20.6, -2.15], [2.4, 21.9, -2], flat(C.brass, 0.7));
-  return { name: o.name, bones: JOINTS, boxes: S.boxes, anims: [], density: 3 };
+  return { name: o.name, bones: JOINTS, boxes: S.boxes, anims: [], density: 5 };
 }
+const cop: Pick<Look, "top" | "color" | "pants" | "cut" | "shoes" | "boots" | "gear"> = { top: "combat", color: C.navy, pants: C.navy, cut: "cargo", shoes: C.black, boots: true, gear: "police" };
 export const people: ModelDef[] = [
-  person({ name: "officer", skin: SKIN.tan, hair: C.black, hairdo: "short", top: C.navy, pants: C.navy, shoes: C.black, gloves: C.black, helmet: C.dark, vest: { r: C.black, police: true }, pads: true }),
-  person({ name: "officer_b", skin: SKIN.deep, hair: C.black, hairdo: "short", top: C.navy, pants: C.navy, shoes: C.black, gloves: C.dark, helmet: C.dark, vest: { r: C.black, police: true }, pads: true, beard: C.black }),
-  person({ name: "officer_c", skin: SKIN.fair, hair: C.walnut, hairdo: "short", top: C.navy, pants: C.navy, shoes: C.black, gloves: C.black, helmet: C.dark, vest: { r: C.black, police: true }, pads: true, slim: true }),
-  person({ name: "clerk", skin: SKIN.fair, hair: C.rust, hairdo: "bun", top: C.blue, pants: C.navy, shoes: C.black, slim: true, badge: true }),
-  person({ name: "chief", skin: SKIN.deep, hair: C.grey, hairdo: "short", top: C.white, pants: C.navy, shoes: C.black, badge: true, beard: C.grey }),
-  person({ name: "sus_hood", skin: SKIN.fair, hair: C.black, hairdo: "none", top: C.grey, pants: C.blue, shoes: C.white, hood: C.grey, mask: C.black }),
-  person({ name: "sus_jacket", skin: SKIN.tan, hair: C.walnut, hairdo: "short", top: C.white, pants: C.dark, shoes: C.walnut, jacket: C.rust, beard: C.walnut }),
-  person({ name: "sus_red", skin: SKIN.deep, hair: C.black, hairdo: "bald", top: C.red, pants: C.tan, shoes: C.dark, stripe: [1.2, C.black], cap: C.black }),
-  person({ name: "sus_heavy", skin: SKIN.fair, hair: C.black, hairdo: "none", top: C.olive, pants: C.dark, shoes: C.black, gloves: C.black, mask: C.dark, vest: { r: C.tan }, pads: true }),
-  person({ name: "civ_woman", skin: SKIN.fair, hair: C.walnut, hairdo: "long", top: C.pink, pants: C.white, shoes: C.white, slim: true }),
-  person({ name: "civ_man", skin: SKIN.tan, hair: C.black, hairdo: "short", top: C.yellow, pants: C.navy, shoes: C.white, glasses: true }),
-  person({ name: "civ_elder", skin: SKIN.fair, hair: C.white, hairdo: "bun", top: C.teal, pants: C.grey, shoes: C.walnut, skirt: C.purple, slim: true, glasses: true }),
+  person({ ...cop, name: "officer", skin: SKIN.tan, hair: C.black, hairdo: "none", eye: "brown", gloves: C.black, goggles: true, beard: 0.32 }),
+  person({ ...cop, name: "officer_b", skin: SKIN.deep, hair: C.black, hairdo: "none", eye: "brown", gloves: C.dark, beard: 0.85, w: 1.06, shades: true }),
+  person({ ...cop, name: "officer_c", skin: SKIN.pale, hair: C.walnut, hairdo: "none", eye: "blue", gloves: C.olive, w: 0.92, brow: 0.12, lips: 0.25 }),
+  person({ name: "clerk", skin: SKIN.pale, hair: C.rust, hairdo: "bun", eye: "green", brow: 0.11, lips: 0.6, top: "shirt", color: C.blue, pants: C.navy, shoes: C.black, boots: true, w: 0.9, badge: true, tie: C.black }),
+  person({ name: "chief", skin: SKIN.deep, hair: C.grey, hairdo: "short", eye: "brown", beard: 0.9, old: true, top: "shirt", color: C.white, pants: C.navy, shoes: C.black, boots: true, badge: true, tie: C.navy, w: 1.06, belly: 0.4 }),
+  person({ name: "sus_hood", skin: SKIN.fair, hair: C.black, hairdo: "none", eye: "blue", angry: 0.8, top: "hoodie", color: C.grey, pants: C.blue, cut: "jeans", shoes: C.white, hood: C.grey, mask: C.black }),
+  person({ name: "sus_hood_b", skin: SKIN.tan, hair: C.black, hairdo: "none", eye: "brown", angry: 0.7, top: "hoodie", color: C.green, pants: C.dark, cut: "cargo", shoes: C.black, boots: true, hood: C.green, mask: C.red, gloves: C.black, w: 1.05 }),
+  person({ name: "sus_jacket", skin: SKIN.tan, hair: C.walnut, hairdo: "messy", eye: "brown", angry: 0.9, brow: 0.2, beard: 0.8, top: "tee", color: C.white, pants: C.dark, cut: "jeans", shoes: C.walnut, boots: true, jacket: C.rust, chain: true }),
+  person({ name: "sus_jacket_b", skin: SKIN.pale, hair: C.cream, hairdo: "short", eye: "grey", angry: 0.9, beard: 0.3, top: "tee", color: C.black, pants: C.blue, cut: "jeans", shoes: C.black, boots: true, jacket: C.black, w: 0.95, chain: true }),
+  person({ name: "sus_red", skin: SKIN.deep, hair: C.black, hairdo: "bald", eye: "brown", angry: 0.8, brow: 0.2, top: "plaid", color: C.red, pants: C.tan, cut: "cargo", shoes: C.dark, boots: true, cap: C.black, belly: 0.5, w: 1.08 }),
+  person({ name: "sus_heavy", skin: SKIN.fair, hair: C.black, hairdo: "none", eye: "grey", angry: 1, top: "combat", color: C.olive, pants: C.dark, cut: "cargo", shoes: C.black, boots: true, gloves: C.black, mask: C.dark, gear: "rig", w: 1.08 }),
+  person({ name: "civ_woman", skin: SKIN.fair, hair: C.walnut, hairdo: "long", eye: "green", brow: 0.1, lips: 0.8, top: "blouse", color: C.pink, pants: C.blue, cut: "jeans", shoes: C.white, w: 0.88 }),
+  person({ name: "civ_woman_b", skin: SKIN.deep, hair: C.black, hairdo: "bob", eye: "brown", brow: 0.11, lips: 0.7, top: "tee", color: C.yellow, pants: C.dark, cut: "jeans", shoes: C.red, w: 0.9, scarf: C.teal }),
+  person({ name: "civ_man", skin: SKIN.tan, hair: C.black, hairdo: "part", eye: "brown", beard: 0.2, top: "shirt", color: C.teal, pants: C.tan, shoes: C.walnut, boots: true, glasses: true }),
+  person({ name: "civ_man_b", skin: SKIN.pale, hair: C.orange, hairdo: "messy", eye: "blue", beard: 0.6, top: "tee", color: C.navy, pants: C.olive, cut: "cargo", shoes: C.white, belly: 0.5, w: 1.04 }),
+  person({ name: "civ_elder", skin: SKIN.pale, hair: C.white, hairdo: "bun", eye: "blue", brow: 0.1, old: true, lips: 0.3, top: "cardigan", color: C.purple, under: C.cream, pants: C.grey, cut: "skirt", shoes: C.walnut, glasses: true, w: 0.9 }),
 ];
-void ({} as RGBA | V3);

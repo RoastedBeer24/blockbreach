@@ -52,11 +52,13 @@ export const SURFACES: Record<string, Tex> = {
   trim: (x, y) => mul(h("#e2ddd0"), 0.97 + grain(x, y, 32, 16) * 0.05), stair: planks(["#8a623b", "#7f5934"], 256, 256), rail: (x, y) => mul(h("#e0dacb"), 0.95 + (stripe(x, 16) < 2 ? -0.12 : 0) + (void y, 0)),
   roof: (x, y) => { const r = Math.floor(y / 12), u = stripe(x + (r % 2) * 8, 16), v = stripe(y, 12); return mul(h("#4a4550"), (u === 0 || v === 0 ? 0.6 : 1) + (rand(Math.floor((x + (r % 2) * 8) / 16), r, 3) - 0.5) * 0.25); },
 };
+/** 벽과 바닥의 윤기 (0 무광, 1 거울). */
+const GLOSSY: Record<string, number> = { floor_oak: 0.42, floor_tile: 0.55, floor_vinyl: 0.5, stair: 0.35, wall_tile: 0.5, trim: 0.25, rail: 0.25, concrete: 0.12, deck: 0.08, stone: 0.1 };
 export const LAYER: Record<string, number> = Object.fromEntries(Object.keys(SURFACES).map((k, i) => [k, i]));
 /** 모든 무늬를 한 줄로 이은 RGBA. */
 export function paintSurfaces(used: Set<string>): { size: number; depth: number; data: Uint8Array } {
   const names = Object.keys(SURFACES), data = new Uint8Array(N * N * 4 * names.length);
-  names.forEach((n, l) => { if (!used.has(n)) return; const f = SURFACES[n]; let o = l * N * N * 4; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = f(x, y); data[o++] = Math.min(255, c[0]); data[o++] = Math.min(255, c[1]); data[o++] = Math.min(255, c[2]); data[o++] = 255; } });
+  names.forEach((n, l) => { if (!used.has(n)) return; const f = SURFACES[n]; let o = l * N * N * 4; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = f(x, y); data[o++] = Math.min(255, c[0]); data[o++] = Math.min(255, c[1]); data[o++] = Math.min(255, c[2]); data[o++] = 255 - Math.round((GLOSSY[n] ?? 0) * (0.75 + 0.5 * rand(x >> 1, y >> 1, 21)) * 55); } });
   return { size: N, depth: names.length, data };
 }
 void K;

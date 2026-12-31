@@ -11,7 +11,8 @@ export function loadModel(name: string): Promise<Model> {
 }
 async function read(name: string): Promise<Model> {
   const raw = files[`../art/model/${name}.pack`]; if (!raw) throw new Error(`모델 파일이 없다: ${name}`);
-  const d = JSON.parse(raw) as Packed, s = atob(d.geo), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  const d = JSON.parse(raw) as Packed, s = atob(d.geo), z = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) z[i] = s.charCodeAt(i);
+  const u = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   const img = new Image(); await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error(`${name}: 텍스처`)); img.src = d.png; });
   const v = new DataView(u.buffer), n = d.n, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), nor = new Float32Array(n * 3), bone = new Float32Array(n), idx = new Uint32Array(d.ni); let o = 0;
   for (let i = 0; i < n * 3; i++, o += 2) pos[i] = v.getInt16(o, true) * d.s; for (let i = 0; i < n * 2; i++, o += 2) uv[i] = v.getUint16(o, true) / 65535; for (let i = 0; i < n * 3; i++) nor[i] = v.getInt8(o++) / 127; for (let i = 0; i < n; i++) bone[i] = u[o++]; for (let i = 0; i < d.ni; i++, o += 2) idx[i] = v.getUint16(o, true);

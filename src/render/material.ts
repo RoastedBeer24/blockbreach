@@ -50,7 +50,12 @@ export const shellMaterial = (arr: THREE.DataArrayTexture, light: THREE.Texture)
     void main() { vUv = uv; vLm = lm; vLayer = layer; vN = normal; vP = position; vec4 m = viewMatrix * vec4(position, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }`,
   fragmentShader: /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray tMap; uniform sampler2D tLight; varying vec2 vUv, vLm; varying vec3 vP, vN; varying float vD; flat varying float vLayer;
     ${LIGHT}
-    void main() { vec3 a = lin(texture(tMap, vec3(vUv, vLayer)).rgb); vec3 l = baked(texture2D(tLight, vLm).rgb) * (vN.y < -0.5 ? 1.25 : 1.0) + vec3(0.012, 0.014, 0.02); gl_FragColor = vec4(finish(a * (l + live(vP, vN)), vD), 1.0); }`,
+    void main() { vec4 tx = texture(tMap, vec3(vUv, vLayer)); vec3 a = lin(tx.rgb), n = vN; float gl = clamp((1.0 - tx.a) * 4.636, 0.0, 1.0);
+      // 줄눈과 결의 골을 빛이 타고 넘는다: 이웃한 점의 밝기 차이로 면을 살짝 기울인다
+      float e = 1.0 / 256.0, h0 = dot(tx.rgb, vec3(0.33)), hu = dot(texture(tMap, vec3(vUv + vec2(e, 0.0), vLayer)).rgb, vec3(0.33)) - h0, hv = dot(texture(tMap, vec3(vUv + vec2(0.0, e), vLayer)).rgb, vec3(0.33)) - h0; vec3 U = abs(vN.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), W = abs(vN.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); n = normalize(vN - (U * hu + W * hv) * 1.5 * smoothstep(9.0, 2.0, vD));
+      vec3 l = baked(texture2D(tLight, vLm).rgb) * (vN.y < -0.5 ? 1.25 : 1.0) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n), c = a * (l + dyn);
+      if (gl > 0.02 && vD < 14.0) { vec3 V = normalize(cameraPosition - vP), R = reflect(-V, n); float F = 0.04 + 0.7 * pow(1.0 - max(dot(V, n), 0.0), 4.0); vec3 env = volume(vP + vN * 0.25 + R * 0.9); c += env * F * gl * (0.5 + 0.9 * smoothstep(0.1, 0.9, abs(R.y))); for (int i = 0; i < ${SPOTS}; i++) { if (uSpotP[i].w <= 0.0) continue; vec3 L = uSpotP[i].xyz - vP; float q = length(L); if (q > uSpotP[i].w) continue; L /= q; c += uSpotC[i] * smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)) * pow(max(dot(R, L), 0.0), 40.0) * gl * 0.35 / (1.0 + q * 0.25); } }
+      gl_FragColor = vec4(finish(c, vD), 1.0); }`,
 });
 /** 윤기: 천장의 등과 벽을 흉내 낸 둘레를 되비춘다. 총을 돌리면 빛줄기가 면을 따라 흐른다. */
 const GLOSS = (view: boolean) => `
@@ -63,15 +68,18 @@ const GLOSS = (view: boolean) => `
         }`;
 /** 블록 모델. 뼈마다의 행렬로 움직이고, 공간의 빛을 읽는다. bones가 0이면 움직이지 않는다. */
 export const viewTurn = { value: new THREE.Matrix3() };
-export function modelMaterial(map: THREE.Texture, bones: number, o: { rim?: number; view?: boolean; glow?: boolean; shine?: boolean } = {}): THREE.ShaderMaterial {
+export function modelMaterial(map: THREE.Texture, bones: number, o: { rim?: number; view?: boolean; glow?: boolean; shine?: boolean; /** 피가 배는 몸 */ blood?: boolean; /** 상하는 문: 구멍의 그림과 드러난 속의 색 */ door?: { tex: THREE.Texture; w: number; h: number; raw: [number, number, number] } } = {}): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...shared, tMap: { value: map }, uRim: { value: o.rim ?? 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uAt: { value: new THREE.Vector3() }, uTurn: viewTurn, ...(bones ? { uB: { value: Array.from({ length: bones }, () => new THREE.Matrix4()) } } : {}) },
-    vertexShader: /* glsl */ `${bones ? `attribute float bone; uniform mat4 uB[${bones}];` : ""} varying vec2 vUv; varying vec3 vP, vN, vE; varying float vD;
-      void main() { vUv = uv; mat4 M = ${bones ? "uB[int(bone + 0.5)]" : "modelMatrix"}; vec4 w = M * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(M) * normal); vec4 m = ${o.view ? "w" : "viewMatrix * w"}; vE = ${o.view ? "-w.xyz" : "cameraPosition - w.xyz"}; vD = ${o.view ? "0.0" : "-m.z"}; gl_Position = projectionMatrix * m; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D tMap; uniform float uRim; uniform vec4 uTint; uniform vec3 uAt; uniform mat3 uTurn; varying vec2 vUv; varying vec3 vP, vN, vE; varying float vD;
+    side: o.door ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: { ...shared, tMap: { value: map }, uRim: { value: o.rim ?? 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uAt: { value: new THREE.Vector3() }, uTurn: viewTurn, ...(o.blood ? { uW: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) } } : {}), ...(o.door ? { tHurt: { value: o.door.tex }, uDoor: { value: new THREE.Vector2(o.door.w, o.door.h) }, uRaw: { value: new THREE.Vector3(...o.door.raw) } } : {}), ...(bones ? { uB: { value: Array.from({ length: bones }, () => new THREE.Matrix4()) } } : {}) },
+    vertexShader: /* glsl */ `${bones ? `attribute float bone; uniform mat4 uB[${bones}];` : ""} varying vec2 vUv; varying vec3 vP, vN, vE, vB; varying float vD;
+      void main() { vUv = uv; vB = position; mat4 M = ${bones ? "uB[int(bone + 0.5)]" : "modelMatrix"}; vec4 w = M * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(M) * normal); vec4 m = ${o.view ? "w" : "viewMatrix * w"}; vE = ${o.view ? "-w.xyz" : "cameraPosition - w.xyz"}; vD = ${o.view ? "0.0" : "-m.z"}; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: /* glsl */ `uniform sampler2D tMap; uniform float uRim; uniform vec4 uTint; uniform vec3 uAt; uniform mat3 uTurn; varying vec2 vUv; varying vec3 vP, vN, vE, vB; varying float vD; ${o.blood ? "uniform vec4 uW[6];" : ""} ${o.door ? "uniform sampler2D tHurt; uniform vec2 uDoor; uniform vec3 uRaw;" : ""}
       ${LIGHT}
       void main() {
         vec4 tex = texture2D(tMap, vUv); vec3 a = lin(tex.rgb), n = normalize(vN);
+        ${o.door ? `if (!gl_FrontFacing) n = -n; { float h = texture2D(tHurt, vB.xy / uDoor).r; if (h > 0.8) discard; float g = fract(sin(dot(floor(vB.xy * vec2(260.0, 60.0)), vec2(12.9, 78.2))) * 43758.5); if (!gl_FrontFacing) { a = uRaw * (0.35 + 0.3 * g); tex.a = 1.0; } else if (h > 0.3) { a = uRaw * (0.7 + 0.6 * g); tex.a = 1.0; } }` : ""}
+        ${o.blood ? `for (int i = 0; i < 6; i++) { if (uW[i].w <= 0.0) continue; vec3 q = vB - uW[i].xyz; float wv = sin(vB.x * 61.0 + float(i) * 2.0) * sin(vB.y * 47.0 + 1.3) * sin(vB.z * 53.0 + 0.7), fine = sin(vB.x * 171.0) * sin(vB.y * 143.0 + float(i)), run = q.y < 0.0 ? 0.42 + 0.3 * abs(sin(vB.x * 88.0 + vB.z * 70.0)) : 1.0, d = length(q * vec3(1.0, run, 1.0)) + wv * 0.016 + fine * 0.004, w = uW[i].w, k = smoothstep(w, w * 0.72, d); if (k > 0.0) { a = mix(a, mix(a * vec3(0.55, 0.04, 0.035) + vec3(0.05, 0.0, 0.0), vec3(0.075, 0.002, 0.003), smoothstep(w * 0.9, w * 0.35, d)), k * 0.95); tex.a = mix(tex.a, 0.885, k * smoothstep(w * 0.9, w * 0.3, d)); } }` : ""}
         ${o.glow ? "vec3 l = volume(vP + n * 0.3); float e = smoothstep(0.80, 0.95, min(a.r, a.g)); vec3 q = a * (l + live(vP, n)) ; gl_FragColor = vec4(finish(mix(q, a * 1.9, e * uTint.a), vD), 1.0);" : `
         ${o.view ? `vec3 l = volume(uAt) * (0.92 + 0.34 * n.y - 0.16 * n.x) + vec3(0.03, 0.034, 0.042); vec3 dyn = vec3(0.0); for (int i = 0; i < ${FLASHES}; i++) { float d = length(uFlashP[i].xyz - uAt), r = uFlashP[i].w; if (d < r) { float k = 1.0 - d / r; dyn += uFlashC[i] * k * k * 0.3; } }` : `vec3 l = volume(vP + n * 0.3) * (0.95 + 0.2 * n.y + 0.07 * n.x - 0.05 * n.z) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n);`}
         vec3 c = a * (l + dyn);
@@ -130,7 +138,7 @@ export const shardMaterial = () => new THREE.ShaderMaterial({
 export const spriteMaterial = (view: boolean) => new THREE.ShaderMaterial({
   uniforms: { ...shared, tMap: { value: null }, uCell: { value: new THREE.Vector4() }, uMul: { value: 1 }, uLit: { value: 0 }, uAt: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, depthTest: !view, premultipliedAlpha: true, side: THREE.DoubleSide,
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-  fragmentShader: /* glsl */ `uniform sampler2D tMap; uniform vec4 uCell; uniform float uMul, uLit; uniform vec3 uAt; varying vec2 vUv; ${LIGHT} void main(){ vec4 c = texture2D(tMap, uCell.xy + vec2(vUv.x, 1.0 - vUv.y) * uCell.zw); if (c.a + c.r + c.g + c.b < 0.01) discard; vec3 l = vec3(1.0); if (uLit > 0.5) { l = volume(uAt) + live(uAt, normalize(cameraPosition - uAt)) * 0.7 + 0.015; l = pow(clamp(l * 1.15, 0.0, 1.5), vec3(0.5)); } gl_FragColor = vec4(c.rgb * uMul * l, c.a * mix(1.0, uMul, uLit)); }`,
+  fragmentShader: /* glsl */ `uniform sampler2D tMap; uniform vec4 uCell; uniform float uMul, uLit; uniform vec3 uAt; varying vec2 vUv; ${LIGHT} void main(){ vec4 c = texture2D(tMap, uCell.xy + vec2(vUv.x, 1.0 - vUv.y) * uCell.zw); if (c.a + c.r + c.g + c.b < 0.01) discard; vec3 l = vec3(1.0); if (uLit > 0.5) { l = volume(uAt) + live(uAt, normalize(cameraPosition - uAt)) * 0.28 + 0.015; l = pow(clamp(l * 1.15, 0.0, 1.5), vec3(0.5)); } gl_FragColor = vec4(c.rgb * uMul * l, c.a * mix(1.0, uMul, uLit)); }`,
 });
 /** 탄피와 파편. 면마다 색을 갖고, shine만큼 둘레를 되비춘다. */
 export const looseMaterial = (shine: number) => new THREE.ShaderMaterial({
@@ -141,4 +149,38 @@ export const looseMaterial = (shine: number) => new THREE.ShaderMaterial({
     #endif
     vec4 w = instanceMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
   fragmentShader: /* glsl */ `uniform float uShine; varying vec3 vP, vN, vC; varying float vD; ${LIGHT} void main() { vec3 N = normalize(vN), V = normalize(cameraPosition - vP), l = volume(vP + vec3(0.0, 0.12, 0.0)) * (0.85 + 0.3 * N.y) + live(vP, N) + 0.012, R = reflect(-V, N); float s = smoothstep(0.2, 0.95, R.y) * 1.5 + smoothstep(0.3, 0.0, abs(R.y)) * 0.35; gl_FragColor = vec4(finish(vC * l * (1.0 + uShine * s * 1.6), vD), 1.0); }`,
+});
+
+/** 핏자국. kind = (0 방울 / 1 튄 자국 / 2 고인 피, 씨앗, 크기, 태어난 때). 두께가 있는 액체로 보고, 두께의 기울기로 빛을 되비춘다. */
+export const bloodMaterial = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { ...shared, uNow: { value: 0 } },
+  vertexShader: /* glsl */ `attribute vec4 kind; varying vec3 vP, vN, vX, vY; varying vec2 vQ; flat varying vec4 vK; varying float vD; void main() { vK = kind; vQ = position.xy * kind.z; vec4 w = instanceMatrix * vec4(position, 1.0); vP = w.xyz; mat3 m3 = mat3(instanceMatrix); vX = normalize(m3[0]); vY = normalize(m3[1]); vN = normalize(m3[2]); vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
+  fragmentShader: /* glsl */ `uniform float uNow; varying vec3 vP, vN, vX, vY; varying vec2 vQ; flat varying vec4 vK; varying float vD; ${LIGHT}
+    float h1(float p) { return fract(sin(p * 91.7 + vK.y * 7.31) * 43758.5); }
+    float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + vK.y) * 43758.5); }
+    float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+    float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+    float cap(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a, q = p - a; float t = clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0); return length(q - d * t) - mix(ra, rb, t); }
+    /** 물가까지의 거리 (안쪽이 음수, 미터). */
+    float shape(vec2 q) {
+      float S = vK.z, age = max(0.0, uNow - vK.w);
+      if (vK.x < 0.5) { float a = h1(1.0) * 6.28, l = S * 0.2 * h1(2.0); vec2 d = vec2(cos(a), sin(a)); return smin(length(q) - S * 0.33, cap(q, vec2(0.0), d * (S * 0.3 + l), S * 0.16, S * 0.03), S * 0.12) + (ns(q / S * 5.0) - 0.5) * S * 0.05; }
+      if (vK.x > 1.5) { float R = S * 0.36; vec2 w = q + (vec2(ns(q * 5.0), ns(q * 5.0 + 9.0)) - 0.5) * S * 0.22; float d = length(w) - R; for (int i = 0; i < 4; i++) { float f = float(i); vec2 c = vec2(cos(h1(f) * 6.28), sin(h1(f) * 6.28)) * S * (0.16 + 0.12 * h1(f + 5.0)); d = smin(d, length(q - c) - S * (0.1 + 0.1 * h1(f + 9.0)), S * 0.14); } return d; }
+      // 튄 자국: 뭉친 덩이, 바깥으로 길쭉하게 날아간 방울들, 벽이면 흘러내리는 줄기
+      vec2 o = q - vec2(0.0, abs(vN.y) < 0.5 ? S * 0.18 : 0.0); float B = S * 0.5, d = length(o) - B * 0.26;
+      for (int i = 0; i < 6; i++) { float f = float(i), a = h1(f) * 6.28, r = B * (0.18 + 0.2 * h1(f + 3.0)); d = smin(d, length(o - vec2(cos(a), sin(a)) * r) - B * (0.07 + 0.12 * h1(f + 7.0)), B * 0.12); }
+      for (int i = 0; i < 16; i++) { float f = float(i) + 20.0, a = h1(f) * 6.28, r = B * (0.42 + 0.5 * h1(f + 40.0)); vec2 e = vec2(cos(a), sin(a)); float z = B * (0.012 + 0.05 * pow(h1(f + 80.0), 3.0)); d = min(d, cap(o, e * r, e * (r + B * 0.13 * h1(f + 60.0)), z, z * 0.35)); }
+      if (abs(vN.y) < 0.5) for (int i = 0; i < 4; i++) { float f = float(i) + 120.0; if (h1(f) < 0.25) continue; float x = B * (h1(f + 1.0) - 0.5) * 0.6, L = B * (0.3 + 0.9 * h1(f + 2.0)) * (1.0 - exp(-max(0.0, age - h1(f + 3.0) * 1.2) / (1.6 + 2.5 * h1(f + 4.0)))), w = 0.0028 + 0.0022 * h1(f + 5.0); float sx = x + sin(o.y * 60.0 + f) * 0.0016; d = smin(d, max(abs(o.x - sx) - w * (0.55 + 0.45 * smoothstep(-L, 0.0, o.y)), max(o.y - 0.0, -L - o.y)), 0.006); d = smin(d, length((o - vec2(sx, -L)) * vec2(1.0, 0.72)) - w * 1.55, 0.004); }
+      return d;
+    }
+    float thick(float d) { float e = clamp(-d / (vK.x > 1.5 ? 0.02 : 0.007), 0.0, 1.0); return sqrt(e * (2.0 - e)); }
+    void main() {
+      float d = shape(vQ), aa = max(fwidth(d), 0.0004), cover = smoothstep(aa, -aa, d); if (cover < 0.01) discard;
+      float e = 0.0016, t = thick(d); vec2 g = vec2(thick(shape(vQ + vec2(e, 0.0))) - t, thick(shape(vQ + vec2(0.0, e))) - t) * (vK.x > 1.5 ? 1.5 : 0.8) + (vec2(ns(vQ * 34.0 + 3.0), ns(vQ * 34.0 + 17.0)) - 0.5) * 0.06 * t;
+      vec3 N = normalize(vN - vX * g.x - vY * g.y), V = normalize(cameraPosition - vP), R = reflect(-V, N), l = volume(vP + vN * 0.15) + live(vP, vN) + 0.01;
+      vec3 c = mix(vec3(0.36, 0.022, 0.014), vec3(0.105, 0.003, 0.004), smoothstep(0.1, 1.0, t)) * l; float F = 0.04 + 0.96 * pow(1.0 - max(dot(V, N), 0.0), 5.0);
+      vec3 env = volume(vP + vN * 0.3 + R * 0.7); c += env * F * (0.5 + 1.6 * smoothstep(0.55, 0.95, R.y)) + env * smoothstep(0.93, 0.985, R.y) * 0.3 * t;
+      for (int i = 0; i < ${SPOTS}; i++) { if (uSpotP[i].w <= 0.0) continue; vec3 L = uSpotP[i].xyz - vP; float q = length(L); L /= q; float on = smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)); c += uSpotC[i] * on * (pow(max(dot(R, L), 0.0), 220.0) * 1.8 + pow(max(dot(R, L), 0.0), 24.0) * 0.1) / (1.0 + q * 0.2); }
+      gl_FragColor = vec4(finish(c, vD), cover * mix(0.82, 0.985, t));
+    }`,
 });

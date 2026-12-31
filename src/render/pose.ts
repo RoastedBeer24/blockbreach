@@ -45,7 +45,7 @@ export class Rig {
     // 걸음: 발은 땅을 딛는 동안 몸과 반대로 흐른다
     const stride = 0.3 + s.run * 0.24, ph = (a.dist / (stride * 2.35)) * Math.PI, amp = Math.min(1, s.amp) * stride * up * (1 - s.kneel), breath = Math.sin(t * 1.7 + a.id) * 0.004;
     const low = Math.max(s.crouch * 0.3, 0), hipY = (0.872 - low - s.run * 0.03 - Math.abs(Math.sin(ph)) * 0.025 * s.amp) * (1 - s.kneel) * (1 - g1) + 0.5 * s.kneel * (1 - g1) + 0.42 * g1 - s.cower * 0.05 - climb * 0.12;
-    this.root.position.set(x, s.y, z); this.root.rotation.set(0, by, 0, "YXZ"); const hipT = Math.sin(ph) * 0.11 * s.amp * up;
+    this.root.position.set(x, s.y, z); this.root.scale.setScalar(a.size); const limp = a.legs > 0.2 ? a.legs * s.amp : 0; this.root.rotation.set(0, by, 0, "YXZ"); const hipT = Math.sin(ph) * 0.11 * s.amp * up;
     const hip = b.hips; hip.position.set(Math.cos(ph) * 0.016 * s.amp * up, hipY + 0.028, 0); hip.rotation.set(0, hipT, Math.sin(ph) * 0.035 * s.amp);
     for (const sd of ["R", "L"] as const) {
       const g = sd === "R" ? 1 : -1, p = ph + (sd === "R" ? 0 : Math.PI), sw = Math.sin(p), lift = Math.max(0, Math.cos(p)) * (0.09 + s.run * 0.1) * Math.min(1, s.amp) * up;
@@ -56,7 +56,7 @@ export class Rig {
     }
     // 상체
     const pitch = a.pitch * (1 - s.kneel), lean = -a.lean * 0.34, hit = a.hit * 0.22, sn = Math.sin(a.hitDir - a.yaw), cs = Math.cos(a.hitDir - a.yaw);
-    b.spine.position.set(0, 1 * U + breath, 0); b.spine.rotation.set(-0.06 - s.run * 0.2 - s.crouch * 0.16 + pitch * 0.3 - s.cower * 0.75 - s.stun * 0.35 + hit * cs - slump * 0.55 - climb * 0.5 + s.lz * 0.9, twist - hipT, lean - hit * sn * 0.7 - s.lx * 0.7 - Math.sin(ph) * 0.02 * s.amp);
+    b.spine.position.set(0, 1 * U + breath, 0); b.spine.rotation.set(-0.06 - s.run * 0.2 - s.crouch * 0.16 + pitch * 0.3 - s.cower * 0.75 - s.stun * 0.35 + hit * cs - slump * 0.55 - climb * 0.5 + s.lz * 0.9, twist - hipT, limp * 0.16 * Math.sin(ph) + lean - hit * sn * 0.7 - s.lx * 0.7 - Math.sin(ph) * 0.02 * s.amp);
     b.head.rotation.set(pitch * 0.55 + s.crouch * 0.12 + s.run * 0.14 - s.cower * 0.35 - s.cuff * 0.35 - s.stun * 0.2 - slump * 0.35 + climb * 0.3, 0, -lean * 0.4);
     // 팔: 가슴 뼈의 좌표에서 목표를 잡는다 (가슴 뼈의 축은 높이 15.4)
     const { a: _a } = this.tmp; void _a; const T = V(), EL = V(-0.5, -1, 0.35), ER = V(0.55, -1, 0.35), free = 1 - Math.max(s.hands, s.cuff, s.cower, s.stun, f); this.gunOn = !!P && free > 0.4;

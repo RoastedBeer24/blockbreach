@@ -34,36 +34,39 @@ export const sel = (r: Ramp, v: number): RGBA => {
   return [0, 1, 2].map((c) => r[i][c] + (r[i + 1][c] - r[i][c]) * k).concat(255) as RGBA;
 };
 export const tone = (c: RGBA, k: number): RGBA => [c[0] * k, c[1] * k, c[2] * k, 255];
-/** 모서리의 밝고 어두운 정도 (-1..1). d는 1픽셀의 폭(단위). */
-export function rim(t: Parameters<Paint>[0], d = 0.34): number {
+/** 모서리의 밝고 어두운 정도 (-1..1). d는 모서리의 폭(단위). */
+export function rim(t: Parameters<Paint>[0], d = 0.17): number {
   const p = on(t);
   if (Math.min(p.w, p.h) < d * 4) return 0;
-  return p.n === 1 ? (Math.min(p.side, p.top, p.low) < d ? 0.8 : 0) : p.top < d ? 1 : p.low < d ? -1 : p.side < d ? -0.35 : 0;
+  return p.n === 1 ? (Math.min(p.side, p.top, p.low) < d ? 0.8 : 0) : p.top < d ? 1 : p.low < d ? -1 : p.side < d ? -0.3 : 0;
 }
-/** 고른 재질: 옅은 얼룩과 모서리. */
+/** 윤기를 얹는다. g 0 무광, 1 거울. 셰이더가 투명도에서 읽는다. */
+export const shiny = (p: Paint, g: number): Paint => (t) => { const c = p(t); return c[3] === 255 ? [c[0], c[1], c[2], 255 - Math.round(g * 55)] : c; };
+const nz = (t: Parameters<Paint>[0], k: number) => hash(Math.floor(t.x * k + 0.01) + t.nx * 9, Math.floor(t.y * k + 0.01) + t.ny * 5, Math.floor(t.z * k + 0.01) + t.nz * 9);
+/** 고른 재질: 옅은 얼룩과 닳은 모서리. */
 export const flat = (r: Ramp, v = 0.5, o: { grain?: number; edge?: number; px?: number } = {}): Paint => (t) => {
-  const px = o.px ?? 3, h = hash(Math.floor(t.x * px + 0.01) + t.nx * 9, Math.floor(t.y * px + 0.01) + t.ny * 5, Math.floor(t.z * px + 0.01) + t.nz * 9);
-  return sel(r, v + rim(t, 1.02 / px) * (o.edge ?? 0.2) + (h - 0.5) * (o.grain ?? 0.12));
+  const px = o.px ?? 6, g = o.grain ?? 0.09; return sel(r, v + rim(t) * (o.edge ?? 0.17) * (0.6 + nz(t, 2) * 0.8) + (nz(t, px) - 0.5) * g + (nz(t, 1.3) - 0.5) * g * 0.7);
 };
-/** 나뭇결: 긴 쪽으로 흐른다. */
-export const wood = (r: Ramp, v = 0.5, o: { edge?: number; plank?: number } = {}): Paint => (t) => {
-  const p = on(t), along = p.w > p.h, u = along ? p.u : p.v, w = along ? p.v : p.u;
-  const lane = Math.floor(w * 3 + Math.sin(u * 0.35 + w * 0.4) * 0.9), g = hash(lane, Math.floor(u / 9 + hash(lane, 3) * 7), t.nx * 3 + t.nz * 7 + t.ny);
-  const seam = o.plank && Math.abs((w % o.plank) - o.plank) < 0.34 ? -0.35 : 0;
-  return sel(r, v + rim(t) * (o.edge ?? 0.22) + (g - 0.5) * 0.3 + seam);
+/** 나뭇결: 긴 쪽으로 흐르고, 나이테가 휘고, 드문드문 옹이가 있다. */
+export const wood = (r: Ramp, v = 0.5, o: { edge?: number; plank?: number; g?: number } = {}): Paint => (t) => {
+  const p = on(t), along = p.w > p.h, u = along ? p.u : p.v, w = along ? p.v : p.u, id = o.plank ? Math.floor(w / o.plank) : 0, s = id * 3.7 + t.box.from[0] * 0.31 + t.box.from[1] * 0.17;
+  let bend = Math.sin(u * 0.19 + s) * 0.55 + Math.sin(u * 0.53 + s * 2) * 0.16; const ku = 6 + hash(id, Math.floor(s)) * 9, kw = (o.plank ? (id + 0.3 + hash(id, 2) * 0.4) * o.plank : (0.2 + 0.6 * hash(Math.floor(s * 9), 1)) * (along ? p.h : p.w)), kd = Math.hypot((((u + s * 5) % 23) + 23) % 23 - ku, (w - kw) * 2.6), knot = kd < 1.1 && Math.min(p.w, p.h) > 2.4; if (kd < 3.4) bend += (3.4 - kd) * 0.16 * Math.sign(w - kw);
+  const ring = Math.sin((w + bend) * 5.2 + s), fine = hash(Math.floor((w + bend * 0.6) * 9), Math.floor(u / 5 + hash(Math.floor(w * 9), 3) * 5), 4), seam = o.plank && w % o.plank < 0.17 ? -0.42 : 0, k = p.n === 1 || Math.abs(t.nz) > 0.5 || p.w * p.h > 6 ? 1 : 0.7;
+  const c = sel(r, v + rim(t) * (o.edge ?? 0.2) * (0.5 + nz(t, 2) * 0.8) + (ring > 0.6 ? -0.1 : ring < -0.75 ? 0.05 : 0) * k + (fine - 0.5) * 0.2 * k + (knot ? (kd < 0.45 ? -0.5 : -0.25) : 0) + (o.plank ? (hash(id, 8) - 0.5) * 0.16 : 0) + seam); return [c[0], c[1], c[2], 255 - Math.round((o.g ?? 0.1) * 55 * (seam ? 0 : 1))];
 };
-/** 천: 올이 보이는 짜임. */
-export const cloth = (r: Ramp, v = 0.5, o: { fold?: number; stripe?: [number, Ramp] } = {}): Paint => (t) => {
-  const p = on(t), a = Math.floor(p.u * 3), b = Math.floor(p.v * 3);
-  const rr = o.stripe && Math.floor(p.u / o.stripe[0]) % 2 ? o.stripe[1] : r;
-  return sel(rr, v + ((a + b) & 1 ? 0.025 : -0.025) + (hash(a >> 1, b >> 1, t.nx + t.nz * 2) - 0.5) * 0.1 + Math.sin(p.u * 1.3 + p.v * 0.25) * (o.fold ?? 0.05) + rim(t) * 0.14);
+/** 천: 올이 보이는 짜임과 눌린 자국, 옅은 주름. */
+export const cloth = (r: Ramp, v = 0.5, o: { fold?: number; stripe?: [number, Ramp]; seam?: boolean; wear?: number } = {}): Paint => (t) => {
+  const p = on(t), a = Math.floor(p.u * 6), b = Math.floor(p.v * 6), rr = o.stripe && Math.floor(p.u / o.stripe[0]) % 2 ? o.stripe[1] : r, f = o.fold ?? 0.05, e = Math.min(p.side, p.top, p.low), stitch = o.seam && e > 0.5 && e < 0.68 && Math.min(p.w, p.h) > 3 ? ((a + b) % 3 ? -0.2 : 0.08) : 0;
+  return sel(rr, v + ((a + b) & 1 ? 0.03 : -0.03) + ((a & 1) - 0.5) * 0.03 + (nz(t, 1.6) - 0.5) * 0.09 + (Math.sin(p.u * 1.3 + p.v * 0.25 + Math.sin(p.v * 0.7) * 0.8) + Math.sin(p.u * 2.9 - p.v * 0.4) * 0.4) * f + rim(t) * 0.1 + stitch + (o.wear && p.n === 1 ? o.wear * 0.12 : 0));
 };
-/** 판금: 매끈하고 모서리만 빛난다. */
-export const sheet = (r: Ramp, v = 0.5, o: { edge?: number; seam?: number } = {}): Paint => (t) => {
-  const p = on(t);
-  const s = o.seam && p.n !== 1 && p.v % o.seam < 0.34 ? -0.3 : 0;
-  return sel(r, v + rim(t) * (o.edge ?? 0.28) + (p.n === 1 ? 0.08 : 0.12 * (p.v / p.h - 0.5)) + s + (hash(Math.floor(p.u * 1.5), Math.floor(p.v * 1.5), 3) - 0.5) * 0.06);
+/** 판금: 매끈하고 모서리가 빛나며, 잔흠집과 손때가 있다. */
+export const sheet = (r: Ramp, v = 0.5, o: { edge?: number; seam?: number; g?: number } = {}): Paint => (t) => {
+  const p = on(t), s = o.seam && p.n !== 1 && p.v % o.seam < 0.17 ? -0.32 : o.seam && p.n !== 1 && p.v % o.seam < 0.34 ? 0.12 : 0, scr = hash(Math.floor(p.u * 0.7 + p.v * 1.9), Math.floor((p.u - p.v * 0.3) * 6), 9) > 0.988 ? 0.2 : 0;
+  const c = sel(r, v + rim(t) * (o.edge ?? 0.24) + (p.n === 1 ? 0.08 : 0.1 * (p.v / p.h - 0.5)) + s + scr + (nz(t, 0.8) - 0.5) * 0.05 + (nz(t, 6) - 0.5) * 0.03); return [c[0], c[1], c[2], 255 - Math.round((o.g ?? 0.32) * 55)];
 };
+/** 거울 같은 도금과 유리, 켜지지 않은 화면. */
+export const chrome: Paint = shiny(flat(C.steel, 0.72, { grain: 0.03 }), 0.95);
+export const pane = (r: Ramp, v = 0.4): Paint => shiny(flat(r, v, { grain: 0.02, edge: 0.05 }), 0.92);
 /** 앞면(+Z)에만 다른 그림을 붙인다. front는 왼쪽 위에서 잰 단위 좌표를 받는다. */
 export const front = (base: Paint, f: (u: number, v: number, w: number, h: number) => RGBA | null, side: "front" | "back" | "top" | "right" | "left" = "front"): Paint => (t) => {
   const hit = side === "front" ? t.nz > 0.5 : side === "back" ? t.nz < -0.5 : side === "top" ? t.ny > 0.5 : side === "right" ? t.nx > 0.5 : t.nx < -0.5;
@@ -72,13 +75,14 @@ export const front = (base: Paint, f: (u: number, v: number, w: number, h: numbe
   const u = side === "back" || side === "right" ? p.w - p.u : p.u;
   return f(u, side === "top" ? p.v : p.h - p.v, p.w, p.h) ?? base(t);
 };
-export type Build = { b: (from: V3, to: V3, paint: Paint, rot?: V3, pivot?: V3) => void; two: (from: V3, to: V3, paint: Paint) => void; four: (from: V3, to: V3, paint: Paint) => void };
+export type Build = { /** 모서리를 접은 덩이: 셋을 겹쳐 둥글린다 */ soft: (from: V3, to: V3, paint: Paint, c?: number) => void; b: (from: V3, to: V3, paint: Paint, rot?: V3, pivot?: V3) => void; two: (from: V3, to: V3, paint: Paint) => void; four: (from: V3, to: V3, paint: Paint) => void };
 /** 뼈가 없는 소품. 단위는 1/16미터, 앞면은 +Z, 바닥이 0이다. */
-export function prop(name: string, f: (o: Build) => void, density = 3): ModelDef {
+export function prop(name: string, f: (o: Build) => void, density = 6): ModelDef {
   const S = sculpt();
   const b: Build["b"] = (from, to, paint, rot, pivot) => S.add("root", from, to, paint, rot, pivot);
   const two: Build["two"] = (a, c, p) => { b(a, c, p); b([-c[0], a[1], a[2]], [-a[0], c[1], c[2]], p); };
   const four: Build["four"] = (a, c, p) => { two(a, c, p); two([a[0], a[1], -c[2]], [c[0], c[1], -a[2]], p); };
-  f({ b, two, four });
+  const soft: Build["soft"] = (a, e, p, c = 0.5) => { b([a[0] + c, a[1] + c, a[2]], [e[0] - c, e[1] - c, e[2]], p); b([a[0], a[1] + c, a[2] + c], [e[0], e[1] - c, e[2] - c], p); b([a[0] + c, a[1], a[2] + c], [e[0] - c, e[1], e[2] - c], p); };
+  f({ b, two, four, soft });
   return { name, bones: [{ name: "root", pivot: [0, 0, 0] }], boxes: S.boxes, anims: [], density };
 }

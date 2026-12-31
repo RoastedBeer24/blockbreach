@@ -15,6 +15,14 @@ put("bench", 2.7, 8.3); put("board", 8.2, 8.08, 0, 1.6); put("picture_a", 15, 8.
 for (const x of [18.8, 21.1, 23.4]) put("range_booth", x, 6.3); put("ammo_crate", 18.95, 9.9); put("bench", 22.6, 9.8); put("picture_c", 24.66, 8.6, 3, 1.6);
 // 차고 (0.3..17.4, 10.6..20.7)
 put("van", 9.6, 16.2, 3); put("workbench", 3.4, 10.98); put("shelf_metal", 0.55, 14, 1); put("shelf_metal", 0.55, 15.3, 1); put("boxes", 0.95, 17.6); put("pallet", 1.1, 19.4); put("cone", 5.4, 19.6); put("cone", 13.6, 19.6); put("trash_can", 16.9, 11.1); put("garage_door", 9.5, 20.85, 0, 0.02); put("garage_door", 6.5, 20.85, 0, 0.02);
+// 벽과 바닥의 살림
+for (const [x, z, t] of [[8.8, 5.6, 3], [0.3, 4.4, 1], [9, 5.6, 1], [17.4, 5.4, 3], [6, 8, 0], [0.3, 9.6, 1], [24.7, 9.6, 3], [0.3, 12.6, 1]] as const) put("outlet", x, z, t, 0.32);
+for (const [x, z, t] of [[5.4, 7.8, 2], [13.8, 7.8, 2], [17.4, 8.4, 3], [7.4, 10.6, 0]] as const) put("switch", x, z, t, 1.2);
+put("sign_brief", 5.65, 8, 0, 1.75); put("sign_armory", 14.05, 8, 0, 1.75); put("sign_range", 17.4, 10, 3, 1.75); put("sign_garage", 9.3, 10.4, 2, 1.75); put("exit_sign", 0.3, 9.2, 1, 2.6); put("exit_sign", 14, 20.7, 2, 2.8); put("wall_clock", 7.4, 0.3, 0, 2.4); put("wall_clock", 10.4, 8, 0, 2.3);
+put("extinguisher", 11.6, 8.0, 0, 1.0); put("extinguisher", 17.4, 12.4, 3, 1.0); put("extinguisher", 24.7, 7.6, 3, 1.0); put("poster_safety", 17.6, 8.0, 1, 1.6); put("poster_team", 6.9, 8, 0, 1.65); put("poster_map", 8.78, 3.4, 3, 1.6); put("poster_team", 9.02, 4.4, 1, 1.65); put("poster_safety", 16.0, 7.8, 2, 1.65); put("whiteboard", 7.6, 7.78, 2, 1.6);
+put("vent", 2.4, 0.3, 0, 2.7); put("vent", 15.4, 0.3, 0, 2.7); put("vent", 13, 10.4, 2, 2.6); for (const z of [-9.5, -6.5, -3.5, -0.5]) put("pipes", 18.1, z, 0, H); for (const x of [3, 6, 9, 12, 15]) put("pipes", x, 11.2, 1, H);
+put("filing", 8.5, 5.2, 3); put("filing", 8.5, 4.65, 3); put("water_cooler", 9.7, 8.25); put("vending", 5.0, 9.95, 2); put("gear_stand", 9.45, 5.6, 1); put("gear_stand", 9.45, 6.4, 1); put("shield", 15.4, 0.36, 0, 0.02); put("mugs", 4.7, 3.95, 0, 0.8226); put("files", 4.25, 3.3, 0, 0.8226); put("laptop", 3.5, 3.3, 0, 0.8226); put("files", 1.05, 5.95, 1, 0.752);
+put("tool_chest", 5.5, 11.0); put("tires", 0.8, 12.25); put("tires", 0.8, 13.02); put("toolbox", 6.9, 11.0); put("ladder", 17.36, 15.2, 3); put("bike", 16.9, 18.4);
 const lamps: MapDef["lamps"] = [];
 for (const [x, z, p, t] of [[2.6, 2.6, 0.75, 0], [6.4, 2.6, 0.75, 0], [4.5, 6, 0.75, 0], [11, 2.6, 0.8, 0], [15, 2.6, 0.8, 0], [13, 6, 0.7, 0], [3, 9.2, 0.7, 0], [8.8, 9.2, 0.7, 0], [14.6, 9.2, 0.7, 0], [21.1, 8.4, 0.85, 0], [21.1, 3, 0.75, 1], [21.1, -3, 0.8, 1], [21.1, -8.4, 1.0, 1], [21.1, -12.2, 1.1, 1], [4, 14.4, 1.0, 0], [13.4, 13, 1.0, 0], [13.4, 18.4, 0.9, 0], [5, 18.6, 0.9, 0]] as const) { put("tube_lamp", x, z, t, H); lamps.push({ x, y: H - 0.16, z, power: p, ch: 1 }); }
 
@@ -30,7 +38,7 @@ export const RANGE = { lanes: [18.8, 21.1, 23.4], far: [-2, -6, -11] };
 export const hqMap: MapDef = {
   id: "hq",
   ground: [{ b: box(-4, -0.4, -18, 29, 0, 25), mat: "asphalt" }],
-  mass: [{ b: box(0, 0, 0, 17.6, 3.4, 21), mat: "brick", stuff: "brick" }, { b: box(17.4, 0, -14.3, 25, 3.4, 10.7), mat: "brick", stuff: "brick" }],
+  mass: [{ b: box(0, -0.4, 0, 17.6, 0, 21), mat: "stone", stuff: "stone" }, { b: box(17.4, -0.4, -14.3, 25, 0, 10.7), mat: "stone", stuff: "stone" }, { b: box(0, 0, 0, 17.6, 3.4, 21), mat: "brick", stuff: "brick" }, { b: box(17.4, 0, -14.3, 25, 3.4, 10.7), mat: "brick", stuff: "brick" }],
   rooms: [
     { id: "brief", name: "상황실", rects: [[0.3, 0.3, 8.8, 7.8]], y: 0, h: H, wall: "wall_office", floor: "carpet_blue", ceil: "ceil_panel" },
     { id: "armory", name: "장비실", rects: [[9, 0.3, 17.4, 7.8]], y: 0, h: H, wall: "wall_office", floor: "concrete", ceil: "ceil_panel" },

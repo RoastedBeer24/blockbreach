@@ -8,9 +8,9 @@ import type { MapDef, PropDef, Stuff, WindowDef } from "./types";
 export const MAPS: Record<string, MapDef> = { house: houseMap, hq: hqMap };
 const SOLIDS = raw as unknown as Record<string, number[][]>;
 /** 총알과 소리가 만나는 재질. 적지 않은 것은 나무다. */
-const STUFF: Record<string, Stuff> = Object.fromEntries((["metal:stove fridge washer car van shelf_metal locker gun_rack ammo_crate range_booth street_lamp garage_door breaker hood trash_can", "cloth:sofa sofa_dark armchair bed_double bed_single rug rug_small curtain", "ceramic:toilet bathtub vanity counter_sink", "soil:hedge plant tree"] as const).flatMap((l) => { const [s, n] = l.split(":"); return n.split(" ").map((m) => [m, s as Stuff]); }));
+const STUFF: Record<string, Stuff> = Object.fromEntries((["metal:stove fridge washer car van shelf_metal locker gun_rack tool_chest filing vending toolbox grill bike ammo_crate range_booth street_lamp garage_door breaker hood trash_can", "cloth:sofa sofa_dark armchair bed_double bed_single rug rug_small curtain", "ceramic:toilet bathtub vanity counter_sink", "soil:hedge plant tree"] as const).flatMap((l) => { const [s, n] = l.split(":"); return n.split(" ").map((m) => [m, s as Stuff]); }));
 /** 걸을 때 걸리지 않는 것 (바닥에 깔리거나 벽 위에 걸린 것). */
-const LOW = new Set(["rug", "rug_small", "ceiling_lamp", "tube_lamp", "picture_a", "picture_b", "picture_c", "lamp_wall", "curtain"]);
+const LOW = new Set(["rug", "rug_small", "ceiling_lamp", "tube_lamp", "picture_a", "picture_b", "picture_c", "lamp_wall", "curtain", "outlet", "switch", "vent", "smoke_alarm", "wall_clock", "towel", "paper_roll", "coats", "extinguisher", "exit_sign", "sign_brief", "sign_armory", "sign_range", "sign_garage", "poster_safety", "poster_team", "poster_map", "whiteboard", "pipes", "kettle", "toaster", "pizza", "bottles", "papers", "shoes", "doormat", "laptop", "gamepad", "teddy", "blocks", "mugs", "files", "ladder", "board", "brief_screen"]);
 /** 창 하나의 유리판. 넓은 창은 가운데 살을 두고 둘로 나눈다. */
 export const FRAME = 0.045;
 export function panes(w: WindowDef): Box[] {

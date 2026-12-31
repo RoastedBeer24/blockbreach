@@ -122,6 +122,10 @@ export function stepOfficer(w: World, a: Actor): void {
     if (free && !lined(w, a, T)) { if (m.burst <= 0) { m.burst = w.rng.int(2, 3); m.next = w.t + w.rng.range(0.12, 0.35); } if (w.t >= m.next && w.pull(a, w.chest(T), 0.017 + dist3(a, T) * 0.0009)) { m.burst--; if (a.guns[a.slot]?.id === "r870") m.burst = 0; } }
     if (!mv) { w.halt(a); return; }
   }
+  // 싸움이 멎은 방에 항복한 이가 있으면 말하지 않아도 묶는다. 한 사람에 하나씩
+  if (!T && (o.k === "follow" || o.k === "hold") && w.t > (m.next || 0) + 1.5 && w.actors.every((b) => b.side !== "sus" || b.safe || b.pose !== "stand" || w.t - b.threat > 2.5)) { const b = w.actors.find((q) => q.side === "sus" && w.canCuff(q) && q.pose !== "stand" && dist3(a, q) < 6 && w.roomOf(q) === w.roomOf(a) && !w.actors.some((c) => (c.order?.k === "cuff" && c.order.id === q.id) || c.cuffer === q.id) && !(w.hold.k === "cuff" && w.hold.id === q.id)); if (b && w.actors.every((c) => c.side !== "cop" || c === w.me || c === a || c.hp <= 0 || dist3(c, b) >= dist3(a, b) - 0.01)) { a.order = { k: "cuff", id: b.id, back: o, t: 0 }; w.say(a, "yes"); return; } }
+  // 내가 겨누는 사선에 서 있으면 옆으로 비킨다
+  if (w.me.hp > 0 && w.me.ads > 0.4 && (o.k === "follow" || o.k === "hold")) { const me = w.me, f = fwd(me.yaw), x = a.x - me.x, z = a.z - me.z, t = x * f.x + z * f.z, s = x * -f.z + z * f.x; if (t > 0.2 && t < 4.5 && Math.abs(s) < 0.42 && Math.abs(a.y - me.y) < 1) { const q = Math.sign(s || (a.id % 2 ? 1 : -1)); a.vx = damp(a.vx, -f.z * q * 1.9, 12, DT); a.vz = damp(a.vz, f.x * q * 1.9, 12, DT); return; } }
   const g = w.gunOf(a); if (!busy && g && g.load < 9 && g.id !== "r870") w.startReload(a); else if (!busy && g?.id === "r870" && g.load < 3) w.startReload(a);
   switch (o.k) {
     case "follow": {

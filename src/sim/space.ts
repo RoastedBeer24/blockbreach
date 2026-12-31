@@ -2,10 +2,12 @@
 import type { Built } from "../maps";
 import { carveDoor, DOOR_H, DOOR_W, type Solid } from "../maps/solid";
 import type { DoorDef, Stuff } from "../maps/types";
+import { DOORS } from "./arms";
 import { box, clamp, rayBox, type Box, type V3 } from "./math";
 
 export const SWING = 1.75;
-export interface Door { i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean }
+export interface Door { i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
+export const CELL_U = 6, CELL_V = 13;
 export interface Hit { t: number; out: number; x: number; y: number; z: number; n: V3; stuff: Stuff; solid?: Solid; door?: Door; glass?: number }
 const N: V3[] = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];
 
@@ -24,7 +26,7 @@ export class Space {
     s.forEach((b, i) => { for (let x = Math.floor(b.x0); x <= Math.floor(b.x1); x++) for (let z = Math.floor(b.z0); z <= Math.floor(b.z1); z++) { const k = this.key(x, z), l = this.bins.get(k); if (l) l.push(i); else this.bins.set(k, [i]); } });
     this.doors = map.def.doors.map((def, i) => {
       const w = def.w ?? DOOR_W, h = def.h ?? DOOR_H;
-      return { i, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, hp: 100, area: carveDoor(def), tried: false };
+      return { i, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, hp: 100, area: carveDoor(def), tried: false, cells: new Float32Array(CELL_U * CELL_V).fill(DOORS[def.model].panel), lock: DOORS[def.model].lock, fallen: false };
     });
     this.glass = map.glass.map((b) => ({ b, broken: false, hits: [] }));
   }
@@ -41,6 +43,15 @@ export class Space {
     const a = d.base + d.open * SWING, c = Math.cos(a), s = Math.sin(a), X = x - d.hx, Z = z - d.hz;
     return [X * c - Z * s, X * s + Z * c];
   }
+  /** 문짝 위의 자리: 경첩에서 u, 바닥에서 v (미터). */
+  onDoor(d: Door, p: V3): { u: number; v: number } { const [u] = this.local(d, p.x, p.z); return { u, v: p.y - d.def.y }; }
+  cell(d: Door, u: number, v: number): number { return u < 0 || v < 0 || u >= d.w || v >= d.h ? -1 : Math.floor((v / d.h) * CELL_V) * CELL_U + Math.floor((u / d.w) * CELL_U); }
+  /** 문짝이 뻗은 끝. s는 연 정도 (-1..1). */
+  leaf(d: Door, s = d.open): { x: number; z: number } { const a = d.base + s * SWING; return { x: d.hx + Math.cos(a) * d.w, z: d.hz - Math.sin(a) * d.w }; }
+  /** 그쪽으로 열 자리가 비었는가 (가구). */
+  swings(d: Door, s: number): boolean { for (const k of [0.3, 0.55, 0.8]) { const e = this.leaf(d, s * k), m = 0.62; let hit = false; for (const [x, z] of [[e.x, e.z], [d.hx + (e.x - d.hx) * m, d.hz + (e.z - d.hz) * m]]) this.around(x - 0.03, z - 0.03, x + 0.03, z + 0.03, (b) => { if (b.prop !== undefined && b.x1 > x - 0.03 && b.x0 < x + 0.03 && b.z1 > z - 0.03 && b.z0 < z + 0.03 && b.y1 > d.def.y + 0.1 && b.y0 < d.def.y + 1.9) hit = true; }); if (hit) return false; } return true; }
+  /** 문짝에서 떨어진 거리와 가장 가까운 자리. */
+  toLeaf(d: Door, x: number, z: number): { l: number; x: number; z: number; k: number } { const e = this.leaf(d), dx = e.x - d.hx, dz = e.z - d.hz, k = clamp(((x - d.hx) * dx + (z - d.hz) * dz) / (d.w * d.w)), X = d.hx + dx * k, Z = d.hz + dz * k; return { l: Math.hypot(x - X, z - Z), x: X, z: Z, k }; }
   /** 사람이 문의 어느 쪽에 있는가 (닫힌 문짝을 두고 1 또는 -1). */
   side(d: Door, x: number, z: number): number { return (d.def.axis === "x" ? z - d.def.z : -(x - d.def.x)) >= 0 ? 1 : -1; }
   /** 가장 먼저 맞는 것. glass를 주면 깨지지 않은 유리에서도 멈춘다. */
@@ -65,11 +76,11 @@ export class Space {
       }
     }
     for (const q of this.doors) {
-      if (q.broken && Math.abs(q.open) > 0.99) continue;
+      if (q.broken) continue;
       if (Math.hypot(q.def.x - o.x, q.def.z - o.z) > lim + 1.2 || o.y < q.def.y - 3 || o.y > q.def.y + 5) continue;
       const [x, z] = this.local(q, o.x, o.z), a = q.base + q.open * SWING, c = Math.cos(a), s = Math.sin(a), dx = d.x * c - d.z * s, dz = d.x * s + d.z * c;
       const h = rayBox(x, o.y - q.def.y, z, dx, d.y, dz, box(0.01, 0.01, -0.024, q.w - 0.01, q.h - 0.01, 0.024), lim);
-      if (h && h[2] >= 0) { lim = h[0]; const m = N[h[2]]; best = { t: h[0], out: h[1], x: 0, y: 0, z: 0, n: { x: m.x * c + m.z * s, y: m.y, z: -m.x * s + m.z * c }, stuff: q.def.model === "door_steel" ? "metal" : "wood", door: q }; }
+      if (h && h[2] >= 0 && q.cells[this.cell(q, x + dx * h[0], o.y - q.def.y + d.y * h[0])] !== 0) { lim = h[0]; const m = N[h[2]]; best = { t: h[0], out: h[1], x: 0, y: 0, z: 0, n: { x: m.x * c + m.z * s, y: m.y, z: -m.x * s + m.z * c }, stuff: q.def.model === "door_steel" ? "metal" : "wood", door: q }; }
     }
     if (glass) this.glass.forEach((g, i) => { if (g.broken) return; const h = rayBox(o.x, o.y, o.z, d.x, d.y, d.z, g.b, lim); if (h && h[2] >= 0) { lim = h[0]; best = { t: h[0], out: h[1], x: 0, y: 0, z: 0, n: N[h[2]], stuff: "glass", glass: i }; } });
     if (best) { const b = best as Hit; b.x = o.x + d.x * b.t; b.y = o.y + d.y * b.t; b.z = o.z + d.z * b.t; }
@@ -142,7 +153,7 @@ export class Space {
       if (dz && (!this.blocked(p.x, p.y, p.z + dz / n, r, h) || this.blocked(p.x, p.y, p.z, r, h) && !this.blocked(p.x, p.y, p.z + dz / n, r * 0.6, h))) p.z += dz / n;
     }
     const g = this.ground(p.x, p.y, p.z, r * 0.8);
-    if (g >= p.y - (p.air ? 0.001 : 0.42) && p.vy <= 0) { p.air = false; p.y = g; p.vy = 0; } else { p.vy = Math.max(-12, p.vy - 12 * dt); p.y = Math.max(g, p.y + p.vy * dt); if (p.y === g) { p.vy = 0; p.air = false; } }
+    if (g >= p.y - (p.air ? 0.001 : 0.42) && p.vy <= 0) { p.air = false; p.y = g; p.vy = 0; } else { p.vy = Math.max(-12, p.vy - 9.81 * dt); p.y = Math.max(g, p.y + p.vy * dt); if (p.y === g) { p.vy = 0; p.air = false; } }
     const b = this.map.def.bounds;
     p.x = clamp(p.x, b.x0 + 0.5, b.x1 - 0.5); p.z = clamp(p.z, b.z0 + 0.5, b.z1 - 0.5);
   }

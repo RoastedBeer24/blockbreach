@@ -5,7 +5,7 @@ import { LAYER, paintSurfaces } from "../art/surfaces";
 import type { Built } from "../maps";
 import { FRAME } from "../maps";
 import type { MapDef, PropDef } from "../maps/types";
-import { SWING, type Space } from "../sim/space";
+import { CELL_U, CELL_V, SWING, type Space } from "../sim/space";
 import { charts, VOLS } from "./lightmap";
 import { glassMaterial, modelMaterial, setVolume, shared, shellMaterial } from "./material";
 import { crispTexture, geometry, loadModel, pixels, readPixels, textureOf, type Model } from "./models";
@@ -14,11 +14,13 @@ const baked = import.meta.glob("../assets/*.png", { query: "?inline", import: "d
 const rgba = (d: ImageData) => new Uint8Array(d.data.buffer);
 const GLOW = /^(ceiling_lamp|tube_lamp|lamp_wall|street_lamp|floor_lamp|nightstand)$/;
 
+/** 문 하나의 상한 그림. 5밀리미터에 한 점. */
+const DW = 192, DH = 416;
 interface Chunk { room: number; meshes: THREE.Object3D[] }
 export class Level {
   readonly root = new THREE.Group();
   private chunks: Chunk[] = [];
-  private doorMesh: { pivot: THREE.Group; room: [number, number] }[] = [];
+  private doorMesh: { pivot: THREE.Group; room: [number, number]; tex: THREE.DataTexture; px: Uint8Array; fall: number }[] = [];
   private panes: THREE.Mesh[] = [];
   private glow: THREE.ShaderMaterial | null = null;
   private links: { a: number; b: number; box: THREE.Box3; door: number }[] = [];
@@ -68,7 +70,7 @@ export class Level {
     for (const m of [...ms.values()].sort((a, b) => b.img.height - a.img.height)) { if (x + m.img.width > S) (x = 0), (y += h), (h = 0); at.set(m.name, [x, y]); x += m.img.width; h = Math.max(h, m.img.height); }
     let H = 256; while (H < y + h) H *= 2;
     const px = new Uint8Array(S * H * 4); for (const m of ms.values()) { const d = pixels(m.img), [X, Y] = at.get(m.name)!; for (let r = 0; r < d.height; r++) px.set(d.data.subarray(r * d.width * 4, (r + 1) * d.width * 4), ((Y + r) * S + X) * 4); }
-    const map = crispTexture(S, H, px), solid = modelMaterial(map, 0), glow = modelMaterial(map, 0, { glow: true }); glow.uniforms.uTint.value.w = 1; this.glow = glow;
+    const map = crispTexture(S, H, px), solid = modelMaterial(map, 0, { shine: true }), glow = modelMaterial(map, 0, { glow: true }); glow.uniforms.uTint.value.w = 1; this.glow = glow;
     const by = new Map<string, PropDef[]>(); for (const p of list) { const r = this.roomOfProp(p), k = `${r}|${GLOW.test(p.m) ? 1 : 0}`, l = by.get(k); if (l) l.push(p); else by.set(k, [p]); }
     for (const [k, l] of by) {
       const [room, lit] = k.split("|").map(Number); let nv = 0, ni = 0; for (const p of l) { const m = ms.get(p.m)!; nv += m.pos.length / 3; ni += m.idx.length; }
@@ -91,9 +93,16 @@ export class Level {
   private roomOfProp(p: PropDef): number { if (p.m === "garage_door") return -2; const y = p.y ?? 0, f = this.map.shell.roomAt; for (const [dx, dy, dz] of [[0, 0.3, 0], [0, -0.3, 0], [0.4, 0.3, 0], [-0.4, 0.3, 0], [0, 0.3, 0.4], [0, 0.3, -0.4]]) { const r = f(p.x + dx, y + dy, p.z + dz); if (r >= 0) return r; } return -1; }
   private async doors(): Promise<void> {
     for (const d of this.sp.doors) {
-      const m = await loadModel(d.def.model), g = geometry(m), mesh = new THREE.Mesh(g, modelMaterial(textureOf(m), 0)), pivot = new THREE.Group(); mesh.frustumCulled = false; pivot.position.set(d.hx, d.def.y, d.hz); pivot.add(mesh); this.root.add(pivot);
-      const p = d.def, k = 0.6, r = (x: number, z: number) => this.sp.room(x, p.y, z); this.doorMesh.push({ pivot, room: p.axis === "x" ? [r(p.x, p.z - k), r(p.x, p.z + k)] : [r(p.x - k, p.z), r(p.x + k, p.z)] });
+      const m = await loadModel(d.def.model), g = geometry(m), px = new Uint8Array(DW * DH), tex = new THREE.DataTexture(px, DW, DH, THREE.RedFormat); tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; const mesh = new THREE.Mesh(g, modelMaterial(textureOf(m), 0, { shine: true, door: { tex, w: d.w, h: d.h, raw: d.def.model === "door_steel" ? [0.45, 0.47, 0.5] : [0.5, 0.33, 0.17] } })), pivot = new THREE.Group(); pivot.rotation.order = "YXZ"; mesh.frustumCulled = false; pivot.position.set(d.hx, d.def.y, d.hz); pivot.add(mesh); this.root.add(pivot);
+      const p = d.def, k = 0.6, r = (x: number, z: number) => this.sp.room(x, p.y, z); this.doorMesh.push({ tex, px, fall: 0, pivot, room: p.axis === "x" ? [r(p.x, p.z - k), r(p.x, p.z + k)] : [r(p.x - k, p.z), r(p.x + k, p.z)] });
     }
+  }
+  /** 총알이 지나간 문: 작은 구멍과 그 둘레의 결, 그리고 뜯겨 나간 칸을 그림에 적는다. */
+  hurtDoor(i: number, u: number, v: number, r: number, gone: number[]): void {
+    const D = this.doorMesh[i], d = this.sp.doors[i], set = (x: number, y: number, c: number) => { if (x >= 0 && y >= 0 && x < DW && y < DH && D.px[y * DW + x] < c) D.px[y * DW + x] = c; }, X = Math.floor((u / d.w) * DW), Y = Math.floor((v / d.h) * DH), R = Math.max(1, Math.round((r / d.w) * DW)), H = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
+    for (let y = -R - 7; y <= R + 7; y++) for (let x = -R - 2; x <= R + 2; x++) { const q = Math.hypot(x, y); if (q <= R - 0.3) set(X + x, Y + y, 255); else if (q <= R + 0.8 || (Math.abs(x) <= R && H(X + x, i) > 0.45 && Math.abs(y) < R + 7 * H(X + x, Y))) set(X + x, Y + y, 130); }
+    if (gone.length) { const cw = DW / CELL_U, ch = DH / CELL_V, open = (a: number, b: number) => a >= 0 && b >= 0 && a < CELL_U && b < CELL_V && d.cells[b * CELL_U + a] === 0, all = new Set(gone.flatMap((g) => [g, g - 1, g + 1, g - CELL_U, g + CELL_U])); for (const g of all) { const a = g % CELL_U, b = Math.floor(g / CELL_U); if (g < 0 || !open(a, b)) continue; for (let y = Math.floor(b * ch); y < (b + 1) * ch; y++) for (let x = Math.floor(a * cw); x < (a + 1) * cw; x++) { const e = Math.min(open(a - 1, b) ? 99 : x - a * cw, open(a + 1, b) ? 99 : (a + 1) * cw - x, open(a, b - 1) ? 99 : (y - b * ch) * 0.45, open(a, b + 1) ? 99 : ((b + 1) * ch - y) * 0.45), jag = 1 + H(x, g) * 9 * H(x >> 2, 3); if (e > jag) set(x, y, 255); else if (e > jag * 0.45 || H(x, y >> 3) > 0.55) set(x, y, 130); } } }
+    D.tex.needsUpdate = true;
   }
   /** 창: 나무 틀과 살은 입체로, 유리는 판마다 따로. */
   private glass(): void {
@@ -118,7 +127,7 @@ export class Level {
   }
   private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private big = new THREE.Box3();
   update(cam: THREE.PerspectiveCamera, power: number): void {
-    for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; this.doorMesh[i].pivot.rotation.y = d.base + d.open * SWING; }
+    for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-d.to * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else D.pivot.rotation.set(0, d.base + d.open * SWING, 0); }
     this.sp.glass.forEach((g, i) => { const u = (this.panes[i].material as THREE.ShaderMaterial).uniforms; u.uBroken.value = g.broken ? 1 : 0; g.hits.forEach((h, k) => (u.uHits.value as THREE.Vector3[])[k]?.set(h.u, h.v, 1)); });
     if (this.glow) this.glow.uniforms.uTint.value.w = 1; shared.uPower.value = power;
     // 지금 있는 방에서 열린 구멍을 따라 퍼져 나간다

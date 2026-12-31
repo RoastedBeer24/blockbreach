@@ -10,7 +10,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deflateSync } from "node:zlib";
+import { deflateSync, gzipSync } from "node:zlib";
 import type { BoxDef, ModelDef, RGBA } from "../src/art/model/types";
 import { settle } from "./settle";
 import { packModel, unitOf } from "../src/art/model/pack";
@@ -304,7 +304,7 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
   const gltf = JSON.stringify(JSON.parse(out.gltf));
   writeFileSync(join(outDir, `${def.name}.gltf`), gltf);
   writeFileSync(join(outDir, `${def.name}.bbmodel`), out.bb);
-  writeFileSync(join(outDir, `${def.name}.pack`), packModel(gltf, def, unitOf(def.name)));
+  writeFileSync(join(outDir, `${def.name}.pack`), packModel(gltf, def, unitOf(def.name), (b) => gzipSync(b, { level: 9 }).toString("base64")));
   console.log(`${def.name}: 블록 ${def.boxes.length}개, 텍스처 ${size}x${size}, gltf ${(gltf.length / 1024).toFixed(0)} KB`);
 }
 
@@ -333,3 +333,4 @@ try {
   await browser.close();
   site.close();
 }
+execSync(`python3 "${join(ROOT, "tools/squeeze.py")}" ${only.join(" ")}`, { stdio: "inherit" });

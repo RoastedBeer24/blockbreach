@@ -10,7 +10,7 @@ type Q = [number, number, number, number];
 const spin = (q: Q, v: number[]) => { const [x, y, z, w] = q, [a, b, c] = v, tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx]; };
 const mulQ = (a: Q, b: Q): Q => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 /** 뽑는 도구에서만 부른다 (Node). */
-export function packModel(raw: string, def: ModelDef, unit: number): string {
+export function packModel(raw: string, def: ModelDef, unit: number, squeeze: (b: Buffer) => string): string {
   const g = JSON.parse(raw) as Gltf, k = unit * 16, names = def.bones.map((b) => b.name), bufs = g.buffers.map((b) => { const u = Buffer.from(b.uri.slice(b.uri.indexOf(",") + 1), "base64"); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; });
   const get = (i: number) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], n = a.count * ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type] ?? 1), T = a.componentType === 5126 ? Float32Array : a.componentType === 5123 ? Uint16Array : Uint32Array, from = (v.byteOffset ?? 0) + (a.byteOffset ?? 0); return new T(bufs[v.buffer].slice(from, from + n * T.BYTES_PER_ELEMENT)); };
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], bone: number[] = [], idx: number[] = [];
@@ -22,5 +22,5 @@ export function packModel(raw: string, def: ModelDef, unit: number): string {
   g.scenes[0].nodes.forEach((i) => visit(i, [0, 0, 0], [0, 0, 0, 1]));
   const nv = bone.length, s = Math.max(...pos.map(Math.abs)) / 32000, buf = Buffer.alloc(nv * 14 + idx.length * 2); let o = 0;
   for (const v of pos) (buf.writeInt16LE(Math.round(v / s), o), (o += 2)); for (const v of uv) (buf.writeUInt16LE(Math.round(Math.max(0, Math.min(1, v)) * 65535), o), (o += 2)); for (const v of nor) buf.writeInt8(Math.round(v * 127), o++); for (const v of bone) buf.writeUInt8(v, o++); for (const v of idx) (buf.writeUInt16LE(v, o), (o += 2));
-  return JSON.stringify({ n: nv, ni: idx.length, s, geo: buf.toString("base64"), png: g.images[0].uri } satisfies Packed);
+  return JSON.stringify({ n: nv, ni: idx.length, s, geo: squeeze(buf), png: g.images[0].uri } satisfies Packed);
 }

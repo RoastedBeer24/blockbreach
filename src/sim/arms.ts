@@ -1,16 +1,23 @@
 // 총, 탄약, 방어구의 숫자. 실물의 장탄과 발사 속도를 따르고, 위력은 게임에 맞춰 정했다.
+import type { Stuff } from "../maps/types";
 export type AmmoId = "556fmj" | "556jhp" | "9fmj" | "9jhp" | "buck" | "38" | "762" | "taser";
-export interface Ammo { name: string; dmg: number; /** 나무 몇 센티미터를 뚫는가 */ pen: number; /** 방탄에 대한 힘: 0 권총탄, 1 소총탄 */ rifle: boolean; pellets: number; soft: number }
+export interface Ammo { name: string; dmg: number; /** 소나무로 몇 센티미터를 뚫는가 */ pen: number; /** 방탄에 대한 힘: 0 권총탄, 1 소총탄 */ rifle: boolean; pellets: number; soft: number }
 export const AMMO: Record<AmmoId, Ammo> = {
-  "556fmj": { name: "5.56mm FMJ", dmg: 58, pen: 34, rifle: true, pellets: 1, soft: 0.92 },
+  "556fmj": { name: "5.56mm FMJ", dmg: 58, pen: 32, rifle: true, pellets: 1, soft: 0.92 },
   "556jhp": { name: "5.56mm JHP", dmg: 74, pen: 16, rifle: true, pellets: 1, soft: 0.7 },
-  "9fmj": { name: "9mm FMJ", dmg: 34, pen: 15, rifle: false, pellets: 1, soft: 0.3 },
-  "9jhp": { name: "9mm JHP", dmg: 45, pen: 7, rifle: false, pellets: 1, soft: 0.2 },
+  "9fmj": { name: "9mm FMJ", dmg: 34, pen: 18, rifle: false, pellets: 1, soft: 0.3 },
+  "9jhp": { name: "9mm JHP", dmg: 45, pen: 9, rifle: false, pellets: 1, soft: 0.2 },
   buck: { name: "12게이지 벅샷", dmg: 17, pen: 8, rifle: false, pellets: 9, soft: 0.35 },
   "38": { name: ".38 스페셜", dmg: 38, pen: 10, rifle: false, pellets: 1, soft: 0.25 },
-  "762": { name: "7.62x39mm", dmg: 64, pen: 36, rifle: true, pellets: 1, soft: 0.95 },
+  "762": { name: "7.62x39mm", dmg: 64, pen: 42, rifle: true, pellets: 1, soft: 0.95 },
   taser: { name: "전극 카트리지", dmg: 0, pen: 0, rifle: false, pellets: 1, soft: 0 },
 };
+/** 재질 1센티미터가 소나무 몇 센티미터만큼 막는가. 석고벽은 두 장 사이가 비어 있어 두께에 견주어 거의 막지 못한다. */
+export const HARD: Record<Stuff, number> = { wood: 1, plaster: 0.13, brick: 6.5, stone: 9, metal: 26, soil: 4, cloth: 0.22, ceramic: 2.4, glass: 0.4 };
+/** 속이 빈 살림: 통짜가 아니라 얇은 판 두 겹만 막는다 (소나무 센티미터). */
+export const HOLLOW: Record<string, number> = { fridge: 11, washer: 15, stove: 13, car: 24, van: 46, locker: 7, shelf_metal: 5, trash_can: 2, gun_rack: 9, ammo_crate: 26, range_booth: 60, garage_door: 3, breaker: 4, hood: 4, sofa: 6, sofa_dark: 6, armchair: 6, bed_double: 7, bed_single: 6, wardrobe: 5, dresser: 7, nightstand: 5, desk: 6, tv: 5, counter: 7, counter_sink: 8, upper_cabinet: 4, vanity: 7, toilet: 12, bathtub: 12, boxes: 3, plant: 1, hedge: 3, low_shelf: 7, coffee_corner: 7, desk_pc: 6 };
+/** 문짝 한 겹의 버팀, 그리고 판이 뜯겨 나가기까지의 힘. */
+export const DOORS: Record<string, { pen: number; panel: number; lock: number }> = { door_wood: { pen: 1.8, panel: 26, lock: 60 }, door_white: { pen: 1.6, panel: 22, lock: 50 }, door_front: { pen: 4.6, panel: 90, lock: 100 }, door_back: { pen: 3.4, panel: 60, lock: 85 }, door_steel: { pen: 14, panel: 1e9, lock: 260 } };
 export type GunId = "m4a1" | "mp5a5" | "r870" | "glock17" | "taser7" | "wasr10" | "m500" | "m10" | "knife";
 export interface Gun {
   name: string; cls: string; ammo: AmmoId[]; mag: number; mags: number; /** 분당 발사 수 */ rpm: number; auto: boolean;
