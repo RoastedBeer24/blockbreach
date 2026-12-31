@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { JOINTS, WEAR } from "../art/model/people";
 import { like, THROWS, type AmmoId, type GunId, type ThrowId, type VestId } from "../sim/arms";
-import { hidden, MAINS, SLOTS, type Parts, type Slot } from "../sim/parts";
+import { hidden, MAINS, SLOTS, type Parts, type Slot, SIDES } from "../sim/parts";
 import type { Actor } from "../sim/world";
 import { modelMaterial, shared } from "./material";
 import { geometry, loadModel, textureOf, type Model } from "./models";
@@ -38,7 +38,7 @@ export class Bench {
     this.vol = new THREE.Data3DTexture(px as unknown as Uint8Array<ArrayBuffer>, 2, 2, 2); this.vol.format = THREE.RGBAFormat; this.vol.type = THREE.UnsignedByteType; this.vol.minFilter = this.vol.magFilter = THREE.LinearFilter; this.vol.unpackAlignment = 1; this.vol.needsUpdate = true;
   }
   /** 쓰는 모델을 미리 읽는다. */
-  async load(): Promise<void> { await Promise.all([...MAINS, "glock17", "taser7", "spray", "strongarm", "flashbang", "rounds", "batshield", "halligan", "picks", "charge", "slugs", "robot", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
+  async load(): Promise<void> { await Promise.all([...MAINS, ...SIDES, "taser7", "spray", "strongarm", "flashbang", "rounds", "batshield", "halligan", "picks", "charge", "slugs", "robot", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
   private async prop(name: string, key = name): Promise<void> {
     const m: Model = await loadModel(name), man = name.startsWith("officer"), mat = modelMaterial(textureOf(m), m.bones.length, { rim: man ? 0.3 : 0.12, shine: true }), mesh = new THREE.Mesh(geometry(m), mat), box = new Map<string, THREE.Box3>(); mesh.frustumCulled = false; mesh.visible = false; this.sc.add(mesh);
     m.bones.forEach((b) => box.set(b.name, new THREE.Box3())); const p = V(); for (const i of m.idx) box.get(m.bones[m.bone[i]].name)!.expandByPoint(p.fromArray(m.pos, i * 3)); this.props.set(key, { mesh, mat, names: m.bones.map((b) => b.name), box, B: mat.uniforms.uB.value as THREE.Matrix4[] });
@@ -66,14 +66,14 @@ export class Bench {
   view(place: Place | null, now = false): void { this.place = place; this.aim(); if (now) { this.yaw = this.yawT - 0.5; this.pitch = this.pitchT; this.zoom = this.zoomT * 0.9; this.at.copy(this.atT); } }
   /** 그 자리의 가운데 (총의 좌표). 비어 있으면 달릴 수 있는 것의 자리. */
   private anchor(id: GunId, slot: Place): THREE.Vector3 {
-    const p = this.props.get(id)!; if (slot === "ammo") return this.bounds(p, like(id) === "r870" ? ["pump"] : ["mag"]).getCenter(V());
+    const p = this.props.get(id)!; if (slot === "ammo") return this.bounds(p, like(id) === "r870" ? [p.names.includes("pump") ? "pump" : "lifter"] : ["mag"]).getCenter(V());
     const d = SLOTS[id]!.find((q) => q.slot === slot)!, l = Object.values(d.list).flatMap((q) => q.bones).filter((b) => b !== "irDn" && b !== "mount"); return this.bounds(p, l).getCenter(V());
   }
   private aim(): void {
     const s = this.what; if (!s) return;
     if (s.k === "gun") {
       const all = this.whole(s).getCenter(V()); if (!this.place) { this.atT.copy(all); this.yawT = FLAT.get(s.id) ?? SPIN - 0.3; this.pitchT = s.id === ("robot" as GunId) ? 0.42 : 0.13; this.zoomT = 1; return; }
-      const a = this.anchor(s.id, this.place), right = a.x > 0.008, Y: Record<Place, [number, number, number]> = { optic: [0.86, 0.3, 2.5], muzzle: [2.05, 0.14, 2.5], grip: [1.75, -0.22, 2.4], light: [2, 0.12, 2.5], laser: [1.95, 0.42, 2.5], shells: [1.5, 0.14, 2.4], ammo: [1.42, 0.04, 1.5] }, [y, p, z] = Y[this.place]; this.atT.copy(a).lerp(all, this.place === "ammo" ? 0.35 : 0.12); this.yawT = right ? -y : y; this.pitchT = p; this.zoomT = z * (s.id === "glock17" ? 0.62 : 1);
+      const a = this.anchor(s.id, this.place), right = a.x > 0.008, Y: Record<Place, [number, number, number]> = { optic: [0.86, 0.3, 2.5], muzzle: [2.05, 0.14, 2.5], grip: [1.75, -0.22, 2.4], light: [2, 0.12, 2.5], laser: [1.95, 0.42, 2.5], shells: [1.5, 0.14, 2.4], ammo: [1.42, 0.04, 1.5] }, [y, p, z] = Y[this.place]; this.atT.copy(a).lerp(all, this.place === "ammo" ? 0.35 : 0.12); this.yawT = right ? -y : y; this.pitchT = p; this.zoomT = z * (SIDES.includes(s.id) ? 0.62 : 1);
     } else if (s.k === "man") { const L = s.look; this.atT.set(0, L === "head" ? 1.72 : L === "body" ? 1.34 : 0.95, 0); this.yawT = Math.PI - 0.5; this.pitchT = L === "head" ? 0.02 : 0.06; this.zoomT = L === "head" ? 2.5 : L === "body" ? 1.45 : 1; }
     else { this.atT.set((Math.max(1, s.k === "bangs" ? s.l.length : 1) - 4) * 0.0425, 0.012, 0); this.yawT = 0.5; this.pitchT = 0.22; this.zoomT = 1; }
   }

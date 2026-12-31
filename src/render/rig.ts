@@ -14,7 +14,7 @@ export const pinchAt = (at: number[], f: number[], p: number[], reach = 9, deep 
 export const TASER_F = [0.84, -0.12, -0.3], TASER_P = [0.3, 0.1, 0.94];
 const PISTOL_R: Hold = { at: [2.7, -3.9, 6.4], f: [-0.17, 0.08, -0.98], p: [-0.94, -0.12, 0.26], c: CURL.trigger }, PISTOL_L: Hold = { at: [-4.3, -5.8, 5.2], f: [0.42, 0.3, -0.86], p: [0.86, 0.14, 0.46], c: CURL.cup };
 /** 앞손잡이를 쥔 왼손. */
-export const GRIPS: Record<string, Spot> = { vfg: { at: [-2.9, -0.6, -21.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } }, afg: { at: [-4.6, -1.6, -19.6], f: [0.52, 0.16, -0.84], p: [0.5, 0.84, 0.2], c: { ...CURL.clamp, index: [2, 52, 40, 24] } } };
+export const GRIPS: Record<string, Spot> = { vfg: { at: [-2.9, -0.6, -21.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } }, afg: { at: [-4.6, -1.6, -19.6], f: [0.52, 0.16, -0.84], p: [0.5, 0.84, 0.2], c: { ...CURL.clamp, index: [2, 52, 40, 24] } }, fold: { at: [-2.9, -4.4, -8.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } } };
 export const low = (s: Hold, y: number, z = 0): Spot => ({ ...s, at: [s.at[0], s.at[1] + y, s.at[2] + z] });
 export const RIG: Record<string, Rig> = (() => {
   const m4Mag: Hold = { at: [-4.2, -9.6, -3.6], f: [0.36, 0.22, -0.9], p: [0.93, 0, 0.36], c: CURL.mag }, m4L: Hold = { at: [-5.4, 0.9, -20.4], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp };
@@ -43,6 +43,17 @@ export const RIG: Record<string, Rig> = (() => {
     spray: { right: { at: [3.1, -3.2, 5.6], f: [-0.3, 0.06, -0.95], p: [-0.94, -0.04, 0.3], c: { index: [3, 40, 52, 34], middle: [0, 42, 54, 36], ring: [0, 44, 56, 38], pinky: [-3, 46, 58, 40], thumb: [26, -34, 0, 22, 18] } }, left: { cam: true, at: [-15, -21, -33], f: [0.5, 0.62, -0.6], p: [0.6, -0.1, -0.78], c: CURL.fist }, hip: [6.8, -10.6, -44], ads: 40, elbowL: [-32, -46, -4], elbowR: [28, -42, 4], kick: { z: 0.1, up: 0.1, roll: 0, x: 0.05 }, spots: {} },
   };
 })();
+{ const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig, M = RIG.m4a1, K = RIG.mp5a5;
+  RIG.hk416 = { ...copy(M), kick: { z: 2.8, up: 2.5, roll: 1.6, x: 0.35 } }; RIG.rattler = { ...copy(M), left: { ...M.left, at: [-5.4, 0.7, -15.6] }, hip: [8.8, -16.2, -34], kick: { z: 3, up: 2.9, roll: 1.8, x: 0.4 } };
+  RIG.benelli = { ...copy(RIG.r870), right: copy(M).right, left: { ...RIG.r870.left, at: [-5.8, -4.2, -26] }, kick: { z: 6, up: 9, roll: 2.6, x: 0.6 } };
+  RIG.p320 = { ...copy(RIG.glock17), kick: { z: 2.9, up: 10.8, roll: 2, x: 0.45 } }; RIG.usp45 = { ...copy(RIG.glock17), kick: { z: 3.6, up: 13, roll: 2.6, x: 0.5 } };
+  // MP7: 탄창이 손잡이 속에 있다. 왼손은 접는 앞손잡이나 몸통 밑을 쥐고, 다 쏜 뒤에는 왼쪽의 멈치를 눌러 닫는다
+  const mag: Hold = { at: [-1.6, -24.4, 5.4], f: [0.16, 0.86, -0.46], p: [0.5, 0.36, 0.78], c: CURL.mag }, gun = copy(K).wet!.gun;
+  RIG.mp7 = { ...copy(K), right: { at: [2.8, -4, 6.4], f: [-0.17, 0.08, -0.98], p: [-0.94, -0.12, 0.26], c: CURL.trigger }, left: { at: [-5, -3.4, -7.4], f: [0.6, 0.12, -0.8], p: [0.24, 0.96, 0.1], c: CURL.clamp }, hip: [8.8, -14.4, -36], ads: 20, kick: { z: 1.3, up: 1.1, roll: 0.9, x: 0.22 }, sel: { at: [2.6, 1.6], to: [38, 0, -38] },
+    spots: { mag, magLow: low(mag, -9, 3), pouch: { ...POUCH, at: [-13, -40, -14] }, catch: { at: [-7, -3.4, 0.4], f: [0.3, 0.06, -0.95], p: [0.95, 0.12, 0.3], c: { ...CURL.mag, thumb: [16, 40, 0, 4, 4] } } },
+    wet: { left: [[0, "left"], [0.06, "left"], [0.19, "mag"], [0.25, "mag"], [0.35, "magLow"], [0.46, "pouch"], [0.51, "pouch"], [0.68, "magLow"], [0.78, "mag"], [0.84, "mag"], [0.98, "left"]], gun, out: 0.24, in: 0.78, bumps: [[0.24, -0.5], [0.775, 1.6]] },
+    dry: { left: [[0, "left"], [0.05, "left"], [0.17, "mag"], [0.22, "mag"], [0.31, "magLow"], [0.41, "pouch"], [0.46, "pouch"], [0.61, "magLow"], [0.7, "mag"], [0.75, "mag"], [0.84, "catch"], [0.88, "catch"], [0.98, "left"]], gun, out: 0.21, in: 0.7, bumps: [[0.21, -0.5], [0.695, 1.6], [0.855, 1.2]] } };
+}
 { const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig; RIG.r870bb = copy(RIG.r870); RIG.r870bb.kick = { z: 5, up: 7, roll: 2, x: 0.5 }; RIG.vks = copy(RIG.m4a1); RIG.vks.kick = { z: 0.7, up: 0.6, roll: 0.4, x: 0.1 }; delete RIG.vks.sel; }
 for (const r of Object.values(RIG)) if (r.wet && !r.dry) r.dry = r.wet;
 /** 마실 것을 쥔 오른손 (용기의 좌표, 바닥 가운데가 원점). 컵은 아래쪽을 받쳐 쥐어 테두리와 물이 보인다. */

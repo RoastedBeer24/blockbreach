@@ -3,11 +3,13 @@ import * as THREE from "three";
 import { JOINTS, WEAR } from "../art/model/people";
 import { like, type VestId } from "../sim/arms";
 
+/** 탄창 주머니의 모양을 빌려 오는 총. */
+const pouchOf = (m: string): string => (m === "mp7" ? "mp5a5" : like(m));
 export interface Worn { vest: VestId; helmet: boolean; /** 주무기: 탄창 주머니가 따라간다 */ main: string; bangs: number }
 /** 이 뼈를 그리는가. */
 export function wears(name: string, o: Worn): boolean {
   const v = o.vest; if (name === "plate" || name === "soft") return v === name; if (name === "bare") return v === "none"; if (name === "helm") return o.helmet; if (name === "hair") return !o.helmet;
-  if (name.startsWith("p_")) return v === "plate" && name === `p_${like(o.main)}`; if (name.startsWith("s_")) return v !== "plate" && name === `s_${like(o.main)}`; if (name.startsWith("bang")) return +name[4] < o.bangs; return true;
+  if (name.startsWith("p_")) return v === "plate" && name === `p_${pouchOf(o.main)}`; if (name.startsWith("s_")) return v !== "plate" && name === `s_${pouchOf(o.main)}`; if (name.startsWith("bang")) return +name[4] < o.bangs; return true;
 }
 const HOST = WEAR.map((b) => JOINTS.findIndex((j) => j.name === b.parent));
 /** 뼈의 행렬을 채운다. hide는 가릴 뼈(앉아서 내려다볼 때의 윗몸). */

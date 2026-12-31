@@ -8,11 +8,11 @@ import { hidden, STOCK } from "../src/sim/parts";
 const out: Record<string, Pick<Hold, "at" | "c">> = {}, put = (k: string, h: Hold, S: ReturnType<typeof shapes>, s: "R" | "L") => { out[k] = { at: h.at, c: h.c }; console.log(k.padEnd(18), Object.entries(check(S, s, h)).map(([n, v]) => `${n} ${v.min.toFixed(1)}/${v.mean.toFixed(1)}`).join("  ")); };
 const LOOSE = /^(shell|trigger|mag|s\d|r\d|c\d|cartL|cartR)$/;
 for (const [g, r] of Object.entries(RAW.RIG)) {
-  const off = hidden(g, STOCK[g as GunId] ?? {}); let S = shapes(g, (b) => off.has(b) || LOOSE.test(b)); const R = grasp(S, "R", r.right, { keep: g === "strongarm" || g === "spray" ? [] : ["index"] }); put(`${g}.right`, R, S, "R");
-  if (g === "strongarm" || g === "spray") continue; if (/glock17|taser7/.test(g)) S = [...S, ...handShapes("R", R)]; put(`${g}.left`, grasp(S, "L", r.left), S, "L");
-  if (/m4a1|mp5a5|glock17|vks/.test(g)) { const m = shapes(g, (b) => b !== "mag"); put(`${g}.mag`, grasp(m, "L", r.spots.mag), m, "L"); }
+  const off = hidden(g, g === "mp7" ? { ...STOCK.mp7, grip: undefined } : STOCK[g as GunId] ?? {}); let S = shapes(g, (b) => off.has(b) || LOOSE.test(b)); const R = grasp(S, "R", r.right, { keep: g === "strongarm" || g === "spray" ? [] : ["index"] }); put(`${g}.right`, R, S, "R");
+  if (g === "strongarm" || g === "spray") continue; if (/glock17|taser7|p320|usp45/.test(g)) S = [...S, ...handShapes("R", R)]; put(`${g}.left`, grasp(S, "L", r.left), S, "L");
+  if (/m4a1|mp5a5|glock17|vks|hk416|rattler|mp7|p320|usp45/.test(g)) { const m = shapes(g, (b) => b !== "mag"); put(`${g}.mag`, grasp(m, "L", r.spots.mag), m, "L"); }
 }
-for (const k of ["vfg", "afg"]) { const off = hidden("m4a1", { ...STOCK.m4a1, grip: k }), S = shapes("m4a1", (b) => off.has(b) || LOOSE.test(b)); put(`grip.${k}`, grasp(S, "L", RAW.GRIPS[k]), S, "L"); }
+for (const k of ["vfg", "afg", "fold"]) { const g = k === "fold" ? "mp7" : "m4a1", off = hidden(g, { ...STOCK[g], grip: k }), S = shapes(g, (b) => off.has(b) || LOOSE.test(b)); put(`grip.${k}`, grasp(S, "L", RAW.GRIPS[k]), S, "L"); }
 // 마실 것: 비치는 병과 벌어진 컵은 원통으로 잰다
 const round = (r0: number, r1: number, h: number) => Array.from({ length: 24 }, (_, i) => { const k = Math.floor(i / 4) / 6, r = r0 + (r1 - r0) * k; return box(r, (h * Math.floor(i / 4)) / 6, h / 6, (i % 4) * 45); });
 const box = (r: number, y: number, h: number, deg: number) => cyl(r, y, y + h, deg);

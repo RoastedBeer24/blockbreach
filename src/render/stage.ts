@@ -3,9 +3,9 @@ import * as THREE from "three";
 import { JOINTS } from "../art/model/people";
 import { DRINKS } from "../art/model/drinks";
 import { POINTS } from "../art/model/points";
-import { hidden } from "../sim/parts";
+import { hidden, MAINS, SIDES } from "../sim/parts";
 import { seatOf } from "./fit";
-import { GUNS, like, THROWS, TOOLS } from "../sim/arms";
+import { GUNS, like, THROWS, TOOLS, type GunId } from "../sim/arms";
 import { clamp, damp, fwd, lerp, v3, wrap, type V3 } from "../sim/math";
 import { stat, type Actor, type Ev, type World } from "../sim/world";
 import { CASING, FxLayer } from "./fx";
@@ -40,7 +40,7 @@ export class Stage {
     if (this.level) { this.scene.remove(this.level.root); this.level.dispose(); }
     this.level = await Level.load(w.map, w.sp, (k) => step(k * 0.6)); this.scene.add(this.level.root); this.power = w.power ? 1 : 0; this.eyeSet = false; this.fx.reset(); this.floor = (p) => w.sp.ground(p.x, p.y + 0.1, p.z, 0.03); this.pools.clear(); this.wounds.clear(); this.heat = 0; this.eject = []; for (const q of this.mags) this.scene.remove(q.m); this.mags = []; this.view.onMag = (g) => this.dropMag(w, g);
     this.wet.clear(); await this.makeLids(w); this.canteen?.dispose(); this.zoom = 0; this.near = false; this.canteen = await Canteen.make(w.map.def.props); if (this.canteen) { this.scene.add(this.canteen.root); this.canteen.onSteam = (p) => this.fx.spawn("wisp1", p, 0.12, { lit: true, mul: 0.35 }); for (const d of ["cup", ...DRINKS.map((q) => `drink_${q.id}`)]) await this.gun(d); }
-    for (const g of ["m4a1", "mp5a5", "r870", "r870bb", "vks", "spray", "glock17", "wasr10", "m500", "m10", "knife", "strongarm", "flashbang", "chaser", "canister", "stinger", "c50", "ram", "cuffs", "cat", "pvs31", "batshield", "halligan", "picks", "charge", "robot"]) await this.gun(g); step(0.8);
+    for (const g of [...MAINS, ...SIDES, "spray", "wasr10", "m500", "m10", "knife", "strongarm", "flashbang", "chaser", "canister", "stinger", "c50", "ram", "cuffs", "cat", "pvs31", "batshield", "halligan", "picks", "charge", "robot"]) await this.gun(g); step(0.8);
     this.third = false; this.back3 = 0; this.holding = null; for (const a of w.actors) if (a !== w.me || !w.mission) await this.man(a);
     for (const q of w.targets) { const m = await loadModel("target"), g = new THREE.Group(), mesh = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0)); g.position.set(q.x, 0, q.z); g.add(mesh); this.scene.add(g); this.targets.push({ m: g }); }
     step(1); this.resize();
@@ -59,7 +59,7 @@ export class Stage {
   event(w: World, e: Ev): void {
     const me = w.me;
     if (e.t === "shot") {
-      const a = w.actors[e.id], held = w.gunOf(a), G = held?.id === e.gun ? stat(held) : GUNS[e.gun], mine = a === me && !this.third, hush = e.quiet ? 0.3 : 1, M = new THREE.Vector3(), lit = w.sp.clear(v3(this.cam.position.x, this.cam.position.y, this.cam.position.z), e.from), quiet = e.gun === "taser7" || e.gun === "knife" || e.gun === "vks", big = !!G.spread, name = big ? `shot${Math.floor(Math.random() * 2)}` : `${G.pistol || e.gun === "mp5a5" ? "pistol" : "rifle"}${Math.floor(Math.random() * 3)}`;
+      const a = w.actors[e.id], held = w.gunOf(a), G = held?.id === e.gun ? stat(held) : GUNS[e.gun], mine = a === me && !this.third, hush = e.quiet ? 0.3 : 1, M = new THREE.Vector3(), lit = w.sp.clear(v3(this.cam.position.x, this.cam.position.y, this.cam.position.z), e.from), quiet = e.gun === "taser7" || e.gun === "knife" || e.gun === "vks", big = !!G.spread, name = big ? `shot${Math.floor(Math.random() * 2)}` : `${G.pistol || e.gun === "mp5a5" || e.gun === "mp7" ? "pistol" : "rifle"}${Math.floor(Math.random() * 3)}`;
       if (mine) {
         M.copy(this.port(this.view.muzzle)); if (e.gun === "taser7") this.fx.spawn("zap", this.view.muzzle, 0.25, { view: true }); else if (!quiet) { this.fx.spawn(name, this.view.muzzle.clone().addScaledVector(this.view.muzzleDir, 0.03), (me.ads > 0.6 ? 0.2 : 0.3) * (big ? 1.5 : 1) * (0.85 + Math.random() * 0.3) * (e.quiet ? 0.42 : 1), { view: true, roll: (Math.random() - 0.5) * 0.7 }); this.shake = Math.min(1, this.shake + G.kick * 9); this.heat = Math.min(9, this.heat + (big ? 5 : G.pistol ? 1 : 1.3)); this.smokeT = 0.05; }
         this.view.fired(w.t, e.gun, me.ads, G.kick / GUNS[e.gun].kick); if (CASING[e.gun]) this.eject.push({ t: G.pump ? 0.2 : 0.02, gun: e.gun });
@@ -136,7 +136,7 @@ export class Stage {
   private port(v: THREE.Vector3): THREE.Vector3 { const k = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan((this.view.cam.fov * Math.PI) / 360); return new THREE.Vector3(v.x * k, v.y * k, v.z).applyMatrix4(this.cam.matrixWorld); }
   /** 배출되는 탄피, 달아오른 총구의 연기, 떨어지는 탄창. */
   private vapour(dt: number, a: Actor): void {
-    for (const q of this.eject) if ((q.t -= dt) <= 0) { const p = this.port(this.view.eject), r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), b = new THREE.Vector3(0, 0, 1).applyQuaternion(this.cam.quaternion), pump = like(q.gun) === "r870", k = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan((this.view.cam.fov * Math.PI) / 360); this.fx.shell(CASING[q.gun]!, p, r.multiplyScalar((pump ? 1 : 1.7) + Math.random() * 0.8).addScaledVector(b, 0.2 + Math.random() * 0.5).add(new THREE.Vector3(a.vx, (pump ? 0.9 : 1.2) + Math.random() * 0.6, a.vz)), a.yaw, k); if (pump) this.fx.spawn("wisp1", p, 0.2, { lit: true, mul: 0.4 }); } this.eject = this.eject.filter((q) => q.t > 0);
+    for (const q of this.eject) if ((q.t -= dt) <= 0) { const p = this.port(this.view.eject), r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), b = new THREE.Vector3(0, 0, 1).applyQuaternion(this.cam.quaternion), pump = !!GUNS[q.gun as GunId]?.pump, k = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan((this.view.cam.fov * Math.PI) / 360); this.fx.shell(CASING[q.gun]!, p, r.multiplyScalar((pump ? 1 : 1.7) + Math.random() * 0.8).addScaledVector(b, 0.2 + Math.random() * 0.5).add(new THREE.Vector3(a.vx, (pump ? 0.9 : 1.2) + Math.random() * 0.6, a.vz)), a.yaw, k); if (pump) this.fx.spawn("wisp1", p, 0.2, { lit: true, mul: 0.4 }); } this.eject = this.eject.filter((q) => q.t > 0);
     this.heat = Math.max(0, this.heat - dt * 2.6); this.smokeT -= dt; if (this.heat > 0.8 && this.smokeT <= 0 && this.scope < 0 && a.hp > 0) { this.smokeT = 0.1 + Math.random() * 0.06; this.fx.spawn(`wisp${Math.floor(Math.random() * 3)}`, this.port(this.view.muzzle), 0.1 + this.heat * 0.028, { lit: true, mul: 0.22 + Math.min(0.3, this.heat * 0.05) }); }
     for (const q of this.mags) { if (q.t < 0) { q.t += dt; q.m.visible = q.t >= 0; continue; } if (q.v === 0) continue; if (q.vx || q.vz) { const l = Math.hypot(q.vx, q.vz), h = this.solid(q.p, { x: q.vx / l, y: 0, z: q.vz / l }, l * dt + (q.m.userData.all ? 0.2 : 0.05)); if (h) { const s = q.vx * h.x + q.vz * h.z; if (s < 0) { q.vx = (q.vx - h.x * s * 1.3) * 0.6; q.vz = (q.vz - h.z * s * 1.3) * 0.6; } } else { q.p.x += q.vx * dt; q.p.z += q.vz * dt; } } q.v -= 9.8 * dt; q.p.y += q.v * dt; q.tilt = Math.min(Math.PI / 2, q.tilt + dt * 6); const g = this.floor(q.p); if (q.p.y < g + 0.014) { q.p.y = g + 0.014; q.tilt = Math.PI / 2; q.v = q.v < -1.6 ? -q.v * 0.18 : 0; q.vx *= 0.35; q.vz *= 0.35; q.yaw += q.v * 0.25; } const M = new THREE.Matrix4().compose(q.p, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, q.tilt, "YXZ")), new THREE.Vector3(1, 1, 1)); if (q.m.userData.all) (q.mat.uniforms.uB.value as THREE.Matrix4[]).forEach((b, i) => (q.m.userData.off?.has(q.m.userData.names[i]) ? b.makeScale(0, 0, 0) : b.copy(M))); else (q.m.userData.mag as number[]).forEach((i) => (q.mat.uniforms.uB.value as THREE.Matrix4[])[i].copy(M)); }
   }

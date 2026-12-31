@@ -5,7 +5,7 @@ import type { Spot } from "../maps/types";
 import { AMMO, blowOf, BLOWS, DOORS, GUNS, HARD, HOLLOW, KIT, like, VESTS, ZONE, type AmmoId, type Blow, type GunId, type Kit, type ThrowId, type ToolId, TOOLS, type VestId, type Zone } from "./arms";
 import { stepCiv } from "./civs";
 import { clamp, damp, dist2, dist3, fwd, lerp, near, Rng, turnTo, v3, wrap, yawTo, type V3 } from "./math";
-import { clean, crewLoad, crewOf, fit, loadOf, STOCK, stride, tuned, type Parts } from "./parts";
+import { clean, crewLoad, crewOf, fit, loadOf, STOCK, stride, tuned, type Parts, sideOf } from "./parts";
 import { Nav, type Step } from "./nav";
 import { CELL_U, CELL_V, Space, type Door, type Leap } from "./space";
 import { BURN, breathe, Gas } from "./gas";
@@ -47,8 +47,9 @@ export interface Bang { x: number; y: number; z: number; vx: number; vy: number;
 export interface Stats { shots: number; hits: number; kills: number; bad: number; arrests: number; downs: number; civSafe: number; civHurt: number; civDead: number; mates: number; time: number; bangs: number; friendly: number; freed: number }
 
 const gun = (id: GunId, ammo: AmmoId, mags = GUNS[id].mags, parts?: Parts): GunState => ({ id, ammo, load: GUNS[id].mag, chamber: true, mags: GUNS[id].single ? [GUNS[id].mag * mags - (parts && like(id) === "r870" && !parts.shells ? 6 : 0)] : Array(mags).fill(GUNS[id].mag), ...(like(id) === "r870" ? { side: parts && !parts.shells ? 0 : 6 } : {}), ...(parts ? { parts } : {}) });
+const pistol = (k: Kit): GunState => { const s = sideOf(k); return gun(s, GUNS[s].ammo.includes(k.sideAmmo) ? k.sideAmmo : GUNS[s].ammo[0], undefined, clean(s, k.parts?.[s])); };
 /** 고른 총과 부품으로 네 자루를 갖춘다. */
-const load = (k: Kit): GunState[] => [gun(k.main, k.ammo, undefined, clean(k.main, k.parts?.[k.main])), gun("glock17", k.sideAmmo, undefined, clean("glock17", k.parts?.glock17)), gun(k.stun === "spray" ? "spray" : "taser7", k.stun === "spray" ? "oc" : "taser"), gun("strongarm", "blade")];
+const load = (k: Kit): GunState[] => [gun(k.main, k.ammo, undefined, clean(k.main, k.parts?.[k.main])), pistol(k), gun(k.stun === "spray" ? "spray" : "taser7", k.stun === "spray" ? "oc" : "taser"), gun("strongarm", "blade")];
 /** 부품까지 셈한 총의 숫자. */
 export const stat = (g: GunState) => tuned(g.id, g.parts);
 export const MATES = [
@@ -92,7 +93,7 @@ export class World {
   private crewUp(): void {
     for (const m of MATES) {
       const a = this.actors.find((q) => q.side === "cop" && q !== this.me && q.name === m.name); if (!a) continue; const c = crewOf(this.kit, m.name, m.gun), base = crewOf(KIT, m.name, m.gun);
-      a.guns = [gun(c.main, c.ammo, 8, c.parts[c.main]), gun("glock17", "9jhp", c.tool === "shield" ? 8 : undefined, STOCK.glock17), null]; this.issue(a, c.tool); a.slot = c.tool === "shield" ? 1 : 0; a.reload = 0; a.laser = ""; a.vest = c.vest; a.plate = 100; a.helmet = c.helmet ? 100 : 0; a.helm = c.helmet; a.mask = !!c.mask; a.masked = false; if (!c.helmet) a.nv = false; a.stride = stride(crewLoad(c, this.kit)) / stride(crewLoad(base, KIT));
+      a.guns = [gun(c.main, c.ammo, 8, c.parts[c.main]), gun(sideOf(this.kit), GUNS[sideOf(this.kit)].ammo[0], c.tool === "shield" ? 8 : undefined, STOCK[sideOf(this.kit)]), null]; this.issue(a, c.tool); a.slot = c.tool === "shield" ? 1 : 0; a.reload = 0; a.laser = ""; a.vest = c.vest; a.plate = 100; a.helmet = c.helmet ? 100 : 0; a.helm = c.helmet; a.mask = !!c.mask; a.masked = false; if (!c.helmet) a.nv = false; a.stride = stride(crewLoad(c, this.kit)) / stride(crewLoad(base, KIT));
     }
   }
   private populate(): void {
@@ -233,7 +234,7 @@ export class World {
     this.blast.clear(); for (const b of this.actors) if (b.jolt) this.react(b, a, first ?? o, dir, g.ammo === "buck");
     if (landed && a === this.me) this.stats.hits++;
     this.ev.push({ t: "shot", id: a.id, gun: g.id, quiet: !!G.near, from: o, to: first ?? o, ends });
-    this.noise(o, G.near ? G.near : G.loud > 0.3 ? 30 + G.loud * 8 : 5, a);
+    this.noise(o, G.near ? G.near * (g.ammo === "300sub" ? 0.5 : 1) : G.loud > 0.3 ? 30 + G.loud * 8 : 5, a);
     // 가까이 스친 총알은 겁을 준다
     if (a.side === "cop") for (const b of this.actors) if (b.brain && this.able(b) && first && dist3(b, first) < 2.2) b.brain.press += 0.05;
   }

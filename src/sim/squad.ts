@@ -1,5 +1,5 @@
 // 팀원 AI와 명령. 명령은 전체, 조, 한 명 단위로 내린다.
-import { GUNS, like } from "./arms";
+import { GUNS, like, fits870 } from "./arms";
 import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import type { Door } from "./space";
 import { blow, force, NEEDS, plant, risk, standoff, workAt, WORK, type Force } from "./tools";
@@ -45,7 +45,7 @@ export function command(w: World, c: Cmd): boolean {
   return true;
 }
 /** 그 방법을 쓸 도구를 가졌는가. */
-export const able = (a: Actor, how: Force): boolean => a.gear === NEEDS[how] && a.hp > 0 && (how === "slug" || how === "charge" ? a.gearN > 0 : true) && (how !== "slug" || like(a.guns[0]?.id ?? "") === "r870");
+export const able = (a: Actor, how: Force): boolean => a.gear === NEEDS[how] && a.hp > 0 && (how === "slug" || how === "charge" ? a.gearN > 0 : true) && (how !== "slug" || fits870("slugs", a.guns[0]?.id ?? "m4a1"));
 function spread(w: World, p: V3, n: number): V3[] {
   const o: V3[] = [];
   for (const [x, z] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8], [0.8, 0.8], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8]]) { const i = w.nav.near(p.x + x, p.y, p.z + z, 2); if (i < 0) continue; const q = v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]); if (o.every((r) => dist2(r, q) > 0.6) && (!o.length || w.sp.clear(v3(o[0].x, o[0].y + 0.9, o[0].z), v3(q.x, q.y + 0.9, q.z)))) o.push(q); if (o.length >= n) break; }

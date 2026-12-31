@@ -1,6 +1,6 @@
 // 총, 탄약, 방어구의 숫자. 실물의 장탄과 발사 속도를 따르고, 위력은 게임에 맞춰 정했다.
 import type { Stuff } from "../maps/types";
-export type AmmoId = "556fmj" | "556jhp" | "9fmj" | "9jhp" | "buck" | "bag" | "pava" | "oc" | "38" | "762" | "taser" | "butt" | "mag" | "blade";
+export type AmmoId = "556fmj" | "556jhp" | "9fmj" | "9jhp" | "buck" | "bag" | "pava" | "oc" | "46sx" | "46jsp" | "300sup" | "300sub" | "45jhp" | "45fmj" | "38" | "762" | "taser" | "butt" | "mag" | "blade";
 export interface Ammo { name: string; dmg: number; /** 소나무로 몇 센티미터를 뚫는가 */ pen: number; /** 방탄에 대한 힘: 0 권총탄, 1 소총탄 */ rifle: boolean; pellets: number; soft: number }
 export const AMMO: Record<AmmoId, Ammo> = {
   "556fmj": { name: "5.56mm FMJ", dmg: 58, pen: 32, rifle: true, pellets: 1, soft: 0.92 },
@@ -10,6 +10,12 @@ export const AMMO: Record<AmmoId, Ammo> = {
   buck: { name: "12게이지 벅샷", dmg: 17, pen: 8, rifle: false, pellets: 9, soft: 0.35 },
   "38": { name: ".38 스페셜", dmg: 38, pen: 10, rifle: false, pellets: 1, soft: 0.25 },
   "762": { name: "7.62x39mm", dmg: 64, pen: 42, rifle: true, pellets: 1, soft: 0.95 },
+  "46sx": { name: "4.6mm AP SX", dmg: 30, pen: 15, rifle: false, pellets: 1, soft: 0.88 },
+  "46jsp": { name: "4.6mm JSP", dmg: 38, pen: 8, rifle: false, pellets: 1, soft: 0.58 },
+  "300sup": { name: ".300 BLK 125gr", dmg: 70, pen: 24, rifle: true, pellets: 1, soft: 0.84 },
+  "300sub": { name: ".300 BLK 220gr 아음속", dmg: 58, pen: 17, rifle: false, pellets: 1, soft: 0.6 },
+  "45jhp": { name: ".45 ACP JHP", dmg: 58, pen: 8, rifle: false, pellets: 1, soft: 0.28 },
+  "45fmj": { name: ".45 ACP FMJ", dmg: 45, pen: 15, rifle: false, pellets: 1, soft: 0.48 },
   bag: { name: "빈백 40g", dmg: 26, pen: 0, rifle: false, pellets: 1, soft: 0.6 },
   pava: { name: "PAVA 가루탄", dmg: 4, pen: 0, rifle: false, pellets: 1, soft: 0.4 },
   oc: { name: "OC 최루액", dmg: 0, pen: 0, rifle: false, pellets: 1, soft: 0 },
@@ -24,7 +30,7 @@ export const HARD: Record<Stuff, number> = { wood: 1, plaster: 0.13, brick: 6.5,
 export const HOLLOW: Record<string, number> = { fridge: 11, washer: 15, stove: 13, car: 24, van: 46, locker: 7, shelf_metal: 5, trash_can: 2, gun_rack: 9, ammo_crate: 26, range_booth: 60, garage_door: 3, breaker: 4, hood: 4, sofa: 6, sofa_dark: 6, armchair: 6, bed_double: 7, bed_single: 6, wardrobe: 5, dresser: 7, nightstand: 5, desk: 6, tv: 5, counter: 7, counter_sink: 8, upper_cabinet: 4, vanity: 7, toilet: 12, bathtub: 12, boxes: 3, plant: 1, hedge: 3, low_shelf: 7, coffee_corner: 7, desk_pc: 6 };
 /** 문짝 한 겹의 버팀, 그리고 판이 뜯겨 나가기까지의 힘. */
 export const DOORS: Record<string, { pen: number; panel: number; lock: number }> = { door_wood: { pen: 1.8, panel: 26, lock: 60 }, door_white: { pen: 1.6, panel: 22, lock: 50 }, door_front: { pen: 4.6, panel: 90, lock: 100 }, door_back: { pen: 3.4, panel: 60, lock: 85 }, door_steel: { pen: 14, panel: 1e9, lock: 260 } };
-export type GunId = "m4a1" | "mp5a5" | "r870" | "r870bb" | "vks" | "glock17" | "taser7" | "spray" | "wasr10" | "m500" | "m10" | "knife" | "strongarm";
+export type GunId = "m4a1" | "mp5a5" | "r870" | "r870bb" | "vks" | "hk416" | "rattler" | "mp7" | "benelli" | "glock17" | "p320" | "usp45" | "taser7" | "spray" | "wasr10" | "m500" | "m10" | "knife" | "strongarm";
 export interface Gun {
   name: string; cls: string; ammo: AmmoId[]; mag: number; mags: number; /** 분당 발사 수 */ rpm: number; auto: boolean;
   /** 조준하지 않을 때와 했을 때의 흩어짐(라디안) */ hip: number; ads: number; kick: number; reload: number; /** 약실까지 비었을 때 */ dry?: number; /** 한 발씩 넣는가 */ single?: boolean; weight: number; adsTime: number; zoom: number; loud: number; note: string; pistol?: boolean; pump?: number; spread?: number; /** 소음기를 달았을 때 총성이 닿는 거리(미터) */ near?: number; /** 죽이지 않는 총 */ soft?: boolean; /** 쥐는 법과 동작이 같은 총 */ like?: GunId;
@@ -36,6 +42,12 @@ export const GUNS: Record<GunId, Gun> = {
   r870bb: { name: "Remington 870 빈백", cls: "비살상 산탄총", ammo: ["bag"], mag: 6, mags: 3, rpm: 70, auto: false, hip: 0.032, ads: 0.0075, kick: 0.034, reload: 0.74, dry: 1.35, single: true, weight: 3.5, adsTime: 0.27, zoom: 1.15, loud: 0.8, note: "주머니탄으로 때려 주저앉힌다. 23m까지 쓸모 있고, 6m 안에서는 크게 다칠 수 있다.", pump: 0.55, soft: true, like: "r870" },
   vks: { name: "PepperBall VKS", cls: "비살상 발사기", ammo: ["pava"], mag: 15, mags: 5, rpm: 420, auto: false, hip: 0.03, ads: 0.008, kick: 0.004, reload: 2.4, dry: 2.4, weight: 2.8, adsTime: 0.2, zoom: 1.15, loud: 0.34, note: "맞으면 터지는 매운 가루탄. 한 발은 약하지만 거듭 맞으면 숨을 못 쉰다. 방독면에는 안 통한다.", soft: true, like: "m4a1" },
   glock17: { name: "Glock 17", cls: "권총", ammo: ["9jhp", "9fmj"], mag: 17, mags: 2, rpm: 420, auto: false, hip: 0.024, ads: 0.0045, kick: 0.017, reload: 1.8, dry: 2.1, weight: 0.9, adsTime: 0.15, zoom: 1.12, loud: 0.7, note: "빠르게 꺼내는 보조무기.", pistol: true },
+  hk416: { name: "HK416 D10", cls: "소총", ammo: ["556jhp", "556fmj"], mag: 30, mags: 4, rpm: 850, auto: true, hip: 0.031, ads: 0.0027, kick: 0.0126, reload: 2.45, dry: 2.95, weight: 3.7, adsTime: 0.215, zoom: 1.28, loud: 1.12, note: "총열이 짧아 문과 복도에서 빨리 돌아간다. M4A1보다 시끄럽고 조금 더 튄다.", like: "m4a1" },
+  rattler: { name: "SIG MCX Rattler", cls: "소총", ammo: ["300sup", "300sub"], mag: 30, mags: 4, rpm: 800, auto: true, hip: 0.029, ads: 0.0036, kick: 0.0142, reload: 2.4, dry: 2.9, weight: 3, adsTime: 0.18, zoom: 1.22, loud: 0.98, note: "가장 짧은 소총. 아음속탄에 소음기를 달면 거의 들리지 않는다.", like: "m4a1" },
+  mp7: { name: "HK MP7A1", cls: "기관단총", ammo: ["46sx", "46jsp"], mag: 40, mags: 4, rpm: 950, auto: true, hip: 0.024, ads: 0.0031, kick: 0.0054, reload: 2.2, dry: 2.6, weight: 2.4, adsTime: 0.165, zoom: 1.2, loud: 0.68, note: "가볍고 40발을 넣는다. 작은 탄이 방탄복을 뚫지만 한 발의 힘은 약하다." },
+  benelli: { name: "Benelli M4", cls: "산탄총", ammo: ["buck"], mag: 7, mags: 3, rpm: 220, auto: false, hip: 0.031, ads: 0.006, kick: 0.044, reload: 0.76, dry: 1.3, single: true, weight: 4.2, adsTime: 0.29, zoom: 1.15, loud: 1.1, note: "당기는 대로 나가는 반자동 산탄총. 펌프를 당기지 않는 대신 무겁다.", spread: 0.036, like: "r870" },
+  p320: { name: "SIG P320", cls: "권총", ammo: ["9jhp", "9fmj"], mag: 17, mags: 2, rpm: 440, auto: false, hip: 0.0245, ads: 0.0039, kick: 0.0185, reload: 1.8, dry: 2.1, weight: 0.95, adsTime: 0.155, zoom: 1.14, loud: 0.71, note: "글록보다 정확하고 조금 더 튄다. 슬라이드에 조준경을 얹을 수 있다.", pistol: true, like: "glock17" },
+  usp45: { name: "HK USP45", cls: "권총", ammo: ["45jhp", "45fmj"], mag: 12, mags: 2, rpm: 380, auto: false, hip: 0.026, ads: 0.0042, kick: 0.0235, reload: 1.85, dry: 2.15, weight: 1.05, adsTime: 0.17, zoom: 1.12, loud: 0.76, note: "크고 느린 .45구경. 한 발이 묵직하지만 열두 발이다. 소음기를 달면 아주 조용하다.", pistol: true, like: "glock17" },
   taser7: { name: "Axon TASER 7", cls: "비살상", ammo: ["taser"], mag: 2, mags: 2, rpm: 90, auto: false, hip: 0.016, ads: 0.007, kick: 0.004, reload: 2, weight: 0.4, adsTime: 0.15, zoom: 1.1, loud: 0.12, note: "7미터 안에서 상대를 멈춘다. 두꺼운 방탄복에는 실패할 수 있다.", pistol: true },
   spray: { name: "SABRE MK-3.5", cls: "비살상", ammo: ["oc"], mag: 80, mags: 0, rpm: 480, auto: true, hip: 0, ads: 0, kick: 0, reload: 1, weight: 0.13, adsTime: 0.12, zoom: 1, loud: 0.08, note: "3미터 안의 얼굴에 뿌리는 최루액. 누르고 있으면 계속 나온다. 10초쯤 쓴다.", pistol: true, soft: true },
   wasr10: { name: "WASR-10", cls: "소총", ammo: ["762"], mag: 30, mags: 2, rpm: 330, auto: false, hip: 0.05, ads: 0.004, kick: 0.017, reload: 3, weight: 3.4, adsTime: 0.3, zoom: 1.15, loud: 1.05, note: "" },
@@ -76,12 +88,12 @@ export const TOOLS: Record<ToolId, { name: string; kind: string; weight: number;
   robot: { name: "Throwbot 2", kind: "정찰 로봇", weight: 1.3, model: "robot", n: 1, note: "던져 넣고 손에 든 화면으로 조종한다. 어두워도 흑백으로 보인다. 다시 주워 쓴다." },
 };
 /** 주무기가 있어야 쓰는 도구. */
-export const fits870 = (t: ToolId | undefined, main: GunId): boolean => t !== "slugs" || like(main) === "r870";
+export const fits870 = (t: ToolId | undefined, main: GunId): boolean => t !== "slugs" || (like(main) === "r870" && !!GUNS[main].pump);
 /** 팀원 한 명의 장비. 권총과 섬광탄은 모두 같은 것을 받는다. */
 export interface Crew { main: GunId; ammo: AmmoId; vest: VestId; helmet: boolean; /** 방독면 */ mask?: boolean; /** 진입 도구 */ tool?: ToolId; parts: Partial<Record<GunId, Partial<Record<string, string>>>> }
-export interface Kit { main: GunId; ammo: AmmoId; sideAmmo: AmmoId; vest: VestId; helmet: boolean; bangs: number; /** 최루탄, 고무탄의 수 */ cs?: number; sting?: number; /** 방독면 */ mask?: boolean; /** 비살상 무기 */ stun?: "taser7" | "spray"; /** 진입 도구 */ tool?: ToolId; mates: number; /** 총마다 단 부품 */ parts: Partial<Record<GunId, Partial<Record<string, string>>>>; /** 보조장비 */ aux: "none" | "nvg"; /** 이름마다의 팀원 장비. 없으면 처음 것 */ crew?: Record<string, Crew> }
-export const KIT: Kit = { main: "mp5a5", ammo: "9jhp", sideAmmo: "9jhp", vest: "plate", helmet: true, bangs: 3, mates: 4, parts: { m4a1: { optic: "t2", light: "m600", laser: "peq" }, mp5a5: { optic: "t2", light: "m600", laser: "peq" }, r870: { light: "m600", shells: "side" }, r870bb: { light: "m600", shells: "side" }, vks: { optic: "t2", light: "m600" }, glock17: { light: "x400" } }, aux: "nvg" };
+export interface Kit { main: GunId; ammo: AmmoId; /** 권총. 팀이 함께 받는다 */ side?: GunId; sideAmmo: AmmoId; vest: VestId; helmet: boolean; bangs: number; /** 최루탄, 고무탄의 수 */ cs?: number; sting?: number; /** 방독면 */ mask?: boolean; /** 비살상 무기 */ stun?: "taser7" | "spray"; /** 진입 도구 */ tool?: ToolId; mates: number; /** 총마다 단 부품 */ parts: Partial<Record<GunId, Partial<Record<string, string>>>>; /** 보조장비 */ aux: "none" | "nvg"; /** 이름마다의 팀원 장비. 없으면 처음 것 */ crew?: Record<string, Crew> }
+export const KIT: Kit = { main: "mp5a5", ammo: "9jhp", sideAmmo: "9jhp", vest: "plate", helmet: true, bangs: 3, mates: 4, parts: { m4a1: { optic: "t2", light: "m600", laser: "peq" }, mp5a5: { optic: "t2", light: "m600", laser: "peq" }, r870: { light: "m600", shells: "side" }, r870bb: { light: "m600", shells: "side" }, vks: { optic: "t2", light: "m600" }, glock17: { light: "x400" }, hk416: { optic: "t2", light: "m600", laser: "peq" }, rattler: { optic: "t2", light: "m600", laser: "peq" }, mp7: { optic: "t2", light: "m600", laser: "peq", grip: "fold" }, benelli: { light: "m600", shells: "side" }, p320: { light: "x300" }, usp45: { light: "utl" } }, aux: "nvg" };
 /** main과 side는 부품까지 단 총의 무게. */
-export const weightOf = (k: Kit, main = GUNS[k.main].weight, side = GUNS.glock17.weight) => main * 1.5 + side + (k.aux === "nvg" && k.helmet ? 0.6 : 0) + 0.4 + VESTS[k.vest].weight + (k.helmet ? 1.5 : 0) + k.bangs * 0.45 + (k.cs ?? 0) * THROWS.cs.weight + (k.sting ?? 0) * THROWS.sting.weight + (k.mask ? 0.5 : 0) + TOOLS[k.tool ?? "none"].weight + 3;
+export const weightOf = (k: Kit, main = GUNS[k.main].weight, side = GUNS[k.side ?? "glock17"].weight) => main * 1.5 + side + (k.aux === "nvg" && k.helmet ? 0.6 : 0) + 0.4 + VESTS[k.vest].weight + (k.helmet ? 1.5 : 0) + k.bangs * 0.45 + (k.cs ?? 0) * THROWS.cs.weight + (k.sting ?? 0) * THROWS.sting.weight + (k.mask ? 0.5 : 0) + TOOLS[k.tool ?? "none"].weight + 3;
 export type Zone = "head" | "chest" | "belly" | "arm" | "leg";
 export const ZONE: Record<Zone, number> = { head: 4, chest: 1.15, belly: 1, arm: 0.5, leg: 0.6 };
