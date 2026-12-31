@@ -34,6 +34,8 @@ for (let s = s0; s < s0 + n; s++) {
     command(w, { k: "follow" }); if (nm === "차고 안문") { goto(8, 0, 9.8); goto(11, 0, 9); goto(12, 0, 8); run(3); for (const b of w.actors) if (w.canCuff(b) && b.y < 1) { command(w, { k: "cuff", id: b.id }); run(14, undefined, () => !w.canCuff(b)); } command(w, { k: "follow" }); }
   }
   for (const b of w.actors) if (w.phase === "play" && w.canCuff(b)) { goto(b.x, b.y, b.z); command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); }
+  // 훑고 지나간 뒤 방을 옮긴 이가 있으면 사람처럼 되돌아가 찾는다
+  for (const b of w.actors) if (w.phase === "play" && b.side === "sus" && !b.safe && b.hp > 0) { command(w, { k: "follow" }); const p = v3(b.x, b.y, b.z); run(25, (a) => { w.go(a, p, 2, 0.4); w.move(a); }, () => dist2(me, p) < 1 && Math.abs(me.y - p.y) < 0.7); run(3); if (w.canCuff(b)) { command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); } }
   const left = w.actors.filter((a) => a.side === "sus" && !a.safe && a.hp > 0), S = w.stats;
   console.log(`씨앗 ${s}: ${w.phase} ${w.t.toFixed(0)}초 용의자 ${foes} (체포 ${S.arrests} 사살 ${S.kills} 중상 ${S.downs} 인질해방 ${S.freed} 남음 ${left.map((a) => `${a.model}:${a.brain!.mode}:${a.pose}@${w.roomName(w.roomOf(a))}`).join(",")}) 민간인 ${civs} (확보 ${S.civSafe} 사망 ${S.civDead} 피격 ${S.civHurt}) 대원 손실 ${S.mates} 체력 ${me.hp.toFixed(0)} 부당 ${S.bad} 막힘 ${stuck} | 최악 한 틱 ${worst.toFixed(1)}ms 전체 ${(performance.now() - t0).toFixed(0)}ms`);
   for (const [k, v] of Object.entries({ [w.phase]: 1, arrests: S.arrests, kills: S.kills, downs: S.downs, mates: S.mates, freed: S.freed, hostage: took, civDead: S.civDead, bad: S.bad, stuck, left: left.length })) sum[k] = (sum[k] ?? 0) + v;

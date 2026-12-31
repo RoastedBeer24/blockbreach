@@ -36,6 +36,8 @@ export function stepHostage(w: World, a: Actor): void {
   if (T) { b.last = v3(T.x, T.y, T.z); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, T.x, T.z), DT * 2.6); } else if (b.last) a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, b.last.x, b.last.z), DT * 1.5); a.pitch = damp(a.pitch, 0, 4, DT);
   if (b.goal) { if (w.go(a, b.goal, 0.8, 0.25, false) || a.nav.fail) b.goal = null; } else { w.halt(a); if (near < 1.9 && w.rng.chance(DT * 0.8)) b.goal = corner(w, a); }
   if (b.grip > 0.7 && !b.warned) { b.warned = true; w.say(a, "last", true); } else if (b.grip < 0.5) b.warned = false; if (T && w.t - a.talkT > 7) w.say(a, near < 3.3 ? "back" : "demand"); if (w.rng.chance(DT * 0.12)) w.say(c, "civ");
+  // 끝없이 버티지는 못한다: 오래 끌면 지쳐서 놓아 주거나, 아무도 보지 않으면 버리고 달아나거나, 남은 것을 걸고 터뜨린다
+  if (w.t - b.since > 65 + b.nerve * 40 && b.grip < 1) { if (b.nerve < 0.5 || b.trust > 0.35) { w.say(a, "tired", true); w.yieldTo(a); return; } if (!eyes.length) { a.grab = -1; free(w, c); a.lean = 0; b.mode = "alert"; b.t = 20; b.taker = false; b.goal = null; w.say(a, "flee", true); return; } b.grip += DT * 0.09; }
   if (b.grip < 1) return;
   // 한계를 넘었다: 인질을 쏘거나, 밀쳐 내고 싸운다
   const mean = w.rng.chance(0.4 + b.nerve * 0.2); a.grab = -1; free(w, c, false); b.mode = "fight"; b.react = 0.25; b.goal = null; b.press = 0; a.lean = 0; b.grip = 0;

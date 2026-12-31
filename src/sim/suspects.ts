@@ -1,11 +1,11 @@
 // 용의자의 머리. 보거나 들은 것만 안다. 겁(press)이 배짱(nerve)을 넘으면 손을 들거나 달아난다.
 import { GUNS } from "./arms";
 import { parley, prey, seize, stepHostage } from "./hostage";
-import { clamp, damp, dist2, dist3, turnTo, v3, yawTo, type V3 } from "./math";
+import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import { DT, type Actor, type World } from "./world";
 
 export interface Brain {
-  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number;
+  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number;
 }
 const up = (w: World, a: Actor) => !!w.gunOf(a);
 
@@ -27,9 +27,9 @@ export function hearSuspect(w: World, a: Actor, p: V3, radius: number, by: Actor
 export function complySuspect(w: World, a: Actor, by: Actor): void {
   const b = a.brain!; if (a.pose !== "stand") return;
   if (a.grab >= 0) return parley(w, a, by);
-  const surprised = b.mode === "calm" || b.react > 0.3, aimed = w.cops().filter((c) => w.inFov(c, a.x, a.z, 0.25) && w.sees(c, a, 0.4)).length;
+  const lit = by.laser === "vis" && w.inFov(by, a.x, a.z, 0.09) ? 0.14 : 0, surprised = b.mode === "calm" || b.react > 0.3, aimed = w.cops().filter((c) => w.inFov(c, a.x, a.z, 0.25) && w.sees(c, a, 0.4)).length;
   b.press += 0.09;
-  const g = w.gunOf(a), p = 0.12 + (a.stun > 0 ? 0.55 : 0) + (surprised ? 0.22 : 0) + Math.min(3, aimed) * 0.1 + (100 - a.hp) * 0.004 + b.press * 0.55 - b.nerve * 0.52 - (g?.id === "wasr10" ? 0.08 : 0) + (g && g.load <= 0 ? 0.25 : 0);
+  const g = w.gunOf(a), p = 0.12 + (a.stun > 0 ? 0.55 : 0) + (surprised ? 0.22 : 0) + Math.min(3, aimed) * 0.1 + lit + (100 - a.hp) * 0.004 + b.press * 0.55 - b.nerve * 0.52 - (g?.id === "wasr10" ? 0.08 : 0) + (g && g.load <= 0 ? 0.25 : 0);
   if (w.rng.chance(clamp(p, 0.02, 0.95))) { w.yieldTo(a); b.fakeT = w.rng.range(4, 8); return; }
   if (w.sees(a, by, 3.2)) { b.last = v3(by.x, by.y, by.z); b.lastT = w.t; if (b.mode !== "fight" && b.mode !== "take") { b.mode = "fight"; b.react = Math.max(b.react, w.rng.range(0.45, 0.9)); } }
   if (w.rng.chance(0.4)) w.say(a, "defy");
@@ -59,7 +59,7 @@ function flee(w: World, a: Actor): void {
 function look(w: World, a: Actor, b: Brain): void {
   // 보이는 경찰을 찾는다. 어두우면 가까이만, 손전등은 멀리서도 보인다
   const far = w.power || w.roomOf(a) < 0 ? 20 : 5.5; let who: Actor | null = null, d0 = 1e9; b.cops = 0;
-  for (const c of w.cops()) { const d = dist3(a, c), dark = w.power && w.roomOf(a) >= 0 && w.roomOf(c) < 0 && !w.sp.doors.some((q) => dist3(c, v3(q.def.x, q.def.y, q.def.z)) < 1); if (d > (dark ? (w.lit(c) ? 6 : 3.5) : w.lit(c) ? Math.max(far, 13) : c.laser === "vis" ? Math.max(far, 8) : far)) continue; /* 밝은 안에서는 어두운 바깥이 잘 보이지 않는다 */ if (!w.sees(a, c, b.mode === "calm" ? 0.95 : 1.35, 20)) continue; b.cops++; if (d < d0) (d0 = d), (who = c); }
+  for (const c of w.cops()) { const d = dist3(a, c), dark = w.power && w.roomOf(a) >= 0 && w.roomOf(c) < 0 && !w.sp.doors.some((q) => dist3(c, v3(q.def.x, q.def.y, q.def.z)) < 1); if (d > (dark ? (w.lit(c) ? 6 : 3.5) : w.lit(c) ? Math.max(far, 13) : c.laser === "vis" ? Math.max(far, 8) : far)) continue; /* 밝은 안에서는 어두운 바깥이 잘 보이지 않는다 */ if (!w.sees(a, c, b.mode === "calm" ? 0.95 : 1.35, 20)) continue; b.cops++; if (d < d0) (d0 = d), (who = c); if (d < 9 && w.lit(c) && w.inFov(c, a.x, a.z, 0.13)) { b.err = Math.min(0.13, b.err + (w.power ? 0.006 : 0.016)); if (w.rng.chance(w.power ? 0.01 : 0.05)) w.say(a, "dazzle"); } if (c.laser === "vis" && w.inFov(c, a.x, a.z, 0.045)) b.press += 0.012; }
   if (!who) { b.seen = false; b.notice = Math.max(0, b.notice - 0.06); return; }
   b.notice += 0.1 * (b.mode === "calm" ? 2.6 : 6) * clamp(6 / (d0 + 1.5), 0.35, 2.4) * (who.crouch > 0.5 ? 0.75 : 1);
   if (b.notice < 1) return;
@@ -103,6 +103,7 @@ export function stepSuspect(w: World, a: Actor): void {
       return;
     }
     case "look": {
+      if (b.flank) { a.aiming = true; if (!b.goal || w.go(a, b.goal, 3.1, 0.4) || a.nav.fail || b.t <= 0 || b.seen) { b.flank = false; b.mode = "fight"; b.goal = null; b.react = 0.15; } return; }
       a.aiming = true; if (b.wait > 0) { b.wait -= DT; w.halt(a); const p = b.last ? door(w, a, b.last) : null; if (p) w.aimAt(a, p, 3); return; }
       const next = a.nav.path[a.nav.i]; if (next && next.door >= 0 && dist2(a, next) < 1.2 && b.goal && !b.post) { b.post = true; b.wait = w.rng.range(0.5, 1.3); return; }
       if (!b.goal || w.go(a, b.goal, 1.7, 0.8) || a.nav.fail || b.t <= 0) { b.mode = "alert"; b.t = w.rng.range(10, 18); b.goal = null; b.post = false; ambush(w, a); }
@@ -110,6 +111,7 @@ export function stepSuspect(w: World, a: Actor): void {
     }
     case "alert": {
       if (b.post && b.goal) { a.aiming = up(w, a); if (!w.go(a, b.goal, 2.5, 0.3) && !a.nav.fail) { if (b.t <= 0) b.post = false; return; } b.post = false; b.goal = null; }
+      if (b.think === 0.1 && up(w, a)) { const o = w.actors.find((q) => q !== a && q.brain?.mode === "fight" && q.hp > 0 && w.t - q.brain.lastT < 1.5 && Math.abs(q.y - a.y) < 1 && dist3(q, a) < 13), T = o && w.actors[o.brain!.target]; if (T && T.hp > 0) { flank(w, a, T); if (b.flank) return; } }
       w.halt(a); shutNear(w, a); a.aiming = up(w, a); if (up(w, a)) a.threat = Math.max(a.threat, w.t - 3);
       // 소리가 난 쪽의 문을 겨눈다
       const p = b.last ? door(w, a, b.last) : null; if (p) w.aimAt(a, p, 3.5);
@@ -129,6 +131,7 @@ export function stepSuspect(w: World, a: Actor): void {
   if (T && T.hp > 0 && b.seen) {
     a.threat = w.t;
     if (knife) { if (b.react > 0) { w.halt(a); w.aimAt(a, w.chest(T)); return; } w.go(a, T, 3.8, 0.75); w.aimAt(a, w.chest(T), 8); if (dist2(a, T) < 1.05 && a.cool <= 0 && w.strike(a)) a.cool = 0.95; return; }
+    if (b.think === 0.1) flank(w, a, T);
     if (a.reload > 0 && !b.goal && b.moved > 0.2) { b.moved = 0; cover(w, a, T, true); }
     b.spray = 0; const off = w.aimAt(a, v3(T.x, T.y + w.eyeH(T) * 0.8, T.z), 5.5); b.err = damp(b.err, 0.033 + w.ease * 0.014 + a.arms * 0.03 + dist3(a, T) * 0.0014 + a.bloom + (w.power ? 0 : 0.02), 0.9, DT);
     // 물러서거나 옆으로 비키며 쏜다
@@ -145,6 +148,12 @@ export function stepSuspect(w: World, a: Actor): void {
   // 놓쳤다: 마지막으로 본 자리를 겨누다가, 배짱이 있으면 쫓고 없으면 숨는다
   w.halt(a); if (b.last) w.aimAt(a, v3(b.last.x, b.last.y + 1.25, b.last.z), 4);
   if (w.t - b.lastT > 4.5) { b.err = 0.08; b.burst = 0; if (b.nerve > 0.6 && w.rng.chance(0.4)) { b.mode = "look"; b.goal = b.last; b.t = 8; } else if (b.nerve < 0.35) hide(w, a); else { b.mode = "alert"; b.t = w.rng.range(14, 24); ambush(w, a); } }
+}
+/** 한 사람이 쏘아 붙잡아 두는 동안, 다른 한 사람은 옆으로 돌아 들어간다. 쉬운 임무에서는 드물다. */
+function flank(w: World, a: Actor, T: Actor): void {
+  const b = a.brain!; if (b.nerve < 0.4 || a.reload > 0 || a.legs > 0.5 || w.actors.some((o) => o !== a && o.brain?.flank && o.hp > 0) || !w.rng.chance(0.14 * (1 - w.ease * 0.65))) return; const mate = w.actors.find((o) => o !== a && o.brain && w.able(o) && o.brain.mode === "fight" && o.brain.target === T.id && w.t - o.brain.lastT < 2 && Math.abs(o.y - a.y) < 1 && dist3(o, a) < 13); if (!mate) return;
+  let best: V3 | null = null, bs = 0; const m = yawTo(T.x, T.z, mate.x, mate.z); for (let i = 0; i < 30; i++) { const n = w.rng.int(0, w.nav.x.length - 1), p = v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]), d = dist2(p, T); if (Math.abs(p.y - T.y) > 0.6 || d < 2 || d > 7 || dist2(p, a) > 12 || w.nav.door[n] >= 0) continue; const turn = Math.abs(wrap(yawTo(T.x, T.z, p.x, p.z) - m)); if (turn < 1 || !w.sp.clear(v3(p.x, p.y + 1.55, p.z), w.chest(T))) continue; const s = turn - dist2(p, a) * 0.12; if (s > bs) (bs = s), (best = p); }
+  if (!best) return; b.mode = "look"; b.flank = true; b.goal = best; b.t = 7; b.wait = 0; b.post = true; b.seen = false; b.notice = 0; mate.brain!.spray = 4; w.say(mate, "flank", true);
 }
 /** 경계하는 동안 곁의 열린 문을 닫는다. */
 function shutNear(w: World, a: Actor): void { if (a.busy > 0 || w.cops().some((c) => dist2(c, a) < 6)) return; for (const d of w.sp.doors) if (!d.broken && Math.abs(d.to) > 0.5 && dist2(a, d.def) < 1.5 && Math.abs(d.def.y - a.y) < 1) { w.openDoor(d, a, "close"); a.busy = 2; return; } }
