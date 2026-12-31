@@ -36,6 +36,16 @@ const m10 = tool("m10", [{ name: "cylinder", pivot: [0, 3.2, -5.4] }, { name: "h
 }, 5);
 const knife = tool("knife", [], (b) => { b.add("body", [-0.95, -1.35, -1.2], [0.95, 1.35, 10.6], wal); for (const z of [1, 5, 9]) b.tube("body", "x", 0, z, 0.34, -1.05, 1.05, M.brass); b.add("body", [-1.05, -1.7, -2.3], [1.05, 1.6, -1.1], M.steel); b.add("body", [-0.16, -1.3, -17], [0.16, 1.35, -2.2], M.bright); b.add("body", [-0.07, -1.75, -17], [0.07, -1.2, -2.6], M.bright); b.strip("body", [[-0.2, -16.8], [0.35, -21]], [2.6, 0.7], [0.15, 0.1], M.bright); }, 5);
 
+/** 경찰의 고정날 나이프 (Gerber StrongArm): 날 12센티미터, 고무를 댄 손잡이, 끝의 유리 깨는 쇠. */
+const strongarm = tool("strongarm", [], (b) => {
+  const { add, strip, tube } = b, grip = mat(G.poly, { v: 0.42, g: 0.22, w: 0.1, n: 0.1 }, (_t, p) => (Math.floor(p.u * 1.6 + p.v * 1.6) % 2 ? 0.1 : -0.1)), blade = mat(G.steel, { v: 0.4, g: 0.4, w: 0.3, n: 0.08, long: true }), edge = mat(G.steel, { v: 0.86, g: 0.95, w: 0.2 });
+  add("body", [-0.9, -1.3, 0.4], [0.9, 1.25, 9.8], grip); add("body", [-1.08, -1.05, 1], [1.08, 1, 9.2], grip); for (const z of [0.7, 9.1]) add("body", [-1, -1.55, z], [1, -1.1, z + 0.9], grip); add("body", [-0.24, -1.95, -0.4], [0.24, 1.35, 0.6], M.steel); add("body", [-0.75, -1.75, 0], [0.75, 1.3, 0.55], grip);
+  add("body", [-0.24, -0.9, 9.6], [0.24, 0.9, 11.4], M.steel); add("body", [-0.24, -0.35, 11.2], [0.24, 0.35, 12.1], M.steel); tube("body", "x", 0, 10.7, 0.32, -0.27, 0.27, M.hole);
+  add("body", [-0.22, -0.55, -8.6], [0.22, 1.25, -0.3], mat(G.steel, { v: 0.4, g: 0.4, w: 0.3, n: 0.08, long: true }, engrave([{ s: "GERBER", side: -1, z: -5.4, y: 0.75, k: 0.09, c: ink }]))); add("body", [-0.14, -1.05, -8.6], [0.14, -0.5, -0.9], blade); add("body", [-0.06, -1.4, -8.6], [0.06, -0.95, -1.1], edge);
+  for (let i = 0; i < 5; i++) add("body", [-0.09, -1.46, -3.4 + i * 0.5], [0.09, -1.18, -3.18 + i * 0.5], edge);
+  strip("body", [[0.2, -8.3], [0.25, -10.4], [0.35, -12.4]], [2.4, 1.6, 0.3], [0.2, 0.14, 0.05], blade); strip("body", [[-1.15, -8.4], [-0.7, -10.4], [0.2, -12.5]], [0.36, 0.34, 0.24], [0.06, 0.06, 0.04], edge);
+}, 6);
+
 const flashbang = tool("flashbang", [{ name: "pin", pivot: [0, 6.4, 0] }, { name: "lever", pivot: [0, 7.6, 0] }], (b) => {
   const { add, tube, ring } = b, cap = mat(G.steel, { v: 0.6, g: 0.55, w: 0.3 }), tubeP = mat(G.steel, { v: 0.36, g: 0.45, w: 0.2 }, engrave([{ s: "CTS 7290", side: -1, z: -0.86, y: 1.6, k: 0.055, c: [228, 230, 232, 254] }]));
   tube("body", "y", 0, 0, 1.78, -4.4, 4.4, tubeP); add("body", [-1.84, -1, -1.2], [1.84, 1.9, 1.2], mat(G.white, { v: 0.55, g: 0.2 }, engrave([{ s: "7290", side: -1, z: -0.95, y: 1.4, k: 0.12, c: [30, 32, 34, 254] }, { s: "7290", side: 1, z: 0.95, y: 1.4, k: 0.12, c: [30, 32, 34, 254] }]))); ring("body", "y", 0, 0, 1.2, 2.25, 4.2, 5.6, cap); tube("body", "y", 0, 0, 1.6, 5.2, 5.7, cap); ring("body", "y", 0, 0, 1.2, 2.25, -5.7, -4.3, cap); tube("body", "y", 0, 0, 1.7, -5.6, -5.2, M.steel);
@@ -75,4 +85,4 @@ const hands: ModelDef = (() => {
   }, 6);
   return { ...d, bones: HAND_BONES };
 })();
-export const gear: ModelDef[] = [wasr10, m500, m10, knife, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];
+export const gear: ModelDef[] = [wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];

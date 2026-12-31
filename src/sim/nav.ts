@@ -9,7 +9,7 @@ export class Nav {
   readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly door: Int8Array; readonly room: Int8Array;
   private edge: Float32Array; private links: Int32Array; private cells = new Map<number, number[]>();
   private g: Float32Array; private from: Int32Array; private seen: Uint32Array; private shut: Uint32Array; private run = 0;
-  private zone: Int32Array; private gates: number[][] = []; readonly hops: Hop[] = []; private hopAt = new Map<number, number[]>(); private via: Int16Array;
+  private zone: Int32Array; private gates: number[][] = []; readonly hops: Hop[] = []; private hopAt = new Map<number, number[]>(); private via: Int16Array; private bar: Uint32Array; private leaves = new Map<number, number[]>();
   constructor(private sp: Space) {
     const b = sp.map.def.bounds, X: number[] = [], Y: number[] = [], Z: number[] = [];
     for (let i = Math.ceil((b.x0 + 0.6) / S); i * S < b.x1 - 0.6; i++) for (let k = Math.ceil((b.z0 + 0.6) / S); k * S < b.z1 - 0.6; k++) {
@@ -24,7 +24,7 @@ export class Nav {
     }
     const n = X.length;
     this.x = Float32Array.from(X); this.y = Float32Array.from(Y); this.z = Float32Array.from(Z); this.door = new Int8Array(n).fill(-1); this.room = new Int8Array(n); this.edge = new Float32Array(n);
-    this.links = new Int32Array(n * 8).fill(-1); this.g = new Float32Array(n); this.from = new Int32Array(n); this.seen = new Uint32Array(n); this.shut = new Uint32Array(n); this.via = new Int16Array(n);
+    this.links = new Int32Array(n * 8).fill(-1); this.g = new Float32Array(n); this.from = new Int32Array(n); this.seen = new Uint32Array(n); this.shut = new Uint32Array(n); this.via = new Int16Array(n); this.bar = new Uint32Array(n);
     const D = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     for (let a = 0; a < n; a++) {
       const i = Math.round((X[a] - 0.1) / S), k = Math.round((Z[a] - 0.1) / S);
@@ -67,13 +67,20 @@ export class Nav {
     }
     return best;
   }
+  /** 열린 문짝이 가로막은 자리들. 그 위로는 길을 내지 않는다. */
+  private under(d: number, s: number): number[] {
+    const k = d * 2 + (s > 0 ? 1 : 0); let l = this.leaves.get(k); if (l) return l; l = []; const D = this.sp.doors[d], e = this.sp.leaf(D, s), X = e.x - D.hx, Z = e.z - D.hz, L = X * X + Z * Z;
+    for (let i = 0; i < this.x.length; i++) { if (Math.abs(this.y[i] - D.def.y) > 1) continue; const x = this.x[i] - D.hx, z = this.z[i] - D.hz; if (x * x + z * z > 2.5) continue; const q = Math.max(0, Math.min(1, (x * X + z * Z) / L)); if (q >= 0.12 && Math.hypot(x - X * q, z - Z * q) < 0.21) l.push(i); }
+    this.leaves.set(k, l); return l;
+  }
   /** doors: 문마다의 덤 (음수면 못 지난다). */
   path(a: V3, b: V3, doors: (d: number) => number, limit = 26000, hop = false): Step[] | null {
     const s = this.near(a.x, a.y, a.z), e = this.near(b.x, b.y, b.z, 9);
     if (s < 0 || e < 0) return null;
     if (s === e) return [{ x: b.x, y: b.y, z: b.z, door: -1 }];
     if (!this.linked(s, e, doors, hop)) return null;
-    const run = ++this.run, heap: number[] = [], f: number[] = [], { x, y, z, g, from, seen } = this;
+    const run = ++this.run; for (const d of this.sp.doors) if (!d.broken && Math.abs(d.to) > 0.5) for (const i of this.under(d.i, d.to)) this.bar[i] = run;
+    const  heap: number[] = [], f: number[] = [], { x, y, z, g, from, seen } = this;
     const h = (n: number) => (Math.hypot(x[n] - x[e], z[n] - z[e]) + Math.abs(y[n] - y[e]) * 1.2) * 1.15;
     const push = (n: number, v: number) => { let i = heap.length; heap.push(n); f.push(v); while (i) { const p = (i - 1) >> 1; if (f[p] <= f[i]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; [f[p], f[i]] = [f[i], f[p]]; i = p; } };
     const pop = () => { const n = heap[0], L = heap.pop()!, F = f.pop()!; if (heap.length) { heap[0] = L; f[0] = F; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && f[c + 1] < f[c]) c++; if (f[i] <= f[c]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; [f[c], f[i]] = [f[i], f[c]]; i = c; } } return n; };
@@ -87,7 +94,7 @@ export class Nav {
       if (hop) for (const i of this.hopAt.get(n) ?? []) { const q = this.hops[i], m = q.b, c = 3.5; if (!this.sp.glass[q.pane].broken || done[m] === run) continue; if (seen[m] !== run || g[n] + c < g[m]) { seen[m] = run; g[m] = g[n] + c; from[m] = n; this.via[m] = i; push(m, g[m] + h(m)); } }
       for (let q = 0; q < 8; q++) {
         const m = this.links[n * 8 + q]; if (m < 0 || done[m] === run) continue;
-        let c = (q > 3 ? 0.283 : 0.2) * (1 + this.edge[m]);
+        let c = (q > 3 ? 0.283 : 0.2) * (1 + this.edge[m]) + (this.bar[m] === run ? 3 : 0);
         if (this.door[m] >= 0 && this.door[n] !== this.door[m]) { const w = doors(this.door[m]); if (w < 0) continue; c += w; }
         if (seen[m] !== run || g[n] + c < g[m]) { seen[m] = run; g[m] = g[n] + c; from[m] = n; this.via[m] = -1; push(m, g[m] + h(m)); }
       }
@@ -115,7 +122,7 @@ export class Nav {
     for (let q = i + 1; q < j; q++) if (this.door[l[q]] >= 0 && this.door[a] < 0) return false;
     if (this.door[b] >= 0) return false;
     const n = Math.ceil(Math.hypot(this.x[a] - this.x[b], this.z[a] - this.z[b]) / 0.1);
-    for (let q = 1; q < n; q++) { const X = this.x[a] + ((this.x[b] - this.x[a]) * q) / n, Z = this.z[a] + ((this.z[b] - this.z[a]) * q) / n; const c = this.cells.get(this.key(Math.round((X - 0.1) / S), Math.round((Z - 0.1) / S))); if (!c || !c.some((m) => Math.abs(this.y[m] - this.y[a]) < 0.05)) return false; }
+    for (let q = 1; q < n; q++) { const X = this.x[a] + ((this.x[b] - this.x[a]) * q) / n, Z = this.z[a] + ((this.z[b] - this.z[a]) * q) / n; const c = this.cells.get(this.key(Math.round((X - 0.1) / S), Math.round((Z - 0.1) / S))); if (!c || !c.some((m) => Math.abs(this.y[m] - this.y[a]) < 0.05 && this.bar[m] !== this.run)) return false; }
     return true;
   }
   /** 방 안의 설 자리들. */

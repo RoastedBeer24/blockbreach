@@ -6,7 +6,7 @@ import { DOORS } from "./arms";
 import { box, clamp, rayBox, type Box, type V3 } from "./math";
 
 export const SWING = 1.75;
-export interface Door { i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
+export interface Door { /** 이때까지는 AI가 열지 않는다 */ rest?: number; i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
 export const CELL_U = 6, CELL_V = 13;
 export interface Hit { t: number; out: number; x: number; y: number; z: number; n: V3; stuff: Stuff; solid?: Solid; door?: Door; glass?: number }
 const N: V3[] = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];
@@ -156,6 +156,12 @@ export class Space {
     if (g >= p.y - (p.air ? 0.001 : 0.42) && p.vy <= 0) { p.air = false; p.y = g; p.vy = 0; } else { p.vy = Math.max(-12, p.vy - 9.81 * dt); p.y = Math.max(g, p.y + p.vy * dt); if (p.y === g) { p.vy = 0; p.air = false; } }
     const b = this.map.def.bounds;
     p.x = clamp(p.x, b.x0 + 0.5, b.x1 - 0.5); p.z = clamp(p.z, b.z0 + 0.5, b.z1 - 0.5);
+  }
+  /** 벽이나 문짝에 끼었으면 가장 가까운 빈자리 쪽으로 조금씩 빼낸다. 벽 너머로는 보내지 않는다. */
+  free(p: { x: number; y: number; z: number }, r: number, h: number): boolean {
+    if (!this.blocked(p.x, p.y, p.z, r, h)) return false;
+    for (let l = 0.03; l < 0.5; l += 0.03) for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, dx = Math.cos(a), dz = Math.sin(a), x = p.x + dx * l, z = p.z + dz * l; if (this.blocked(x, p.y, z, r, h) || !this.clear({ x: p.x, y: p.y + 1, z: p.z }, { x, y: p.y + 1, z })) continue; const k = Math.min(l, 0.025); p.x += dx * k; p.z += dz * k; return true; }
+    return false;
   }
   room(x: number, y: number, z: number): number { return this.map.shell.roomAt(x, y + 0.5, z); }
   step(dt: number): void {

@@ -1,10 +1,11 @@
 // 용의자의 머리. 보거나 들은 것만 안다. 겁(press)이 배짱(nerve)을 넘으면 손을 들거나 달아난다.
 import { GUNS } from "./arms";
+import { parley, prey, seize, stepHostage } from "./hostage";
 import { clamp, damp, dist2, dist3, turnTo, v3, yawTo, type V3 } from "./math";
 import { DT, type Actor, type World } from "./world";
 
 export interface Brain {
-  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number;
+  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 다음에 놀랄 수 있는 때 */ jolt: number;
 }
 const up = (w: World, a: Actor) => !!w.gunOf(a);
 
@@ -25,11 +26,12 @@ export function hearSuspect(w: World, a: Actor, p: V3, radius: number, by: Actor
 /** 외침을 들었을 때 무기를 버리는가. */
 export function complySuspect(w: World, a: Actor, by: Actor): void {
   const b = a.brain!; if (a.pose !== "stand") return;
+  if (a.grab >= 0) return parley(w, a, by);
   const surprised = b.mode === "calm" || b.react > 0.3, aimed = w.cops().filter((c) => w.inFov(c, a.x, a.z, 0.25) && w.sees(c, a, 0.4)).length;
   b.press += 0.09;
   const g = w.gunOf(a), p = 0.12 + (a.stun > 0 ? 0.55 : 0) + (surprised ? 0.22 : 0) + Math.min(3, aimed) * 0.1 + (100 - a.hp) * 0.004 + b.press * 0.55 - b.nerve * 0.52 - (g?.id === "wasr10" ? 0.08 : 0) + (g && g.load <= 0 ? 0.25 : 0);
   if (w.rng.chance(clamp(p, 0.02, 0.95))) { w.yieldTo(a); b.fakeT = w.rng.range(4, 8); return; }
-  if (w.sees(a, by, 3.2)) { b.last = v3(by.x, by.y, by.z); b.lastT = w.t; if (b.mode !== "fight") { b.mode = "fight"; b.react = Math.max(b.react, w.rng.range(0.45, 0.9)); } }
+  if (w.sees(a, by, 3.2)) { b.last = v3(by.x, by.y, by.z); b.lastT = w.t; if (b.mode !== "fight" && b.mode !== "take") { b.mode = "fight"; b.react = Math.max(b.react, w.rng.range(0.45, 0.9)); } }
   if (w.rng.chance(0.4)) w.say(a, "defy");
 }
 /** 매복: 방의 문들에서 비스듬히 비켜선 자리, 가구를 낀 자리를 고른다. 문 앞에 멀뚱히 서 있지 않는다. */
@@ -61,10 +63,14 @@ function look(w: World, a: Actor, b: Brain): void {
   if (!who) { b.seen = false; b.notice = Math.max(0, b.notice - 0.06); return; }
   b.notice += 0.1 * (b.mode === "calm" ? 2.6 : 6) * clamp(6 / (d0 + 1.5), 0.35, 2.4) * (who.crouch > 0.5 ? 0.75 : 1);
   if (b.notice < 1) return;
-  if (!b.seen && b.mode !== "fight") { b.react = b.mode === "calm" ? w.rng.range(0.75, 1.35) : w.rng.range(0.35, 0.65); w.say(a, "spot"); }
+  if (!b.seen && b.mode !== "fight") { cry(w, a, who); b.react = b.mode === "calm" ? w.rng.range(0.75, 1.35) : w.rng.range(0.35, 0.65); w.say(a, "spot"); }
   else if (!b.seen) { b.react = Math.max(b.react, w.rng.range(0.22, 0.42)); b.err = Math.max(b.err, 0.05); }
   b.seen = true; b.target = who.id; b.last = v3(who.x, who.y, who.z); b.lastT = w.t; b.notice = 1.5;
-  if (b.mode !== "fight" && b.mode !== "flee") { b.mode = b.nerve + 0.15 < b.press && w.rng.chance(0.3) ? "flee" : "fight"; if (b.mode === "flee") flee(w, a); }
+  if (b.mode !== "fight" && b.mode !== "flee" && b.mode !== "take" && b.mode !== "hostage") { b.mode = b.nerve + 0.15 < b.press && w.rng.chance(0.3) ? "flee" : "fight"; if (b.mode === "flee") flee(w, a); }
+}
+/** 경찰을 본 이가 지르는 소리: 같은 층의 가까운 한패가 그 자리를 안다. */
+function cry(w: World, a: Actor, who: Actor): void {
+  for (const o of w.actors) { const b = o.brain; if (!b || o === a || !w.able(o) || o.grab >= 0 || Math.abs(o.y - a.y) > 1.5 || dist2(o, a) > 7) continue; b.last = v3(who.x, who.y, who.z); b.lastT = w.t; if (b.mode === "calm") { b.mode = "alert"; b.t = w.rng.range(16, 30); b.goal = null; ambush(w, o); } }
 }
 export function stepSuspect(w: World, a: Actor): void {
   const b = a.brain!; b.press = Math.max(0, b.press - DT * 0.012);
@@ -77,6 +83,9 @@ export function stepSuspect(w: World, a: Actor): void {
   if (a.stun > 0) { w.halt(a); a.aiming = false; b.react = Math.max(b.react, 0.5); b.err = 0.14; return; }
   b.t -= DT; b.think -= DT; b.react = Math.max(0, b.react - DT);
   if (b.think <= 0) { b.think = 0.1; look(w, a, b); }
+  if (b.mode === "hostage") { if (a.grab >= 0) return stepHostage(w, a); b.mode = "fight"; }
+  // 들켰다 싶으면 곁의 민간인을 붙잡으러 간다
+  if (b.think === 0.1 && b.mode !== "calm" && b.mode !== "take" && b.mode !== "flee" && a.reload <= 0 && (b.taker || (b.press > 0.25 && w.rng.chance(0.01)))) { const c = prey(w, a); if (c && !w.cops().some((q) => dist3(q, c) < dist3(a, c))) { b.mode = "take"; b.target = c.id; b.t = 6; b.goal = null; b.post = false; } }
   const g = w.gunOf(a), knife = g?.id === "knife"; if (g && g.load <= 0 && a.reload <= 0) w.startReload(a);
   a.crouch = damp(a.crouch, (b.mode === "hide" || (b.mode === "alert" && !b.post && b.nerve < 0.75)) && !b.seen ? 1 : a.reload > 0 && b.mode === "fight" ? 1 : 0, 5, DT);
   switch (b.mode) {
@@ -102,13 +111,17 @@ export function stepSuspect(w: World, a: Actor): void {
     }
     case "hide": { a.aiming = up(w, a); if (b.goal && !w.go(a, b.goal, 2.4)) { if (a.nav.fail) b.goal = null; return; } b.goal = null; w.halt(a); const p = b.last ? door(w, a, b.last) : null; if (p) w.aimAt(a, p, 3); if (b.t <= 0) b.mode = "alert", (b.t = 12); return; }
     case "flee": { a.aiming = false; if (!b.goal || w.go(a, b.goal, 3.9) || a.nav.fail || b.t <= 0) { b.mode = "alert"; b.t = 15; b.goal = null; b.press *= 0.6; } return; }
+    case "take": {
+      const c = w.actors[b.target]; a.aiming = up(w, a); if (!c || c.side !== "civ" || c.hp <= 0 || c.safe || c.held >= 0 || b.t <= 0 || a.nav.fail) { b.mode = "alert"; b.t = 12; b.taker = false; return; }
+      if (b.seen) a.threat = w.t; if (w.go(a, c, 3.4, 0.6)) seize(w, a, c); return;
+    }
     case "fight": break;
   }
   // ---- 싸움
   const T = w.actors[b.target]; a.aiming = !knife;
   if (T && T.hp > 0 && b.seen) {
     a.threat = w.t;
-    if (knife) { if (b.react > 0) { w.halt(a); w.aimAt(a, w.chest(T)); return; } w.go(a, T, 3.8, 0.75); if (dist2(a, T) < 1.05 && a.cool <= 0) { a.cool = 0.95; a.lastShot = w.t; w.wound(T, a, "38", "belly", true, 0.8, w.chest(T), v3(T.x - a.x, 0, T.z - a.z)); } return; }
+    if (knife) { if (b.react > 0) { w.halt(a); w.aimAt(a, w.chest(T)); return; } w.go(a, T, 3.8, 0.75); w.aimAt(a, w.chest(T), 8); if (dist2(a, T) < 1.05 && a.cool <= 0 && w.strike(a)) a.cool = 0.95; return; }
     if (a.reload > 0 && !b.goal && b.moved > 0.2) { b.moved = 0; cover(w, a, T, true); }
     b.spray = 0; const off = w.aimAt(a, v3(T.x, T.y + w.eyeH(T) * 0.8, T.z), 5.5); b.err = damp(b.err, 0.033 + dist3(a, T) * 0.0014 + a.bloom + (w.power ? 0 : 0.02), 0.9, DT);
     // 물러서거나 옆으로 비키며 쏜다

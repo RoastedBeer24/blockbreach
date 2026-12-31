@@ -9,6 +9,7 @@ import type { Act } from "./render/view";
 import { GUNS } from "./sim/arms";
 import { clamp, dist3, fwd, rayBox, v3, wrap, yawTo } from "./sim/math";
 import { beyond, command, picked, type Cmd } from "./sim/squad";
+import { tension } from "./sim/hostage";
 import { DT, IDLE, World, type Input } from "./sim/world";
 import { Hud, TEAM, type WheelItem } from "./ui/hud";
 import { Screens, thumbs } from "./ui/screens";
@@ -56,9 +57,10 @@ const playing = () => !busy && !screens.open && (locked || free);
 function letGo(): void { keys.clear(); press = null; hud.wheel = null; inp.fire = inp.ads = false; inp.mx = inp.mz = 0; }
 
 // ---- 팀 명령: 바라본 것에 맞춰 고른다
-type Aim = { k: "door"; door: number } | { k: "cuff"; id: number } | { k: "move"; p: { x: number; y: number; z: number } };
+type Aim = { k: "door"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "move"; p: { x: number; y: number; z: number } };
 function aimed(): Aim | null {
   if (!w.mission || !picked(w).length) return null; const a = w.me, e = w.eye(a), d = fwd(a.yaw + a.kickY, a.pitch + a.kickP), h = w.sp.ray(e, d, 22), lim = h ? h.t : 22;
+  const cap = captor(); if (cap && w.inFov(a, cap.x, cap.z, 0.12)) return { k: "snipe", id: cap.id };
   for (const b of w.actors) if (w.canCuff(b)) { const c = w.chest(b), L = dist3(e, c); if (L < 14 && L < lim + 1 && ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L > 0.985 - 0.02 / L) return { k: "cuff", id: b.id }; }
   let best: Aim | null = null, bt = lim + 0.35; for (const q of w.sp.doors) { const r = rayBox(e.x, e.y, e.z, d.x, d.y, d.z, q.area, 16); if (r && r[0] < bt) (bt = r[0]), (best = { k: "door", door: q.i }); } if (best) return best;
   if (!h) return null; const n = h.n, x = h.x + n.x * 0.4, z = h.z + n.z * 0.4, i = w.nav.near(x, h.n.y > 0.5 ? h.y : a.y, z, 3); return i < 0 ? null : { k: "move", p: { x: w.nav.x[i], y: w.nav.y[i], z: w.nav.z[i] } };
@@ -69,6 +71,7 @@ const doorAt = (i: number) => { const d = w.sp.doors[i].def; return { x: d.x, y:
 const room = (i: number) => { const d = w.sp.doors[i], r = beyond(w, d, w.sp.side(d, w.me.x, w.me.z)); return w.roomName(r); };
 function quick(a: Aim | null): { label: string; run: () => void } | null {
   if (!a) return null; if (a.k === "cuff") { const b = w.actors[a.id]; return { label: b.side === "sus" ? "체포해" : "민간인을 보호해", run: () => order({ k: "cuff", id: a.id }, "체포", w.chest(b)) }; }
+  if (a.k === "snipe") return { label: "틈이 나면 쏴", run: () => order({ k: "snipe", id: a.id }, "저격", w.eye(w.actors[a.id])) };
   if (a.k === "door") { if (ready(a.door)) return { label: "지금 돌입", run: () => order({ k: "go" }, "돌입", doorAt(a.door)) }; const o = w.sp.doors[a.door]; return Math.abs(o.to) > 0.5 || o.broken ? { label: `${room(a.door)} 확보`, run: () => order({ k: "door", door: a.door, how: "open", hold: false }, "확보", doorAt(a.door)) } : { label: "문 앞에 붙어", run: () => order({ k: "stack", door: a.door }, "대기", doorAt(a.door)) }; }
   return { label: "여기로 이동", run: () => order({ k: "move", p: a.p, yaw: wrap(yawTo(w.me.x, w.me.z, a.p.x, a.p.z)) }, "이동", a.p) };
 }
@@ -85,9 +88,13 @@ function doorWheel(i: number): { title: string; items: WheelItem[] } {
   else items.push({ label: "닫기", run: () => void w.openDoor(d, w.me, "close") }, { label: "살짝만 열어 두기", run: () => void w.openDoor(d, w.me, "peek") });
   return { title: d.def.name ?? "문", items };
 }
-function swapTo(n: number): void { const a = w.me; if (n === slot || toss >= 0 || a.hp <= 0) return; if (n === 3 && w.bangsLeft <= 0) return hud.note("섬광탄이 없다"); slot = n; if (n < 3) { a.slot = n; a.swap = 0.46; } a.reload = 0; a.ads = 0; w.letGo(); snd.small("swap"); }
+/** 칸 번호를 든 것의 번호로: 넷째 칸은 섬광탄이라 총이 아니다. */
+const held3 = (n: number) => (n === 4 ? 3 : n);
+function swapTo(n: number): void { const a = w.me; if (n === slot || toss >= 0 || a.hp <= 0) return; if (n === 3 && w.bangsLeft <= 0) return hud.note("섬광탄이 없다"); slot = n; if (n !== 3) { a.slot = held3(n); a.swap = 0.46; } a.reload = 0; a.ads = 0; w.letGo(); snd.small("swap"); }
 function throwBang(): void { if (!w.mission) return hud.note("본부 안에서는 섬광탄을 쓸 수 없다"); if (toss >= 0 || w.bangsLeft <= 0) return void (w.bangsLeft <= 0 && hud.note("섬광탄이 없다")); back = slot; toss = 0.001; tossed = false; w.me.reload = 0; }
 
+/** 내 눈에 보이는 인질범. */
+const captor = () => w.actors.find((b) => b.grab >= 0 && b.hp > 0 && dist3(b, w.me) < 16 && w.sees(w.me, b, 1.2, 16));
 /** 눈앞에 말을 걸 사람이 있는가 (F로도 외친다). */
 const seen = () => w.mission && w.actors.some((b) => b.side !== "cop" && b.hp > 0 && !b.safe && dist3(b, w.me) < 14 && w.sees(w.me, b, 0.3, 14));
 // ---- 입력
@@ -95,8 +102,8 @@ function down(code: string): void {
   const a = w.me; if (code === "Enter" && w.phase === "clear") return finish(); if (a.hp <= 0) return;
   if (stage.scope >= 0) { if (code === "KeyF" || code === "KeyW" || code === "KeyS" || code === "KeyA" || code === "KeyD") stage.scope = -1; if (code === "KeyF") return; }
   switch (code) {
-    case "Digit1": case "Digit2": case "Digit3": case "Digit4": swapTo(+code[5] - 1); break; case "KeyR": if (slot < 3) w.startReload(a); break; case "KeyG": throwBang(); break; case "KeyI": stage.view.look(); break; case "KeyL": a.torch = !a.torch; snd.small("ui"); break;
-    case "KeyB": if (GUNS[w.gunOf(a)!.id].auto) { w.semi = !w.semi; snd.small("empty", { gain: 0.5 }); } break; case "KeyV": w.shout(a); break; case "KeyM": hud.map = !hud.map; break; case "KeyX": if (w.mission) { if (w.squad.groups.some((g) => g.hold)) order({ k: "go" }, ""); else order({ k: "follow" }, ""); } break;
+    case "Digit1": case "Digit2": case "Digit3": case "Digit4": case "Digit5": swapTo(+code[5] - 1); break; case "KeyR": if (slot < 3 && w.gunOf(a)) w.startReload(a); break; case "KeyG": throwBang(); break; case "KeyI": stage.view.look(); break; case "KeyL": a.torch = !a.torch; snd.small("ui"); break;
+    case "KeyB": if (GUNS[w.gunOf(a)!.id].auto) { w.semi = !w.semi; snd.small("empty", { gain: 0.5 }); } break; case "KeyZ": w.shout(a); break; case "KeyV": if (toss < 0 && act.k === "none" && stage.scope < 0) w.strike(a); break; case "KeyM": hud.map = !hud.map; break; case "KeyX": if (w.mission) { if (w.squad.groups.some((g) => g.hold)) order({ k: "go" }, ""); else order({ k: "follow" }, ""); } break;
     case "Tab": if (w.mission) { const l = [0, 1, 2, ...w.actors.filter((b) => b.side === "cop" && b !== a && b.hp > 0).map((b) => 10 + b.id)].filter((p) => p === 0 || p > 9 || w.actors.some((b) => b.team === p && b.hp > 0)); w.squad.pick = l[(l.indexOf(w.squad.pick) + 1) % l.length]; snd.small("ui"); } break;
     case "KeyC": if (!settings.crouchHold) crouch = !crouch; break; case "KeyF": case "KeyT": press = { code, t: 0, done: false }; if (code === "KeyF") { const f = w.focus(); if (f.k === "use") { press.done = true; use(f.id); } else if (f.k === "none") { press.done = true; if (seen()) w.shout(a); } else if (f.k === "cuff") press.done = true; } break;
   }
@@ -117,7 +124,7 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => { keys.delete(e.code); if (w && playing()) up(e.code); }); addEventListener("blur", () => { if (w && playing() && !TEST) { letGo(); if (free) screens.pause(w.mission); } });
 addEventListener("contextmenu", (e) => e.preventDefault()); addEventListener("resize", () => stage.resize());
 addEventListener("mousedown", (e) => { if (!playing()) return; if (e.button === 1) { e.preventDefault(); down("KeyT"); } if (e.button === 0) { if (slot === 3) throwBang(); else inp.fire = true; } if (e.button === 2) inp.ads = settings.adsHold ? true : !inp.ads; });
-addEventListener("mouseup", (e) => { if (e.button === 0) inp.fire = false; if (e.button === 2 && settings.adsHold) inp.ads = false; if (e.button === 1 && w && playing()) up("KeyT"); }); addEventListener("wheel", (e) => { if (playing() && Math.abs(e.deltaY) > 3) swapTo((slot + (e.deltaY > 0 ? 1 : 3)) % 4); }, { passive: true });
+addEventListener("mouseup", (e) => { if (e.button === 0) inp.fire = false; if (e.button === 2 && settings.adsHold) inp.ads = false; if (e.button === 1 && w && playing()) up("KeyT"); }); addEventListener("wheel", (e) => { if (playing() && Math.abs(e.deltaY) > 3) swapTo((slot + (e.deltaY > 0 ? 1 : 4)) % 5); }, { passive: true });
 addEventListener("mousemove", (e) => {
   if (!playing() || w.me.hp <= 0) return; let x = e.movementX, y = e.movementY; if (Math.abs(x) > 400 || Math.abs(y) > 400) return; if (hud.wheel) { hud.wheel.x = clamp(hud.wheel.x + x, -130, 130); hud.wheel.y = clamp(hud.wheel.y + y, -130, 130); return; }
   const g = w.gunOf(w.me), k = 0.0021 * settings.sens * (1 - w.me.ads * (1 - settings.adsSens / (g ? GUNS[g.id].zoom : 1))); if (settings.invert) y = -y; inp.yaw = wrap(inp.yaw - x * k); inp.pitch = clamp(inp.pitch - y * k, -1.45, 1.45); look.x += x; look.y += y;
@@ -133,7 +140,7 @@ function events(): void {
       case "body": if (e.id !== me.id) snd.small(e.armor ? "armor" : "hit", { p: e.p, far: 9 }); break; case "hurt": hud.hurt(e.dir, e.dmg); snd.small(e.armor ? "armor" : "hit", { gain: 1.2 }); break;
       case "say": { const a = w.actors[e.id], d = dist3(a, me), m = a !== me && wall(w.eye(a)); snd.voice(e.text, a.id, e.loud, a === me ? { gain: 0.5 } : { p: w.eye(a), muffle: m }); if (a.side === "cop" || (d < (e.loud ? 16 : 8) && !(m && d > 9))) hud.say(a.name, a === me ? "#ffffff" : a.side === "cop" ? TEAM[a.team] : a.side === "civ" ? "#6fc48a" : "#e2574c", e.text); break; }
       case "door": snd.door(e.how, e.p, wall(e.p)); break; case "bang": snd.bang(e.p, wall(e.p)); if (me.blind > 0.3) { snd.deafen(me.blind); hud.bang(me.blind / 2.4); } break; case "bounce": snd.small("bounce", { p: e.p, gain: Math.min(1, e.v / 4) }); break; case "throw": snd.small("throw", { p: w.eye(w.actors[e.id]) }); break; case "glass": snd.glass(e.whole, e.p, wall(e.p)); break; case "climb": snd.climb(e.id === me.id ? { gain: 0.8 } : { p: e.p }); break; case "land": snd.land(e.v, e.id === me.id ? { gain: 0.8 } : { p: e.p }); break;
-      case "step": snd.step(e.stuff, e.run, e.id === me.id ? { gain: 0.55 } : { p: e.p, muffle: wall(v3(e.p.x, e.p.y + 0.4, e.p.z)), gain: 1.3 }); break; case "drop": snd.small("empty", { p: e.p, gain: 1.4 }); break; case "target": snd.small("ding", { p: e.p, far: 40, gain: 0.7 }); hud.note(`${e.score}점`, 0.9); break;
+      case "step": snd.step(e.stuff, e.run, e.id === me.id ? { gain: 0.55 } : { p: e.p, muffle: wall(v3(e.p.x, e.p.y + 0.4, e.p.z)), gain: 1.3 }); break; case "blow": snd.small(e.hit === "none" ? "swing" : e.hit === "wall" ? "knock" : e.k === "blade" ? "slash" : "thud", e.id === me.id ? { gain: 0.9 } : { p: e.p }); break; case "drop": snd.small("empty", { p: e.p, gain: 1.4 }); break; case "target": snd.small("ding", { p: e.p, far: 40, gain: 0.7 }); hud.note(`${e.score}점`, 0.9); break;
       case "ui": if (e.k === "note" && e.text) { hud.note(e.text); snd.small("bad", { gain: 0.5 }); } else if (e.k === "order" && e.text) hud.note(e.text, 1.8); else if (e.k === "empty") snd.small("empty"); else if (e.k === "reload") { const g = w.gunOf(me); if (g && GUNS[g.id].single) snd.small("empty", { gain: 0.7 }); else if (g) snd.reload(g.id, me.dry); } else if (e.k === "cuff") { const b = w.actors[e.id!]; snd.small("cuff", { p: w.chest(b) }); } else if (e.k === "power") { snd.small("power"); hud.note(w.power ? "전기가 들어왔다" : "집 안의 불이 꺼졌다"); } else if (e.k === "bandage") snd.small("bandage"); else if (e.k === "clear") { hud.note("전 구역 확보. 상황 종료", 5); snd.small("ok"); } else if (e.k === "fail") snd.small("bad"); break;
     }
   }
@@ -142,8 +149,9 @@ function events(): void {
 function goal(): string {
   if (!w.mission) return `<h3>경찰 본부</h3><p>1. 상황실 탁자에서 <kbd>F</kbd>브리핑 보기</p><p>2. 장비실 총기대에서 <kbd>F</kbd>장비 고르기</p><p>3. 차고의 차에서 <kbd>F</kbd>출동</p><p>사격장에서 총을 쏴 볼 수 있습니다. <kbd>M</kbd>평면도</p>`;
   const s = w.actors.filter((a) => a.side === "sus" && a.safe).length, c = w.actors.filter((a) => a.side === "civ" && a.safe && a.hp > 0).length; if (w.phase === "clear") return `<h3 class="ok">임무 완료</h3><p>차로 돌아가거나 <kbd>Enter</kbd>복귀</p>`;
-  return `<h3>주택가 인질 사건</h3><p>용의자를 모두 제압하고 민간인을 구한다</p><p>제압한 용의자 <b>${s}</b> · 확보한 민간인 <b>${c}</b></p>${tips < 75 ? "<p><kbd>V</kbd>투항 외치기 <kbd>T</kbd>팀 명령 <kbd>M</kbd>평면도</p>" : ""}`;
+  return `<h3>주택가 인질 사건</h3><p>용의자를 모두 제압하고 민간인을 구한다</p>${held()}<p>제압한 용의자 <b>${s}</b> · 확보한 민간인 <b>${c}</b></p>${tips < 75 ? "<p><kbd>Z</kbd>투항 외치기 <kbd>T</kbd>팀 명령 <kbd>M</kbd>평면도</p>" : ""}`;
 }
+function held(): string { const c = captor(); if (!c) return ""; const s = tension(c.brain!.grip); return `<p>인질범 상태 <b style="color:${s === "진정" ? "#6fc48a" : s === "불안" ? "#e8b84a" : "#e2574c"}">${s}</b></p><p>총을 내리고 떨어져서 <kbd>Z</kbd>말 걸기</p>`; }
 function prompt(): string {
   const a = w.me; if (a.hp <= 0 || busy) return ""; if (w.hold.k === "bandage") return "붕대를 감는 중"; const f = w.focus(), l: string[] = [];
   if (f.k === "cuff") l.push(`<kbd>F</kbd>누르고 있기: ${f.label}`); else if (f.k === "door") l.push(`<kbd>F</kbd>${f.label} <small>길게: 다른 방법</small>`); else if (f.k === "use") l.push(`<kbd>F</kbd>${f.label}`); const c = quick(cmdAim); if (c && cmdAim?.k !== "move") l.push(`<kbd>T</kbd>${c.label} <small>길게: 다른 명령</small>`); if (hopAim) l.unshift(`<kbd>Space</kbd>${hopAim}`); return l.join("<br>");
@@ -151,16 +159,16 @@ function prompt(): string {
 let cmdAim: Aim | null = null, aimT = 0, hopAim = "";
 function tick(): void {
   const on = playing() && !hud.wheel, k = (c: string) => (on && keys.has(c) ? 1 : 0), scoped = stage.scope >= 0; inp.mx = scoped ? 0 : k("KeyD") - k("KeyA"); inp.mz = scoped ? 0 : k("KeyS") - k("KeyW"); inp.run = !!(k("ShiftLeft") || k("ShiftRight")) && toss < 0; if (settings.crouchHold) crouch = false; else if (inp.run && inp.mz < 0) crouch = false; inp.crouch = crouch || (settings.crouchHold && !!k("KeyC")); inp.jump = !scoped && !!k("Space"); if (inp.jump && crouch && !w.me.climb && !w.sp.leap(w.me, inp.yaw)) { crouch = false; inp.jump = false; keys.delete("Space"); } inp.lean = scoped ? 0 : k("KeyE") - k("KeyQ");
-  const fire = inp.fire && slot < 3 && toss < 0 && act.k === "none" && !hud.wheel && !scoped && on && !w.me.climb; if (!on) inp.fire = false;
+  const fire = inp.fire && slot !== 3 && toss < 0 && act.k === "none" && !hud.wheel && !scoped && on && !w.me.climb; if (!on) inp.fire = false;
   // 누르고 있는 일
   if (press && !press.done) { press.t += DT; if (press.t > 0.24) { press.done = true; const m = press.code === "KeyT" ? (w.mission && picked(w).length ? orders(aimed()) : null) : doorWheel(w.focus().id); if (m) hud.wheel = { ...m, x: 0, y: 0, pick: -1 }; } }
   if (k("KeyF")) { const f = w.focus(); if (f.k === "cuff" && w.holding("cuff", f.id, w.actors[f.id].side === "sus" ? 1.7 : 1)) w.cuff(w.actors[f.id], w.me); else if (f.k !== "cuff" && w.hold.k === "cuff") w.letGo(); } if (k("KeyH") && (w.me.bleed > 0.05 || w.me.hp < 70) && w.kits > 0 && w.holding("bandage", 0, 2.4)) w.bandage();
   if (act.k !== "none") { act = { k: act.k, t: act.t + DT / actLen }; if (act.t >= 1) { const f = actEnd; act = { k: "none", t: 0 }; actEnd = null; f?.(); } }
-  if (toss >= 0) { toss += DT / 1.05; if (toss > 0.5 && !tossed) { tossed = true; w.bangsLeft--; w.toss(w.me, fwd(w.me.yaw, Math.min(1.3, w.me.pitch + 0.06)), inp.ads ? 4.5 : 9.5); } if (toss >= 1) { toss = -1; if (back === 3 || slot === 3) { const n = back === 3 ? 0 : back; slot = n; w.me.slot = n; } w.me.swap = 0.3; } }
-  w.step({ ...inp, fire, ads: inp.ads && slot < 3 && act.k === "none" }); tips += DT; if (w.phase === "fail" && !endT && w.t - w.failT > 2.6) finish(); events();
+  if (toss >= 0) { toss += DT / 1.05; if (toss > 0.5 && !tossed) { tossed = true; w.bangsLeft--; w.toss(w.me, fwd(w.me.yaw, Math.min(1.3, w.me.pitch + 0.06)), inp.ads ? 4.5 : 9.5); } if (toss >= 1) { toss = -1; if (back === 3 || slot === 3) { const n = back === 3 ? 0 : back; slot = n; w.me.slot = held3(n); } w.me.swap = 0.3; } }
+  w.step({ ...inp, fire, ads: inp.ads && slot !== 3 && act.k === "none" }); tips += DT; if (w.phase === "fail" && !endT && w.t - w.failT > 2.6) finish(); events();
 }
 /** 지금 손이 하는 일. */
-function shown(): Act { if (slot === 3 || toss >= 0) return { k: "toss", t: Math.max(0, toss) }; if (w.hold.k === "cuff" || w.hold.k === "bandage") return { k: w.hold.k, t: w.hold.t / w.hold.need }; return act; }
+function shown(): Act { if (w.me.swing >= 0 && toss < 0) return { k: "none", t: 0 }; if (slot === 3 || toss >= 0) return { k: "toss", t: Math.max(0, toss) }; if (w.hold.k === "cuff" || w.hold.k === "bandage") return { k: w.hold.k, t: w.hold.t / w.hold.need }; return act; }
 let last = performance.now();
 function frame(now: number): void {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (busy || !w) return; draw(dt);

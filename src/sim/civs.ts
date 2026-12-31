@@ -3,7 +3,7 @@ import { DT, type Actor, type World } from "./world";
 import { damp, dist2, turnTo, yawTo } from "./math";
 
 export function stepCiv(w: World, a: Actor): void {
-  w.halt(a);
+  if (a.held >= 0) return; w.halt(a);
   if (!w.mission) { if (dist2(a, w.me) < 3.2) a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, w.me.x, w.me.z), DT * 3); return; }
   if (a.safe || a.pose !== "stand") { a.pitch = damp(a.pitch, 0, 4, DT); return; }
   const near = w.cops().find((c) => dist2(a, c) < 5 && w.sees(a, c, 3.2));

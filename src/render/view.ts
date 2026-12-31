@@ -2,7 +2,7 @@
 // 총마다 쥐는 자리와 재장전의 차례를 따로 적는다. 왼손은 적힌 자리들을 이어 가고, 탄창은 손을 따라간다.
 import * as THREE from "three";
 import { POINTS } from "../art/model/points";
-import { GUNS, type GunId } from "../sim/arms";
+import { blowOf, BLOWS, GUNS, type GunId } from "../sim/arms";
 import { clamp, damp } from "../sim/math";
 import type { Actor, World } from "../sim/world";
 import { CURL, layHand, mixCurl, wrist, type Curl, type Hold } from "./hands";
@@ -15,7 +15,7 @@ interface Part { model: Model; mesh: THREE.Mesh; mats: THREE.Matrix4[]; mat: THR
 type Spot = Hold & { cam?: boolean };
 /** 재장전: [때(0..1), 자리 이름]. mag는 탄창이 손에 붙어 있는 동안. */
 interface Reload { left: [number, string][]; gun: [number, number, number, number, number, number, number][]; out: number; in: number; bumps: [number, number][] }
-interface Rig { right: Hold; left: Hold; spots: Record<string, Spot>; hip: number[]; ads: number; wet?: Reload; dry?: Reload; kick: { z: number; up: number; roll: number; x: number }; elbowL: number[]; elbowR: number[] }
+interface Rig { right: Hold; left: Spot; spots: Record<string, Spot>; hip: number[]; ads: number; wet?: Reload; dry?: Reload; kick: { z: number; up: number; roll: number; x: number }; elbowL: number[]; elbowR: number[] }
 const POUCH: Spot = { cam: true, at: [-15, -40, -10], f: [0.3, -0.2, -0.9], p: [0.6, 0.7, 0], c: CURL.mag };
 const PISTOL_R: Hold = { at: [2.7, -3.1, 6.6], f: [-0.17, 0.08, -0.98], p: [-0.94, -0.12, 0.26], c: CURL.trigger }, PISTOL_L: Hold = { at: [-4.3, -5.8, 5.2], f: [0.42, 0.3, -0.86], p: [0.86, 0.14, 0.46], c: CURL.cup };
 const low = (s: Hold, y: number, z = 0): Spot => ({ ...s, at: [s.at[0], s.at[1] + y, s.at[2] + z] });
@@ -42,6 +42,7 @@ const RIG: Record<string, Rig> = (() => {
     taser7: { right: { ...PISTOL_R, at: [2.9, -3, 6.6] }, left: { ...PISTOL_L, at: [-4.5, -5.6, 5.2] }, hip: [6.4, -11.8, -42], ads: 42, elbowL: [-27, -44, 0], elbowR: [25, -42, 8], kick: { z: 0.5, up: 0.7, roll: 0.5, x: 0.1 },
       spots: { mag: { at: [-6.4, 2.6, -11.4], f: [0.62, -0.02, -0.78], p: [0.78, -0.1, 0.6], c: CURL.pinch }, magLow: { at: [-7.4, 1.4, -22], f: [0.62, -0.02, -0.78], p: [0.78, -0.1, 0.6], c: CURL.pinch }, pouch: { ...POUCH, at: [-14, -38, -16], c: CURL.pinch } },
       wet: { left: [[0, "left"], [0.16, "mag"], [0.22, "mag"], [0.32, "magLow"], [0.46, "pouch"], [0.52, "pouch"], [0.68, "magLow"], [0.78, "mag"], [0.84, "mag"], [0.98, "left"]], gun: [[0, 0, 0, 0, 0, 0, 0], [0.15, -1.5, 2, 5, 6, 16, -12], [0.5, -1.6, 2, 5, 6, 18, -14], [0.78, -1.5, 2.2, 5, 8, 16, -12], [1, 0, 0, 0, 0, 0, 0]], out: 0.21, in: 0.78, bumps: [[0.21, -0.4], [0.775, 1.2]] } },
+    strongarm: { right: { at: [2.7, 3.7, 7.1], f: [-0.17, -0.7, -0.69], p: [-0.94, 0.12, 0.26], c: { ...CURL.trigger, index: [2, 74, 84, 46] } }, left: { cam: true, at: [-15, -21, -33], f: [0.5, 0.62, -0.6], p: [0.6, -0.1, -0.78], c: CURL.fist }, hip: [9.5, -11.4, -37], ads: 40, elbowL: [-32, -46, -4], elbowR: [28, -42, 4], kick: { z: 0, up: 0, roll: 0, x: 0 }, spots: {} },
   };
 })();
 for (const r of Object.values(RIG)) if (r.wet && !r.dry) r.dry = r.wet;
@@ -52,7 +53,7 @@ const TOOL: Partial<Record<Act["k"], string>> = { toss: "flashbang", cuff: "cuff
 export class ViewModel {
   readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(50, 1.6, 0.012, 6); readonly muzzle = V(); readonly eject = V(); readonly muzzleDir = V(0, 0, -1); orbit: THREE.Matrix4 | null = null;
   private guns = new Map<string, Part>(); private tools = new Map<string, Part>(); private hands!: Part; private dot: THREE.Mesh; private glass: THREE.Mesh; private id = "";
-  private low = 1; private lowV = 0; private ads = 0; private run = 0; private safe = 0; private sway = V(); private lag = V(); private shot = -9; private trig = 0; private inspect = -1; private act = 0; private prevAct: Act["k"] = "none";
+  private low = 1; private lowV = 0; private ads = 0; private run = 0; private safe = 0; private sway = V(); private lag = V(); private shot = -9; private swung = -9; private trig = 0; private inspect = -1; private act = 0; private prevAct: Act["k"] = "none";
   private rec = { z: 0, vz: 0, up: 0, vu: 0, roll: 0, vr: 0, x: 0, vx: 0 }; private hl: { m: THREE.Matrix4; c: Curl } | null = null; private grab: THREE.Matrix4 | null = null; private relW = 0; private strike = 0; private dropped = false; private fell = -1; private adsV = 0; onMag: ((gun: string, at: THREE.Matrix4) => void) | null = null; private hit = 0; private lastR = -1; private idle = 0;
   constructor(readonly fx: THREE.Group) {
     this.scene.add(fx); const px = new Uint8Array(24 * 24 * 4); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const d = Math.hypot(x - 11.5, y - 11.5), o = (y * 24 + x) * 4, a = d < 2.6 ? 255 : Math.max(0, 120 - d * 14); px.set([255, d < 1.7 ? 130 : 30, d < 1.7 ? 96 : 14, a], o); }
@@ -84,6 +85,13 @@ export class ViewModel {
     rx += Math.sin(this.idle * 1.1) * 0.045 * A; ry += Math.sin(this.idle * 0.73 + 1) * 0.05 * A; const S = this.run * h; pos.add((P.pistol ? V(-3, -3, 9) : V(-3.4, -4.5, 5)).multiplyScalar(S)); rx += (P.pistol ? 34 : 33) * S; ry += (P.pistol ? 8 : 25) * S; rz += (P.pistol ? 4 : 24) * S; pos.y += Math.abs(Math.sin(ph)) * 1.7 * S; pos.x += Math.sin(ph) * 1.5 * S; rz += Math.sin(ph) * 3.2 * S; rx += Math.cos(ph * 2) * 1.6 * S; const Z = this.safe * h; pos.add(P.pistol ? V(-5, -4.5, 9).multiplyScalar(Z) : V(-3.2, -3.8, 5).multiplyScalar(Z)); rx += (P.pistol ? -40 : -20) * Z; ry += (P.pistol ? 12 : 30) * Z; rz += (P.pistol ? -4 : -16) * Z;
     pos.y -= this.low * 34; pos.z += this.low * 6; rx -= this.low * 46; rz += this.low * 16; if (oneHand) { const k = Math.sin(clamp(act.t) * Math.PI); pos.x += 3.5 * k; pos.y -= 2 * k; rz -= 12 * k; ry -= 8 * k; }
     if (cl && cl.t < 0) { const k = seg(1 + cl.t / 0.75, 0, 0.62) * (cl.t * cl.len < -0.12 ? 1 : 0), f = cl.t * cl.len >= -0.17 ? 1 - Math.abs(cl.t * cl.len + 0.085) / 0.085 : 0; this.strike = damp(this.strike, k, 16, dt); this.hit = damp(this.hit, f, 40, dt); } else { this.strike = damp(this.strike, 0, 14, dt); this.hit = damp(this.hit, 0, 14, dt); }
+    if (id === "strongarm") { ry += 24; rx += 34; rz += 12; } // 날을 비스듬히 세워 든다
+    if (a.swing >= 0) { // 근접 공격: 뒤로 당겼다가 내지르고 돌아온다
+      const K = blowOf(id as GunId), B = BLOWS[K], q = a.swing, w0 = seg(q, 0, B.at * 0.62), hit = seg(q, B.at * 0.6, B.at) * (1 - seg(q, B.at + 0.07, B.len)), k = w0 * (1 - seg(q, B.at * 0.7, B.at)), f = hit, o = w0 * (1 - seg(q, B.at + 0.1, B.len));
+      if (K === "butt") { pos.add(V(2 * k - 10 * f, 5 * k + 9 * f, 8 * k - 6 * f)); ry += 44 * o + 104 * f; rx += 22 * o - 36 * f; rz += -14 * o + 8 * f; }
+      else if (K === "mag") { pos.add(V(1 * k - 5 * f, 15 * k + 3 * f, 9 * k - 17 * f)); rx += 44 * k + 80 * f; rz += 6 * k - 8 * f; }
+      else { pos.add(V(2 * k - 8 * f, 2 * k + 5 * f, 6 * k - 21 * f)); ry += -10 * k + 22 * f; rx += 4 * k - 8 * f; rz += 14 * k + 22 * f; }
+    }
     { const k = this.strike, f = this.hit; pos.add(V(-2 * k, 5 * k + 1 * f, 9 * k - 21 * f)); ry += (P.pistol ? 20 : 62) * k; rx += 10 * k - 8 * f; rz += -26 * k; }
     const over = cl && cl.t >= 0 ? seg(cl.t, 0, 0.16) * (1 - seg(cl.t, 0.72, 1)) : 0; pos.add(V(2.5, -4, 3).multiplyScalar(over)); rx += (P.pistol ? 24 : 34) * over; rz += 14 * over;
     pos.z += r.z; pos.y += r.up * 0.05 * (1 + h); pos.x += r.x; rx += r.up; rz += r.roll; ry += r.x * 0.6; rz -= a.lean * 3;
@@ -96,9 +104,10 @@ export class ViewModel {
     const spot = (nm: string): Spot => (nm === "left" ? { ...rig.left } : nm === "tapGo" ? low(rig.spots.tap, -4) : rig.spots[nm]); let L = place(rig.left);
     if (id === "r870") { const k = T < 0.9 ? seg(T, 0.13, 0.28) * (1 - seg(T, 0.34, 0.5)) : 0; M.makeTranslation(0, 0, k * 0.098); this.set(p, "pump", M, base); this.set(p, "bolt", M, base); L = place(low(rig.left, 0, k * 9.8)); }
     if (R >= 0 && G.single) { const q = (R + 0) % 1; L = q < 0.3 ? mix(place(spot("portLow")), place(spot("pouch")), seg(q, 0, 0.3)) : q < 0.66 ? mix(place(spot("pouch")), place(spot("portLow")), seg(q, 0.34, 0.66)) : q < 0.86 ? mix(place(spot("portLow")), place(spot("port")), seg(q, 0.66, 0.84)) : mix(place(spot("port")), place(spot("portLow")), seg(q, 0.88, 1)); }
+    else if (a.swing >= 0 && P.pistol && id !== "strongarm") L = place({ cam: true, at: [-13, -23, -34], f: [0.42, 0.55, -0.72], p: [0.7, -0.1, -0.7], c: CURL.flat }); // 왼손은 떼어 앞을 막는다
     else if (R >= 0 && rl) { const K = rl.left; let i = 0; while (i < K.length - 2 && K[i + 1][0] < R) i++; L = mix(place(spot(K[i][1])), place(spot(K[i + 1][1])), seg(R, K[i][0], K[i + 1][0])); }
     // 자리가 갑자기 바뀌어도 손은 이어서 움직인다
-    this.hl = this.hl ? mix(this.hl, L, 1 - Math.exp(-(R >= 0 ? 38 : 22) * dt)) : L; if (R < 0 && !doing && this.relW < 0.03) this.hl = L; let HL = this.hl;
+    this.hl = this.hl ? mix(this.hl, L, 1 - Math.exp(-(R >= 0 ? 38 : 22) * dt)) : L; if (R < 0 && !doing && this.relW < 0.03 && (a.swing < 0 || !P.pistol) && w.t - this.swung > 0.3) this.hl = L; if (a.swing >= 0) this.swung = w.t; if (w.t < this.swung) this.swung = -9; let HL = this.hl;
     // ---- 움직이는 부품
     if (id === "glock17") { const back = Math.max(T < 0.07 ? Math.sin(clamp(T / 0.07) * Math.PI * 0.5 + Math.PI * 0.5) : 0, g && g.load === 0 && !(R > 0.77) ? 1 : 0); this.set(p, "slide", M.makeTranslation(0, 0, back * 0.043), base); }
     if (id === "m4a1" || id === "mp5a5") { let b = T < 0.055 ? Math.sin(clamp(T / 0.055) * Math.PI) : 0; if (id === "m4a1" && g && g.load === 0 && !(R > 0.815)) b = 1; if (id === "mp5a5" && R >= 0 && a.dry) { const k = seg(R, 0.1, 0.18) * (1 - (R > 0.895 ? clamp((R - 0.895) / 0.012) : 0)); b = Math.max(b, k); this.set(p, "charge", M.makeTranslation(0, 0, k * 0.13).multiply(new THREE.Matrix4().makeTranslation(0, 0.08, 0)).multiply(new THREE.Matrix4().makeRotationZ(-0.5 * seg(R, 0.18, 0.21) * (R > 0.895 ? 0 : 1))).multiply(new THREE.Matrix4().makeTranslation(0, -0.08, 0)), base); } this.set(p, "bolt", M.makeTranslation(0, 0, b * 0.058), base); if (id === "m4a1") this.set(p, "catch", M.makeTranslation(R > 0.805 && R < 0.87 ? 0.0025 : 0, 0, 0), base); }
@@ -113,7 +122,7 @@ export class ViewModel {
     for (let i = 0; i < 5; i++) if (inMag <= i * 6) this.set(p, `s${i}`, NONE, base); if (inMag < 1) this.set(p, "r1", NONE, base); if (inMag < 2) this.set(p, "r2", NONE, base);
     this.set(p, "shell", R >= 0 && G.single && R > 0.32 && R < 0.87 ? M.copy(base).invert().multiply(this.hl.m).multiply(wrist(rig.spots.port ?? rig.left).invert()).multiply(new THREE.Matrix4().makeTranslation(0, 0.002, 0.01)) : M.makeScale(1e-5, 1e-5, 1e-5), base); this.set(p, "lifter", M.makeTranslation(0, R > 0.68 && R < 0.9 && G.single ? 0.009 : 0, 0), base);
     // ---- 손
-    let HR = { m: base.clone().multiply(wrist(rig.right)), c: mixCurl(CURL.indexed, rig.right.c, this.trig) }; if (pull) HR.c = { ...HR.c, index: [4, 32, 56, 26] };
+    let HR = { m: base.clone().multiply(wrist(rig.right)), c: id === "strongarm" ? rig.right.c : mixCurl(CURL.indexed, rig.right.c, this.trig) }; if (pull) HR.c = { ...HR.c, index: [4, 32, 56, 26] };
     const H = this.hands, tool = this.tools.get(TOOL[act.k] ?? ""), t = clamp(act.t); for (const q of this.tools.values()) q.mesh.visible = q === tool; const put = (m: THREE.Matrix4) => { if (tool) for (const q of tool.mats) q.copy(m); };
     const cam = (at: number[], f: number[], pn: number[], c: Curl) => ({ m: wrist({ at, f, p: pn }), c }), at = (x: number, y: number, z: number, ex = 0, ey = 0, ez = 0) => new THREE.Matrix4().compose(V(x * 0.01, y * 0.01, z * 0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(ex * RAD, ey * RAD, ez * RAD, "YXZ")), V(1, 1, 1)); let el: number[] = rig.elbowL, er: number[] = rig.elbowR;
     if (act.k === "toss") { // 핀을 뽑고, 뒤로 당겼다가, 앞으로 뿌린다

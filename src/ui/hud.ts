@@ -5,7 +5,7 @@ import type { Stage } from "../render/stage";
 import type { World } from "../sim/world";
 
 export const TEAM = ["#9aa6b4", "#5aa2e8", "#e8b84a"];
-const SLOT = ["주무기", "권총", "테이저", "섬광탄"];
+const SLOT = ["주무기", "권총", "테이저", "섬광탄", "나이프"];
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
 export interface WheelItem { label: string; run: () => void }
 export class Hud {
@@ -25,11 +25,12 @@ export class Hud {
   update(w: World, st: Stage, dt: number, o: { slot: number; prompt: string; goal: string; semi: boolean }): void {
     const a = w.me, g = w.gunOf(a), $ = this.$, scope = st.scope >= 0; $.scope.hidden = !scope;
     // ---- 조준점
-    if (g) { const G = GUNS[g.id], sp = Math.hypot(a.vx, a.vz) / 2.5, r = Math.round(4 + (G.hip * (1 + sp * 0.8) * (1 - a.crouch * 0.22) + (G.spread ?? 0) * 0.7 + a.bloom) * innerHeight * 0.62), hide = a.ads > 0.35 || a.run || scope || this.wheel || a.hp <= 0 || o.slot === 3 || w.safe, L = Math.round(innerHeight / 135); this.put("cross", hide ? "" : [[-r - L, -1, L, 2], [r, -1, L, 2], [-1, -r - L, 2, L], [-1, r, 2, L]].map((q) => `<i style="left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;height:${q[3]}px"></i>`).join("") + `<i style="left:-1px;top:-1px;width:2px;height:2px"></i>`); }
+    if (g) { const G = GUNS[g.id], sp = Math.hypot(a.vx, a.vz) / 2.5, r = Math.round(4 + (G.hip * (1 + sp * 0.8) * (1 - a.crouch * 0.22) + (G.spread ?? 0) * 0.7 + a.bloom) * innerHeight * 0.62), hide = a.ads > 0.35 || a.run || scope || this.wheel || a.hp <= 0 || o.slot === 3 || w.safe, knife = o.slot === 4, L = Math.round(innerHeight / 135); if (knife) this.put("cross", hide ? "" : `<i style="left:-2px;top:-2px;width:4px;height:4px"></i>`); else this.put("cross", hide ? "" : [[-r - L, -1, L, 2], [r, -1, L, 2], [-1, -r - L, 2, L], [-1, r, 2, L]].map((q) => `<i style="left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;height:${q[3]}px"></i>`).join("") + `<i style="left:-1px;top:-1px;width:2px;height:2px"></i>`); }
     this.put("prompt", scope || this.wheel ? "" : o.prompt); $.bar.hidden = !w.hold.k; if (w.hold.k) ($.bar.firstElementChild as HTMLElement).style.width = `${clamp(w.hold.t / w.hold.need) * 100}%`;
     // ---- 탄약
     if (g) {
       const G = GUNS[g.id], left = G.single ? g.mags[0] : g.mags.filter((m) => m > 0).length, bang = o.slot === 3;
+      if (o.slot === 4) this.put("ammo", `<div class="g">${G.name}</div><div class="m">왼쪽 단추나 V로 공격</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === 4 ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.bangsLeft}` : ""}</span>`).join("")}</div>`); else
       this.put("ammo", `<div class="g">${bang ? "CTS 7290 섬광탄" : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.bangsLeft : g.load}<small>${bang ? "개" : G.single ? `/ ${left}발` : `/ 탄창 ${left}`}</small></div><div class="m">${bang ? "왼쪽 단추로 던지기" : `${AMMO[g.ammo].name}${G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.bangsLeft}` : ""}</span>`).join("")}</div>`);
     }
     // ---- 몸
@@ -37,7 +38,7 @@ export class Hud {
     // ---- 팀
     if (w.mission) {
       const p = w.squad.pick, name = p === 0 ? "전체" : p === 1 ? "A조" : p === 2 ? "B조" : w.actors[p - 10]?.name ?? "";
-      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", idle: "" }[q.k]; };
+      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", snipe: "틈을 노리는 중", idle: "" }[q.k]; };
       const l = w.actors.filter((b) => b.side === "cop" && b !== a); this.put("team", l.length ? `<p><kbd>Tab</kbd>명령 받을 사람 <b>${name}</b></p>` + l.map((b) => `<div class="${b.hp <= 0 ? "x" : p === 0 || p === b.team || p === 10 + b.id ? "on" : ""}" style="--c:${TEAM[b.team]}"><b>${b.name}</b><span>${st2(b)}</span></div>`).join("") : "");
     } else this.put("team", "");
     this.put("goal", o.goal);

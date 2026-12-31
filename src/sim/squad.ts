@@ -5,10 +5,10 @@ import { DT, type Actor, type World } from "./world";
 
 export type Method = "open" | "ram" | "bang";
 export type Order =
-  | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number };
+  | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number } | { k: "snipe"; id: number; back: Order; t: number; w: number; p: V3 | null };
 export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "enter" | "done"; t: number; room: number; tries: number }
 export interface Squad { pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number }> }
-export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "go" } | { k: "wait" };
+export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "go" } | { k: "wait" };
 
 export const makeSquad = (w: World): Squad => { for (const a of w.actors) if (a.side === "cop" && a !== w.me) a.order = { k: "follow" }; return { pick: 0, groups: [], mem: new Map() }; };
 /** 지금 고른 팀원. pick: 0 전체, 1 A조, 2 B조, 10+번호는 한 명. */
@@ -26,6 +26,7 @@ export function command(w: World, c: Cmd): boolean {
     near(c.p).forEach((a, i) => { a.order = { k: "hold", p: spots[i % spots.length], yaw: wrap(c.yaw + [0, 0.9, -0.9, 2.6][i % 4]) }; }); w.say(l[0], "yes", true); return true;
   }
   if (c.k === "cuff") { const a = near(w.actors[c.id])[0]; if (a.order?.k === "cuff") return false; a.order = { k: "cuff", id: c.id, back: a.order ?? { k: "follow" }, t: 0 }; w.say(a, "yes", true); return true; }
+  if (c.k === "snipe") { if (w.actors[c.id].grab < 0) return false; leave(w, l); for (const a of l) if (a.order?.k !== "snipe") a.order = { k: "snipe", id: c.id, back: { k: "follow" }, t: 0, w: 9, p: null }; w.say(l[0], "snipe", true); return true; }
   // 문: 붙고, 열고, 들어간다
   const d = w.sp.doors[c.door], who = near(d.def); leave(w, l);
   const side = w.sp.side(d, who[0].x, who[0].z), room = beyond(w, d, side), only = c.k === "stack";
@@ -109,12 +110,15 @@ export function stepOfficer(w: World, a: Actor): void {
   m.think -= DT; m.react = Math.max(0, m.react - DT);
   if (m.think <= 0) {
     m.think = 0.1; let best: Actor | null = null, bs = 1e9;
-    for (const b of w.actors) { if (b.side !== "sus" || b.hp <= 0 || b.safe || b.pose !== "stand" || !w.gunOf(b)) continue; const d = dist3(a, b) - (w.t - b.threat < 1 ? 4 : 0); if (d < bs && w.sees(a, b, 1.5, 18)) (bs = d), (best = b); }
+    for (const b of w.actors) { if (b.side !== "sus" || b.hp <= 0 || b.safe || b.pose !== "stand" || !w.gunOf(b)) continue; const d = dist3(a, b) - (b.grab >= 0 ? -6 : w.t - b.threat < 1 ? 4 : 0); if (d < bs && w.sees(a, b, 1.5, 18)) (bs = d), (best = b); }
     if (best) { if (m.target !== best.id) { m.react = w.rng.range(0.32, 0.5); if (m.target < 0) w.say(a, "contact"); m.target = best.id; } m.quiet = 0; } else if (m.target >= 0 && (m.quiet += 0.1) > 0.8) { const t = w.actors[m.target]; if (t.hp <= 0) w.say(a, "down"); m.target = -1; }
   }
   const T = m.target >= 0 ? w.actors[m.target] : null, mv = o.k === "enter";
   a.aiming = true; let busy = false;
-  if (T && T.hp > 0 && T.pose === "stand" && m.quiet === 0) {
+  // 인질을 붙잡고 있으면 머리를 겨눈 채 쏘지 않는다. 쏘라는 명령이 있을 때만 틈을 찾는다
+  if (o.k === "snipe") { if (!T || T.grab >= 0) return snipe(w, a, o); }
+  else if (T && T.hp > 0 && T.grab >= 0) { busy = true; w.aimAt(a, w.eye(T), 6); if (w.t - m.shout > 9) { m.shout = w.t; w.say(a, "noShot"); } const L = dist2(a, T); if (L < 3.6 && o.k !== "cuff") { const k = (3.6 - L) * 1.4; a.vx = damp(a.vx, ((a.x - T.x) / L) * k, 8, DT); a.vz = damp(a.vz, ((a.z - T.z) / L) * k, 8, DT); return; } if (o.k === "enter") { o.i = o.pts.length; w.halt(a); return; } } // 자극하지 않게 떨어져 선다
+  else if (T && T.hp > 0 && T.pose === "stand" && m.quiet === 0) {
     const off = w.aimAt(a, w.chest(T), 9), hot = w.t - T.threat < 0.6; busy = true;
     if (w.t - m.shout > 1.7 && T.stun <= 0) { m.shout = w.t; w.shout(a); }
     // 겨누거나 쏘는 놈만 쏜다. 경고한 뒤에도 무기를 든 채면 쏜다
@@ -160,6 +164,18 @@ export function stepOfficer(w: World, a: Actor): void {
       return;
     }
   }
+}
+/** 인질범의 머리가 드러나는 자리로 돌아가, 곧은 사선이 나면 쏜다. */
+function snipe(w: World, a: Actor, o: Extract<Order, { k: "snipe" }>): void {
+  const b = w.actors[o.id], g = w.gunOf(a); if (b.hp <= 0 || b.grab < 0) { if (a.slot) { a.slot = 0; a.swap = 0.5; } a.order = o.back; return; }
+  if (g?.id === "r870") { a.slot = 1; a.swap = 0.5; } a.aiming = true; const at = w.eye(b), e = w.eye(a), off = w.aimAt(a, at, 6);
+  if (dist2(a, b) < 9 && w.clearShot(e, at, a, b)) { w.halt(a); o.t += DT; if (o.t > 0.7 && off < 0.012 && a.swap <= 0) w.pull(a, at, 0.004); return; }
+  o.t = 0; o.w += DT;
+  if (o.w > 2.5 && w.rng.chance(0.1)) {
+    o.w = 0; let bs = -1e9; o.p = null;
+    for (let i = 0; i < 70; i++) { const n = w.rng.int(0, w.nav.x.length - 1), p = v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]), d = dist2(p, b); if (Math.abs(p.y - b.y) > 0.5 || d > 7 || d < 1.8 || w.nav.door[n] >= 0) continue; const s = -dist2(a, p) * 0.4 - Math.max(0, 3.4 - d) * 1.5 - (w.actors.some((q) => q !== a && q.side === "cop" && dist2(q, p) < 0.7) ? 3 : 0); if (s > bs && w.clearShot(v3(p.x, p.y + 1.64 * a.size, p.z), at, a, b)) (bs = s), (o.p = p); }
+  }
+  if (o.p) w.go(a, o.p, 1.5, 0.2, false); else w.halt(a);
 }
 function look(w: World, a: Actor, yaw: number, busy: boolean): void { w.halt(a); if (busy) return; a.yaw = turnTo(a.yaw, wrap(yaw + Math.sin(w.t * 0.7 + a.id * 2) * 0.22), DT * 4); a.pitch = damp(a.pitch, 0, 5, DT); }
 /** 사선에 우리 편이나 민간인이 있는가. */

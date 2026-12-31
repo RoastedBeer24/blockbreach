@@ -8,14 +8,15 @@ import { DT, IDLE, World } from "../src/sim/world";
 const n = +(process.argv[2] ?? 10), s0 = +(process.argv[3] ?? 1), fight = process.argv[4] !== "0", loud = !!process.argv[5];
 const sum: Record<string, number> = {};
 for (let s = s0; s < s0 + n; s++) {
-  const w = new World("house", KIT, s), me = w.me, t0 = performance.now(); let worst = 0, stuck = 0;
+  const w = new World("house", KIT, s), me = w.me, t0 = performance.now(); let worst = 0, stuck = 0, took = 0;
   const foes = w.actors.filter((a) => a.side === "sus").length, civs = w.actors.filter((a) => a.side === "civ").length;
   const step = (f?: (a: typeof me) => void) => {
     const q = performance.now();
     // 눈에 보이는 적은 겨누어 쏜다
     const foe = fight ? w.actors.find((b) => b.side === "sus" && b.hp > 0 && b.pose === "stand" && w.gunOf(b) && w.sees(me, b, 3.2, 14)) : undefined, inp = { ...IDLE, yaw: me.yaw, pitch: me.pitch };
-    if (foe) { const e = w.eye(me), c = w.chest(foe); inp.yaw = yawTo(e.x, e.z, c.x, c.z); inp.pitch = Math.atan2(c.y - e.y, dist2(e, c)); inp.ads = true; if (w.t - foe.warned > 6) w.shout(me); inp.fire = w.t - foe.threat < 1 && Math.floor(w.t * 4) % 2 === 0; }
-    w.step(inp); if (!foe) f?.(me);
+    if (foe && foe.grab >= 0) { inp.yaw = yawTo(me.x, me.z, foe.x, foe.z); if (s % 2) command(w, { k: "snipe", id: foe.id }); else w.shout(me); if (dist2(me, foe) < 2.6) inp.mz = 1; } // 인질범: 홀수 판은 팀에게 쏘라 하고, 짝수 판은 말로 푼다
+    else if (foe) { const e = w.eye(me), c = w.chest(foe); inp.yaw = yawTo(e.x, e.z, c.x, c.z); inp.pitch = Math.atan2(c.y - e.y, dist2(e, c)); inp.ads = true; if (w.t - foe.warned > 6) w.shout(me); inp.fire = w.t - foe.threat < 1 && Math.floor(w.t * 4) % 2 === 0; }
+    w.step(inp); if (w.actors.some((a) => a.grab >= 0)) took = 1; if (!foe) f?.(me);
     for (const e of w.ev) { if (loud && (e.t === "say" || (e.t === "ui" && e.text))) console.log(`  ${w.t.toFixed(1)} ${e.t === "say" ? `[${w.actors[e.id].name}${e.id} ${w.roomName(w.roomOf(w.actors[e.id]))}] ` : "* "}${e.text}`); }
     w.ev.length = 0; worst = Math.max(worst, performance.now() - q);
   };
@@ -34,7 +35,7 @@ for (let s = s0; s < s0 + n; s++) {
   }
   for (const b of w.actors) if (w.phase === "play" && w.canCuff(b)) { goto(b.x, b.y, b.z); command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); }
   const left = w.actors.filter((a) => a.side === "sus" && !a.safe && a.hp > 0), S = w.stats;
-  console.log(`씨앗 ${s}: ${w.phase} ${w.t.toFixed(0)}초 용의자 ${foes} (체포 ${S.arrests} 사살 ${S.kills} 중상 ${S.downs} 남음 ${left.map((a) => `${a.model}:${a.brain!.mode}:${a.pose}@${w.roomName(w.roomOf(a))}`).join(",")}) 민간인 ${civs} (확보 ${S.civSafe} 사망 ${S.civDead} 피격 ${S.civHurt}) 대원 손실 ${S.mates} 체력 ${me.hp.toFixed(0)} 부당 ${S.bad} 막힘 ${stuck} | 최악 한 틱 ${worst.toFixed(1)}ms 전체 ${(performance.now() - t0).toFixed(0)}ms`);
-  for (const [k, v] of Object.entries({ [w.phase]: 1, arrests: S.arrests, kills: S.kills, downs: S.downs, mates: S.mates, civDead: S.civDead, bad: S.bad, stuck, left: left.length })) sum[k] = (sum[k] ?? 0) + v;
+  console.log(`씨앗 ${s}: ${w.phase} ${w.t.toFixed(0)}초 용의자 ${foes} (체포 ${S.arrests} 사살 ${S.kills} 중상 ${S.downs} 인질해방 ${S.freed} 남음 ${left.map((a) => `${a.model}:${a.brain!.mode}:${a.pose}@${w.roomName(w.roomOf(a))}`).join(",")}) 민간인 ${civs} (확보 ${S.civSafe} 사망 ${S.civDead} 피격 ${S.civHurt}) 대원 손실 ${S.mates} 체력 ${me.hp.toFixed(0)} 부당 ${S.bad} 막힘 ${stuck} | 최악 한 틱 ${worst.toFixed(1)}ms 전체 ${(performance.now() - t0).toFixed(0)}ms`);
+  for (const [k, v] of Object.entries({ [w.phase]: 1, arrests: S.arrests, kills: S.kills, downs: S.downs, mates: S.mates, freed: S.freed, hostage: took, civDead: S.civDead, bad: S.bad, stuck, left: left.length })) sum[k] = (sum[k] ?? 0) + v;
 }
 console.log(sum);

@@ -26,7 +26,7 @@ export class Stage {
     for (const m of this.men.values()) { this.scene.remove(m.mesh, m.glow, m.shade); if (m.gmesh) this.scene.remove(m.gmesh); } this.men.clear(); for (const l of this.loose) this.scene.remove(l.m); this.loose = []; for (const b of this.bangs) this.scene.remove(b); this.bangs = []; for (const q of this.targets) this.scene.remove(q.m); this.targets = [];
     if (this.level) { this.scene.remove(this.level.root); this.level.dispose(); }
     this.level = await Level.load(w.map, w.sp, (k) => step(k * 0.6)); this.scene.add(this.level.root); this.power = w.power ? 1 : 0; this.eyeSet = false; this.fx.reset(); this.floor = (p) => w.sp.ground(p.x, p.y + 0.1, p.z, 0.03); this.pools.clear(); this.wounds.clear(); this.heat = 0; this.eject = []; for (const q of this.mags) this.scene.remove(q.m); this.mags = []; this.view.onMag = (g) => this.dropMag(w, g);
-    for (const g of ["m4a1", "mp5a5", "r870", "glock17", "wasr10", "m500", "m10", "knife", "flashbang", "ram", "cuffs"]) await this.gun(g); step(0.8);
+    for (const g of ["m4a1", "mp5a5", "r870", "glock17", "wasr10", "m500", "m10", "knife", "strongarm", "flashbang", "ram", "cuffs"]) await this.gun(g); step(0.8);
     for (const a of w.actors) if (a !== w.me) await this.man(a);
     for (const q of w.targets) { const m = await loadModel("target"), g = new THREE.Group(), mesh = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0)); g.position.set(q.x, 0, q.z); g.add(mesh); this.scene.add(g); this.targets.push({ m: g }); }
     step(1); this.resize();
@@ -67,6 +67,7 @@ export class Stage {
     else if (e.t === "climb" && e.id === me.id) this.shake = Math.min(1, this.shake + 0.12);
     else if (e.t === "land" && e.id === me.id) { this.dip = Math.min(0.16, 0.035 + e.v * 0.09); }
     else if (e.t === "drop") { if (this.gunGeo.has(e.gun)) { const { m, mat } = this.gunMesh(e.gun), y = w.sp.ground(e.p.x, e.p.y + 0.3, e.p.z, 0.05), M = new THREE.Matrix4().compose(new THREE.Vector3(e.p.x, y + 0.03, e.p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, e.yaw, Math.PI / 2, "YXZ")), new THREE.Vector3(1, 1, 1)); void M; m.userData.all = true; const h = Math.min(1.25, 1.05 + Math.random() * 0.1); this.scene.add(m); this.mags.push({ m, mat, p: new THREE.Vector3(e.p.x, y + h, e.p.z), v: 0.1, yaw: e.yaw, tilt: 0.25, t: 0 }); } }
+    else if (e.t === "blow") { if (e.hit !== "none" && e.id === me.id) this.shake = Math.min(1, this.shake + 0.3); if (e.hit === "wall") this.fx.spawn("plaster", e.p, 0.35, { mul: 0.6, lit: true }); }
     else if (e.t === "hurt") this.shake = Math.min(1.2, this.shake + 0.5);
     else if (e.t === "target") this.fx.spawn("wood", e.p, 0.5);
   }
