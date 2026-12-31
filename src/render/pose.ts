@@ -4,6 +4,7 @@ import { JOINTS } from "../art/model/people";
 import { POINTS } from "../art/model/guns";
 import { GUNS, type GunId } from "../sim/arms";
 import { clamp, damp, wrap } from "../sim/math";
+import { buttArc } from "./fit";
 import { COUNT, P as J } from "../sim/ragdoll";
 import type { Actor } from "../sim/world";
 
@@ -86,7 +87,7 @@ export class Rig {
     }
     // 상체
     const pitch = a.pitch * (1 - s.kneel), lean = -a.lean * 0.34, hit = a.hit * 0.22, sn = Math.sin(a.hitDir - a.yaw), cs = Math.cos(a.hitDir - a.yaw);
-    b.spine.position.set(0, 1 * U + breath, 0); b.spine.rotation.set(-0.06 - s.run * 0.2 - s.crouch * 0.16 + pitch * 0.3 - s.cower * 0.75 + (0.16 - Math.sin(s.sit * Math.PI) * 0.75) * s.sit - s.stun * 0.35 - s.ache * (a.painZone === "belly" ? 0.6 : a.painZone === "leg" ? 0.3 : 0.16) + Math.sin(t * 9 + a.id) * 0.03 * s.ache + hit * cs * (1 + s.ache * 0.8) - slump * 0.55 - climb * 0.5 + s.lz * 0.9 + s.held * 0.1 - s.blade * 0.07, twist - hipT - s.blade * BLADE, limp * 0.16 * Math.sin(ph) + lean - hit * sn * 0.7 - s.lx * 0.7 - Math.sin(ph) * 0.02 * s.amp);
+    b.spine.position.set(0, 1 * U + breath, 0); b.spine.rotation.set(-0.06 - s.run * 0.2 - s.crouch * 0.16 + pitch * 0.3 - s.cower * 0.75 + (0.16 - Math.sin(s.sit * Math.PI) * 0.75) * s.sit - s.stun * 0.35 - s.ache * (a.painZone === "belly" ? 0.6 : a.painZone === "leg" ? 0.3 : 0.16) + Math.sin(t * 9 + a.id) * 0.03 * s.ache + hit * cs * (1 + s.ache * 0.8) - slump * 0.55 - climb * 0.5 + s.lz * 0.9 + s.held * 0.1 - s.blade * 0.07, twist - hipT - s.blade * BLADE + (P && !P.pistol && a.swing >= 0 ? buttArc(a.swing).y * 0.62 - buttArc(a.swing).k * 0.35 : 0), limp * 0.16 * Math.sin(ph) + lean - hit * sn * 0.7 - s.lx * 0.7 - Math.sin(ph) * 0.02 * s.amp);
     b.head.rotation.set(pitch * 0.55 - s.blade * 0.03 + s.crouch * 0.12 + s.run * 0.14 - s.cower * 0.35 - s.cuff * 0.35 - s.stun * 0.2 + s.sip * 0.22 - s.ache * (a.painZone === "head" ? -0.1 : 0.35) - slump * 0.35 + climb * 0.3, 0, -lean * 0.4 - s.blade * 0.13);
     // 팔: 가슴 뼈의 좌표에서 목표를 잡는다 (가슴 뼈의 축은 높이 15.4)
     const { a: _a } = this.tmp; void _a; const T = V(), EL = V(-0.5, -1, 0.35), ER = V(0.55, -1, 0.35), free = 1 - Math.max(s.hands, s.cuff, s.cower, s.stun, f); this.gunOn = !!P && free > 0.4;
@@ -98,7 +99,7 @@ export class Rig {
       if (s.feed > 0.01) { const k = s.feed, b = Math.sin(clamp((R - 0.72) / 0.08) * Math.PI) * 0.03; hold.lerp(V(0.13, 0.3 + b, -0.2), k); q.slerp(Q().setFromEuler(new THREE.Euler(0.3 + b * 3, 0.42, one ? -0.75 : -0.5, "YXZ")), k); } // 장전: 총을 눈앞으로 들고 기울여 탄창 자리를 내 쪽으로
       if (s.down > 0.01) { hold.lerp(long ? V(0.1, 0.1, -0.2) : V(0.27, -0.2, 0), s.down); q.slerp(Q().setFromEuler(new THREE.Euler(long ? -1.15 : -1.5, long ? 0.4 : 0, 0)), s.down); } // 바꿔 들 때는 내렸다가 올린다
       if (s.blade > 0.01) { const T = Q().setFromEuler(new THREE.Euler(0, BLADE * s.blade, 0)); hold.lerp(V(0.155, hold.y - 0.005, far ? -0.13 : -0.17), s.blade).applyQuaternion(T); q.premultiply(T); hold.x += 0.02 * s.blade; } // 몸을 튼 만큼 총은 앞을 본다. 개머리판은 오른어깨에
-      if (a.swing >= 0) { const f = Math.sin(clamp(a.swing / 0.5) * Math.PI); hold.z -= f * 0.24; hold.y += f * 0.06; }
+      if (a.swing >= 0 && long && gun !== "ram") { const c = buttArc(a.swing), T = Q().setFromEuler(new THREE.Euler(0.1 * c.y, 2.25 * c.y, 0)); hold.lerp(V(0.02, 0.44, -0.36), c.y); hold.z += c.k * 0.1; hold.y += c.k * 0.04; q.premultiply(T); } else if (a.swing >= 0) { const f = Math.sin(clamp(a.swing / 0.5) * Math.PI); hold.z -= f * 0.24; hold.y += f * 0.06; }
       if (s.grab > 0.01) { hold.lerp(V(0.36, 0.6, -0.26), s.grab); q.slerp(Q().setFromEuler(new THREE.Euler(0.05, 1.35, 0.1, "YXZ")), s.grab); } // 총구를 인질의 머리에 댄다
       this.tmp.m.compose(hold, q, V(1, 1, 1)); this.arm("R", T.set(0.01, -0.02, 0.045).applyMatrix4(this.tmp.m), ER);
       const l = P.left[1] < -30 ? V(-0.22, 0.05, -0.18) : R >= 0 && P.mag ? this.feed(R, P.mag, one, this.tmp.m) : V(P.left[0] * 0.01 - 0.01, P.left[1] * 0.01 - 0.03, Math.max(P.left[2], -39) * 0.01 + (long ? 0.03 : 0)).applyMatrix4(this.tmp.m); if (s.grab > 0.01) l.lerp(V(0.1, 0.3, -0.47), s.grab); if (s.ache > 0.02) l.lerp(this.sore(a, -1), Math.min(1, s.ache * 1.4)); // 왼손으로 상처를 누른다
