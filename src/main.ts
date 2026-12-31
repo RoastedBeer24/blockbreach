@@ -21,7 +21,7 @@ import { lay, lift as hoist } from "./sim/haul";
 import { Hud, TEAM, type WheelItem } from "./ui/hud";
 import { Screens, thumbs } from "./ui/screens";
 import { keep, kit, settings } from "./ui/settings";
-import { Sound } from "./ui/sound";
+import { MIX, Sound } from "./ui/sound";
 
 const canvas = document.getElementById("view") as HTMLCanvasElement, query = new URLSearchParams(location.search), TEST = query.has("test");
 const stage = new Stage(canvas), hud = new Hud(), snd = new Sound();
@@ -226,7 +226,7 @@ function events(): void {
       case "body": if (e.id !== me.id) snd.small(e.armor ? "armor" : "hit", { p: e.p, far: 9 }); break; case "hurt": hud.hurt(e.dir, e.dmg); snd.small(e.armor ? "armor" : "hit", { gain: 1.2 }); break;
       case "say": { const a = w.actors[e.id], d = dist3(a, me), m = a !== me && wall(w.eye(a)); snd.voice(e.text, a.id, e.loud, a === me ? { gain: 0.5 } : { p: w.eye(a), muffle: m }); if (a.side === "cop" || (d < (e.loud ? 16 : 8) && !(m && d > 9))) hud.say(a.name, a === me ? "#ffffff" : a.side === "cop" ? TEAM[a.team] : a.side === "civ" ? "#6fc48a" : "#e2574c", e.text); break; }
       case "door": snd.door(e.how, e.p, wall(e.p)); break; case "bang": snd.bang(e.p, wall(e.p)); if (me.blind > 0.3) { snd.deafen(me.blind); hud.bang(me.blind / 2.4); } break; case "bounce": snd.small("bounce", { p: e.p, gain: Math.min(1, e.v / 4) }); break; case "throw": snd.small("throw", { p: w.eye(w.actors[e.id]) }); break; case "glass": snd.glass(e.whole, e.p, wall(e.p)); break; case "climb": snd.climb(e.id === me.id ? { gain: 0.8 } : { p: e.p }); break; case "land": snd.land(e.v, e.id === me.id ? { gain: 0.8 } : { p: e.p }); break;
-      case "step": snd.step(e.stuff, e.run, e.id === me.id ? { gain: 0.55 } : { p: e.p, muffle: wall(v3(e.p.x, e.p.y + 0.4, e.p.z)), gain: 1.3 }); break; case "blow": snd.small(e.hit === "none" ? "swing" : e.hit === "wall" ? "knock" : e.k === "blade" ? "slash" : "thud", e.id === me.id ? { gain: 0.9 } : { p: e.p }); break; case "drop": snd.small("empty", { p: e.p, gain: 1.4 }); break; case "target": snd.small("ding", { p: e.p, far: 40, gain: 0.7 }); hud.note(`${e.score}점`, 0.9); break;
+      case "step": snd.step(e.stuff, e.run, e.id === me.id ? { gain: 0.38 } : { p: e.p, muffle: wall(v3(e.p.x, e.p.y + 0.4, e.p.z)), gain: 1.3 }); break; case "blow": snd.small(e.hit === "none" ? "swing" : e.hit === "wall" ? "knock" : e.k === "blade" ? "slash" : "thud", e.id === me.id ? { gain: 0.9 } : { p: e.p }); break; case "drop": snd.small("empty", { p: e.p, gain: 1.4 }); break; case "target": snd.small("ding", { p: e.p, far: 40, gain: 0.7 }); hud.note(`${e.score}점`, 0.9); break;
       case "ui": if (e.k === "note" && e.text) { hud.note(e.text); snd.small("bad", { gain: 0.5 }); } else if (e.k === "order" && e.text) hud.note(e.text, 1.8); else if (e.k === "empty") snd.small("empty"); else if (e.k === "reload") { const g = w.gunOf(me); if (g && GUNS[g.id].single) snd.small(me.dry ? "port" : "shell", { gain: 0.8 }); else if (g) snd.reload(g.id, me.dry); } else if (e.k === "cuff") { const b = w.actors[e.id!]; snd.small("cuff", { p: w.chest(b) }); } else if (e.k === "power") { snd.small("power"); hud.note(w.power ? "전기가 들어왔다" : "집 안의 불이 꺼졌다"); } else if (e.k === "bandage") snd.small("bandage"); else if (e.k === "clear") { hud.note("전 구역 확보. 상황 종료", 5); snd.small("ok"); } else if (e.k === "fail") snd.small("bad"); break;
     }
   }
@@ -269,6 +269,6 @@ function draw(dt: number): void {
   stage.frame(w, clamp(acc / DT), dt, look, shown(), w.t); look = { x: 0, y: 0 }; hud.el.classList.toggle("off", !!screens.open && screens.open !== "pause"); hud.update(w, stage, run ? dt : 0, { slot, prompt: run ? prompt() : "", goal: goal(), semi: w.semi, point: pointing }); pace(dt);
 }
 stage.fov = settings.fov; stage.blood = settings.blood; snd.volume = settings.volume; quality(); stage.fx.onCase = (p) => snd.small("case", { p, far: 5 });
-if (TEST) Object.assign(window, { bb: { get w() { return w; }, stage, hud, screens, start, get inp() { return inp; }, down, up, tick, draw, keys, shown, doing, command: (c: Cmd) => command(w, c), set: (o: { slot?: number }) => { if (o.slot !== undefined) swapTo(o.slot); }, get busy() { return busy; }, get carry() { return carry; }, set carry(v) { carry = v; }, wave, sip } });
+if (TEST) Object.assign(window, { bb: { Sound, MIX, get w() { return w; }, stage, hud, screens, start, get inp() { return inp; }, down, up, tick, draw, keys, shown, doing, command: (c: Cmd) => command(w, c), set: (o: { slot?: number }) => { if (o.slot !== undefined) swapTo(o.slot); }, get busy() { return busy; }, get carry() { return carry; }, set carry(v) { carry = v; }, wave, sip } });
 else requestAnimationFrame(frame);
 void start(TEST ? query.get("map") ?? "hq" : "hq").catch((e: Error) => { screens.show("err", `<div class="win"><h1>게임을 켜지 못했습니다</h1><p>${e.message}</p></div>`, () => {}); console.error(e); });

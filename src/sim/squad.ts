@@ -65,7 +65,7 @@ export function stackSlots(w: World, d: Door, side: number, n: number): V3[] {
     const k = w.nav.near(x, d.def.y, z, 1); if (k < 0) continue; const p = v3(w.nav.x[k], w.nav.y[k], w.nav.z[k]); if (dist2(p, { x, z }) <= 0.35 && ok(p, 0.5)) o.push(p);
   }
   // 모자라면 문 정면을 비켜 가까운 데부터, 그래도 모자라면 좁혀 선다
-  for (const [gap, off] of [[0.55, 0.42], [0.42, 0]] as const) { if (o.length >= n) break; const l: { p: V3; s: number }[] = []; for (let i = 0; i < w.nav.x.length; i++) { const p = v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]), D = dist2(p, d.def), lat = Math.abs(ax ? p.x - d.def.x : p.z - d.def.z); if (D > 4 || D < 0.6 || lat < off || !ok(p, 0)) continue; l.push({ p, s: D - lat * 0.4 }); } l.sort((a, b) => a.s - b.s); for (const q of l) { if (o.length >= n) break; if (o.every((r) => dist2(q.p, r) >= gap)) o.push(q.p); } }
+  for (const [gap, off] of [[0.55, 0.42], [0.42, 0]] as const) { if (o.length >= n) break; const l: { p: V3; s: number }[] = []; for (let i = 0; i < w.nav.x.length; i++) { if (Math.abs(w.nav.x[i] - d.def.x) > 4 || Math.abs(w.nav.z[i] - d.def.z) > 4) continue; const p = v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]), D = dist2(p, d.def), lat = Math.abs(ax ? p.x - d.def.x : p.z - d.def.z); if (D > 4 || D < 0.6 || lat < off || Math.abs(p.y - d.def.y) > 0.5) continue; l.push({ p, s: D - lat * 0.4 }); } l.sort((a, b) => a.s - b.s); for (const q of l) { if (o.length >= n) break; if (ok(q.p, gap)) o.push(q.p); } }
   return o;
 }
 /** 방의 구석들: 문에서 떨어지고 서로도 떨어진 자리. 앞의 둘은 들어서자마자의 양쪽 구석이다. */
@@ -134,6 +134,7 @@ function tend(w: World): void {
   if (Math.hypot(w.me.vx, w.me.vz) < 0.2) for (const a of free) for (const d of w.sp.doors) { if (S.told.has(d.i) || d.broken || Math.abs(d.def.y - a.y) > 1 || dist2(a, d.def) > 3.6 || dist2(w.me, d.def) > 5) continue; const q = beyond(w, d, w.sp.side(d, a.x, a.z)); if (q < 0 || S.seen.has(q) || !w.sp.clear(w.eye(a), v3(d.def.x + (a.x - d.def.x) * 0.15, d.def.y + 1.3, d.def.z + (a.z - d.def.z) * 0.15)) || w.t - a.talkT < 3 || w.actors.some((b) => b.side === "sus" && w.t - b.threat < 5 && b.hp > 0)) continue; S.told.add(d.i); w.say(a, Math.abs(d.to) > 0.1 ? "ajar" : "unseen", true); return; }
 }
 export function stepOfficer(w: World, a: Actor): void {
+  if ((a.order?.k === "enter" || a.order?.k === "stack") && !w.squad.groups.includes(a.order.g)) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw }; // 묶고 돌아와 보니 진입이 이미 끝났다: 그 자리를 지킨다
   const o = a.order ?? { k: "follow" };
   a.tool = o.k === "stack" && o.g.stage === "act" && o.g.how === "ram" && o.g.ids[0] === a.id && Math.abs(o.g.door.to) < 0.5 && dist2(a, o.p) < 0.5 ? "ram" : "";
   if (o.k === "idle") { w.halt(a); a.aiming = false; a.torch = false; a.yaw = turnTo(a.yaw, dist2(a, w.me) < 2.2 ? yawTo(a.x, a.z, w.me.x, w.me.z) : o.yaw, DT * 2.5); return; }

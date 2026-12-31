@@ -5,8 +5,8 @@ export interface Ammo { name: string; dmg: number; /** 소나무로 몇 센티�
 export const AMMO: Record<AmmoId, Ammo> = {
   "556fmj": { name: "5.56mm FMJ", dmg: 58, pen: 32, rifle: true, pellets: 1, soft: 0.92 },
   "556jhp": { name: "5.56mm JHP", dmg: 74, pen: 16, rifle: true, pellets: 1, soft: 0.7 },
-  "9fmj": { name: "9mm FMJ", dmg: 34, pen: 18, rifle: false, pellets: 1, soft: 0.3 },
-  "9jhp": { name: "9mm JHP", dmg: 45, pen: 9, rifle: false, pellets: 1, soft: 0.2 },
+  "9fmj": { name: "9mm FMJ", dmg: 34, pen: 18, rifle: false, pellets: 1, soft: 0.54 },
+  "9jhp": { name: "9mm JHP", dmg: 45, pen: 9, rifle: false, pellets: 1, soft: 0.3 },
   buck: { name: "12게이지 벅샷", dmg: 17, pen: 8, rifle: false, pellets: 9, soft: 0.35 },
   "38": { name: ".38 스페셜", dmg: 38, pen: 10, rifle: false, pellets: 1, soft: 0.25 },
   "762": { name: "7.62x39mm", dmg: 64, pen: 42, rifle: true, pellets: 1, soft: 0.95 },
@@ -45,7 +45,7 @@ export const blowOf = (id: GunId): Blow => (id === "knife" || id === "strongarm"
 export type VestId = "none" | "soft" | "plate";
 export const VESTS: Record<VestId, { name: string; weight: number; note: string }> = {
   none: { name: "방탄복 없음", weight: 0, note: "가장 빠르지만 두세 발에 쓰러진다." },
-  soft: { name: "소프트 아머 IIIA", weight: 2.6, note: "권총탄 대부분을 막는다. 소총탄은 뚫린다." },
+  soft: { name: "소프트 아머 IIIA", weight: 2.6, note: "권총탄의 힘을 크게 줄인다. 소총탄은 뚫린다." },
   plate: { name: "플레이트 캐리어 IV", weight: 9.4, note: "가슴과 등의 판이 소총탄까지 막는다. 무겁고, 맞을수록 약해진다." },
 };
 export interface Kit { main: GunId; ammo: AmmoId; sideAmmo: AmmoId; vest: VestId; helmet: boolean; bangs: number; mates: number; /** 총마다 단 부품 */ parts: Partial<Record<GunId, Partial<Record<string, string>>>>; /** 보조장비 */ aux: "none" | "nvg" }
