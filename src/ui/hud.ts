@@ -1,4 +1,5 @@
 // 화면 위의 정보. 필요한 것만, 가장자리에.
+import { caps } from "./keys";
 import { missionOf } from "../maps/missions";
 import { AMMO, THROWS, VESTS, TOOLS } from "../sim/arms";
 import { clamp } from "../sim/math";
@@ -17,7 +18,7 @@ export class Hud {
     for (const e of this.el.querySelectorAll<HTMLElement>("[id]")) this.$[e.id] = e;
   }
   private eyeOf = false;
-  private put(id: string, h: string): void { if (this.last[id] !== h) { this.last[id] = h; this.$[id].innerHTML = h; } }
+  private put(id: string, h: string): void { if (id === "prompt" || id === "goal") h = caps(h); if (this.last[id] !== h) { this.last[id] = h; this.$[id].innerHTML = h; } }
   say(name: string, color: string, text: string): void { this.subs.push({ h: `<span><b style="color:${color}">${esc(name)}</b>${esc(text)}</span>`, t: 2.2 + text.length * 0.07 }); if (this.subs.length > 3) this.subs.shift(); }
   note(text: string, t = 2.6): void { if (this.notes.some((n) => n.h === text)) return; this.notes.push({ h: text, t }); if (this.notes.length > 3) this.notes.shift(); }
   mark(p: { x: number; y: number; z: number }, text: string): void { this.marks = this.marks.filter((m) => m.text !== text); this.marks.push({ p, t: 1.8, text }); }

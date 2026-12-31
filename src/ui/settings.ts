@@ -3,11 +3,11 @@ import { GUNS, KIT, POUCH, VESTS, type GunId, type Kit, fits870, TOOLS } from ".
 import { clean, crewOf, MAINS, SLOTS, STOCK, sideOf } from "../sim/parts";
 import { LEVELS, type Level } from "../sim/habits";
 import { MATES } from "../sim/world";
-export interface Settings { sens: number; adsSens: number; fov: number; volume: number; quality: "auto" | "high" | "low"; fps: boolean; invert: boolean; /** 조준: 누르는 동안만 */ adsHold: boolean; /** 앉기: 누르는 동안만 */ crouchHold: boolean; blood: boolean; /** 난이도 */ level: Level }
-const DEF: Settings = { sens: 1, adsSens: 0.8, fov: 74, volume: 0.8, quality: "auto", fps: false, invert: false, adsHold: true, crouchHold: true, blood: true, level: "normal" };
+export interface Settings { sens: number; adsSens: number; fov: number; volume: number; quality: "auto" | "high" | "low"; fps: boolean; invert: boolean; /** 조준: 누르는 동안만 */ adsHold: boolean; /** 앉기: 누르는 동안만 */ crouchHold: boolean; blood: boolean; /** 난이도 */ level: Level; /** 바꾼 조작 키: 처음의 키 → 지금의 키 */ binds: Record<string, string>; /** 레펠 안내를 본 횟수 */ roped: number }
+const DEF: Settings = { sens: 1, adsSens: 0.8, fov: 74, volume: 0.8, quality: "auto", fps: false, invert: false, adsHold: true, crouchHold: true, blood: true, level: "normal", binds: {}, roped: 0 };
 const read = <T extends object>(k: string, d: T): T => { try { return { ...d, ...(JSON.parse(localStorage.getItem(k) ?? "{}") as Partial<T>) }; } catch { return { ...d }; } };
 export const settings = read("bb-settings", DEF), kit: Kit = read("bb-kit", KIT);
-if (!(settings.level in LEVELS)) settings.level = "normal";
+if (!(settings.level in LEVELS)) settings.level = "normal"; if (!settings.binds || typeof settings.binds !== "object") settings.binds = {}; settings.binds = { ...settings.binds };
 /** 지난 판이 남긴 값이나 망가진 값은 처음 것으로 되돌린다. */
 export function mend(k: Kit): Kit {
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 4 ? v : d); if (!MAINS.includes(k.main)) k.main = KIT.main; if (!GUNS[k.main].ammo.includes(k.ammo)) k.ammo = GUNS[k.main].ammo[0]; k.side = sideOf(k); if (!GUNS[k.side].ammo.includes(k.sideAmmo)) k.sideAmmo = GUNS[k.side].ammo[0];

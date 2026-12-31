@@ -31,7 +31,7 @@ export function hook(w: World, a: Actor, A: Anchor, lat = sideOfRope(w, A, a)): 
   w.ev.push({ t: "rope", id: a.id, k: "hook", p: v3(A.x, A.top + 0.6, A.z) }); w.noise(a, 4, a);
 }
 /** 지금 차고 들어갈 수 있는 창. */
-export function holeOf(a: Actor): Hole | null { const r = a.rope; if (!r || r.s !== "hang") return null; return r.a.holes.find((h) => a.y > h.y - 0.75 && a.y < h.y + 1.35) ?? null; }
+export function holeOf(a: Actor): Hole | null { const r = a.rope; if (!r || r.s !== "hang") return null; return r.a.holes.find((h) => a.y > h.y - 0.75 && a.y < h.y + 1.1) ?? null; }
 const ease = (k: number) => { const q = clamp(k); return q * q * (3 - 2 * q); };
 /** v: 내려가는 쪽이 1, h: 바깥에서 벽을 볼 때 오른쪽이 1. */
 export function stepRope(w: World, a: Actor, i: { v: number; h: number; fast: boolean; jump: boolean; /** 누르고 있다 (놓으면 뛴다) */ hold?: boolean }): void {
@@ -43,7 +43,7 @@ export function stepRope(w: World, a: Actor, i: { v: number; h: number; fast: bo
     if (k >= 1) { if (r.s === "back") { a.rope = undefined; a.y = A.top; w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1 }); restore(a, r); } else { r.s = "hang"; r.t = 0; a.y = startY; a.z = hangZ; r.vs = -0.9; } } return;
   }
   if (r.s === "in") { // 벽을 차고 물러났다가 창으로 뛰어든다
-    const P = Math.max(0, r.pow), L = 1.02 - P * 0.14, k = clamp(r.t / L), H = r.to!, inZ = A.wall - A.out * (0.95 + P * 0.5), q = ease((k - 0.36) / 0.64), back = Math.sin(clamp(k / 0.52) * Math.PI) * (0.5 + P * 0.55); a.x = r.x0 + (H.cx - r.x0) * ease(k / 0.55); a.z = r.z0 + A.out * back * (1 - q) + (inZ - r.z0) * q; a.y = r.y0 + (H.y + 0.66 - r.y0) * ease(k / 0.5) * (1 - ease((k - 0.74) / 0.26)) + (H.y - r.y0) * ease((k - 0.74) / 0.26); a.crouch = near(a.crouch, 1, DT * 5);
+    const P = Math.max(0, r.pow), L = 1.02 - P * 0.14, k = clamp(r.t / L), H = r.to!, inZ = A.wall - A.out * (0.95 + P * 0.5), late = clamp((Math.abs(r.y0 - H.y - 0.66) - 0.35) * 0.3, 0, 0.16), q = ease((k - 0.36 - late) / (0.64 - late)), back = Math.sin(clamp(k / 0.52) * Math.PI) * (0.5 + P * 0.55); a.x = r.x0 + (H.cx - r.x0) * ease(k / 0.55); a.z = r.z0 + A.out * back * (1 - q) + (inZ - r.z0) * q; a.y = r.y0 + (H.y + 0.66 - r.y0) * ease(k / 0.5) * (1 - ease((k - 0.74) / 0.26)) + (H.y - r.y0) * ease((k - 0.74) / 0.26); a.crouch = near(a.crouch, 1, DT * 5);
     if (was / L < 0.6 && k >= 0.6) { const b = w.sp.glass[H.pane].b; if (!w.sp.glass[H.pane].broken) w.hitGlass(H.pane, v3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), v3(0, 0, -A.out), 9, a); }
     if (k >= 1) { a.rope = undefined; a.y = H.y; a.vz = -A.out * (1.6 + P * 1.2); w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1.6 }); w.noise(a, 9, a); restore(a, r); crash(w, a, H, P); if (a === w.me) { w.trail.length = 0; w.trail.push(v3(a.x, a.y, a.z)); } } return;
   }
