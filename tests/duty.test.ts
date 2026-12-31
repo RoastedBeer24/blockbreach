@@ -36,6 +36,7 @@ describe("맡기는 일", () => {
   });
   it("가리킨 데에 섬광탄을 던지고, 던진 만큼 준다", () => { const w = make("house", 6); calm(w); const n = w.left.bang, m = w.me, i = w.nav.near(m.x + Math.sin(m.yaw) * -4, m.y, m.z - Math.cos(m.yaw) * 4, 6); expect(command(w, { k: "task", what: "bang", p: v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]) })).toBe(true); run(w, 12, () => w.left.bang < n); expect(w.left.bang).toBe(n - 1); });
   it("아는 함정이 있는 문은 풀고 나서 연다", () => { const w = make("house", 7); calm(w); const d = w.sp.doors[0]; near(w, 0); d.locked = false; d.trap = { k: "alarm", side: 1, known: true, ring: 0 }; let rang = 0; expect(command(w, { k: "door", door: 0, how: "open", hold: false } as never)).toBe(true); for (let k = 0; k < 1800 && Math.abs(d.to) < 0.5; k++) { w.step(IDLE); rang += w.ev.filter((e) => e.t === "alarm").length; w.ev.length = 0; } expect(Math.abs(d.to)).toBeGreaterThan(0.5); expect(rang).toBe(0); });
+  it("쐐기가 박힌 문은 두드리다 말지 않고 부순다", () => { const w = make("motel", 7), d = w.sp.doors[3]; calm(w); near(w, 3); d.locked = false; d.trap = undefined; d.wedged = true; expect(command(w, { k: "door", door: 3, how: "open", hold: false })).toBe(true); run(w, 25, () => Math.abs(d.to) > 0.5); expect(Math.abs(d.to)).toBeGreaterThan(0.5); });
   it("민간인인 척하는 일당은 수갑을 채우면 드러난다", () => { let n = 0; for (let s = 1; s <= 40 && n < 3; s++) { const w = make("motel", s, 0), a = w.actors.find((q) => q.guise); if (!a) continue; n++; expect(a.side).toBe("sus"); w.cuff(a, w.me); expect(a.guise).toBeFalsy(); expect(a.name).toBe("용의자"); } expect(n).toBeGreaterThan(0); });
   void emerge;
 });

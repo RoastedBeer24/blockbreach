@@ -119,7 +119,7 @@ export function stepSquad(w: World): void {
         if (dist2(W, p) > 0.4 && g.tries < 240) { g.tries++; g.t = 0; }
       }
       if (!open) {
-        if (d.locked && g.how !== "ram") { if (w.openDoor(d, W, "open")) continue; /* 안쪽에서는 손으로 푼다 */ g.how = g.how === "bang" ? "bang" : "ram"; g.tries++; w.say(W, "locked", true); d.tried = true; if (g.how === "bang") { g.t = -0.6; d.locked = false; w.openDoor(d, W, "ram"); } else g.t = -0.4; }
+        if ((d.locked || d.wedged) && g.how !== "ram") { if (w.openDoor(d, W, "open")) continue; /* 안쪽에서는 손으로 푼다 */ g.how = g.how === "bang" ? "bang" : "ram"; g.tries++; w.say(W, "locked", true); d.tried = true; if (g.how === "bang") { g.t = -0.6; d.locked = false; w.openDoor(d, W, "ram"); } else g.t = -0.4; }
         else if (g.t > (g.how === "ram" ? 1.1 : 0.35)) w.openDoor(d, W, g.how === "ram" ? "ram" : "open");
       } else if (g.how === "bang" || g.how === "cs") { if (g.t > 0.3) { const cs = g.how === "cs" && w.left.cs > 0; const T = l[1] ?? lead, c = corners(w, d, g.room, 1)[0], n = -g.side, mid = d.def.axis === "x" ? v3(d.def.x, d.def.y + 1.4, d.def.z + n * 0.5) : v3(d.def.x - n * 0.5, d.def.y + 1.4, d.def.z), to = c ?? mid, L = Math.max(1.5, dist2(mid, to)); w.say(T, cs ? "gas" : "bang", true); if (cs) w.left.cs--; w.bangs.push({ ...mid, vx: ((to.x - mid.x) / L) * Math.min(4.2, L * 1.3), vy: 0.6, vz: ((to.z - mid.z) / L) * Math.min(4.2, L * 1.3), fuse: 1.25, by: T.id, spin: 0, kind: cs ? "cs" : "bang" }); w.ev.push({ t: "throw", id: T.id }); next(cs ? "gas" : "bang"); } }
       else if (g.t > 0.15) enter(w, g, l, next);
@@ -187,7 +187,7 @@ export function stepOfficer(w: World, a: Actor): void {
   if ((a.order?.k === "enter" || a.order?.k === "stack") && !w.squad.groups.includes(a.order.g)) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw }; // 묶고 돌아와 보니 진입이 이미 끝났다: 그 자리를 지킨다
   const o = a.order ?? { k: "follow" };
   a.tool = o.k === "stack" && o.g.stage === "act" && (o.g.worker ?? o.g.ids[0]) === a.id && Math.abs(o.g.door.to) < 0.5 && dist2(a, o.p) < 0.5 && !o.g.set ? { ram: "ram", pry: "halligan", pick: "picks", charge: "charge" }[o.g.how as "ram"] ?? "" : "";
-  if (o.k === "chore" && o.work > 0 && (o.what === "peek" || o.what === "disarm")) a.tool = o.what === "peek" ? "scope" : "picks"; if (o.k === "stack" && (o.g.fix ?? 0) > 0 && o.g.door.trap && (o.g.worker ?? o.g.ids[0]) === a.id) a.tool = "picks";
+  if (o.k === "chore" && o.work > 0 && (o.what === "peek" || o.what === "disarm" || o.what === "wedge")) a.tool = o.what === "peek" ? "scope" : o.what === "wedge" ? "wedge" : "picks"; if (o.k === "stack" && (o.g.fix ?? 0) > 0 && o.g.door.trap && (o.g.worker ?? o.g.ids[0]) === a.id) a.tool = "picks";
   if (o.k === "idle") { w.halt(a); a.aiming = false; a.torch = false; a.yaw = turnTo(a.yaw, dist2(a, w.me) < 2.2 ? yawTo(a.x, a.z, w.me.x, w.me.z) : o.yaw, DT * 2.5); return; }
   let m = w.squad.mem.get(a.id); if (!m) w.squad.mem.set(a.id, (m = { target: -1, react: 0, shout: -9, burst: 0, next: 0, think: a.id * 0.02, quiet: 0 }));
   m.think -= DT; m.react = Math.max(0, m.react - DT);

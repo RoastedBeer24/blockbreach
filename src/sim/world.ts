@@ -452,7 +452,7 @@ export class World {
     if (g && (!b.man || this.crew) && first) { this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(b, 0.5), yaw: b.yaw + 0.7 }); b.guns = [null, null, null]; }
     if (b.side === "sus" && first) { if (b.pose === "dead") this.stats.kills++; else this.stats.downs++; b.safe = true; for (const o of this.actors) if (o.brain && this.able(o) && this.sees(o, b, 3.2)) o.brain.press += 0.22; }
     if (b.side === "civ" && first) { if (!b.safe) { /* 아직 구하지 못했다 */ } this.stats.civDead++; }
-    if (b.side === "cop" && (!b.man || this.crew)) { this.stats.mates++; this.ev.push({ t: "ui", k: "note", text: `${b.name} 쓰러짐` }); }
+    if (b.side === "cop" && (!b.man || this.crew) && first) { this.stats.mates++; this.ev.push({ t: "ui", k: "note", text: `${b.name} 쓰러짐` }); }
     if (b.man && !this.men().length) { this.phase = "fail"; this.failT = this.t; this.failWhy = this.crew ? "모두 쓰러졌다" : "내가 쓰러졌다"; this.ev.push({ t: "ui", k: "fail" }); }
   }
   // ---- 섬광탄

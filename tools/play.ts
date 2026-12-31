@@ -37,6 +37,8 @@ for (let s = s0; s < s0 + n; s++) {
   for (const b of w.actors) if (w.phase === "play" && w.canCuff(b)) { goto(b.x, b.y, b.z); command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); }
   // 훑고 지나간 뒤 방을 옮긴 이가 있으면 사람처럼 되돌아가 찾는다
   for (const b of w.actors) if (w.phase === "play" && b.side === "sus" && !b.safe && b.hp > 0) { command(w, { k: "follow" }); const p = v3(b.x, b.y, b.z); run(25, (a) => { w.go(a, p, 2, 0.4); w.move(a); }, () => dist2(me, p) < 1 && Math.abs(me.y - p.y) < 0.7); run(3); if (w.canCuff(b)) { command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); } }
+  // 가구에 숨은 이는 팀원에게 그 방을 수색하게 해 끌어낸다
+  for (const b of w.actors) if (w.phase === "play" && b.nest && b.hp > 0) { const r = w.roomOf(b); goto(b.nest.x, b.y, b.nest.z); command(w, { k: "task", what: "search", room: r }); run(40, undefined, () => !b.nest); run(4); }
   for (const b of w.actors) if (w.phase === "play" && w.canCuff(b)) { goto(b.x, b.y, b.z); command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); } // 그사이 풀려난 인질도 데려온다
   const left = w.actors.filter((a) => a.side === "sus" && !a.safe && a.hp > 0), S = w.stats;
   console.log(`씨앗 ${s}: ${w.phase} ${w.t.toFixed(0)}초 용의자 ${foes} (체포 ${S.arrests} 사살 ${S.kills} 중상 ${S.downs} 인질해방 ${S.freed} 남음 ${left.map((a) => `${a.model}:${a.brain!.mode}:${a.pose}@${w.roomName(w.roomOf(a))}`).join(",")}) 민간인 ${civs} (확보 ${S.civSafe} 사망 ${S.civDead} 피격 ${S.civHurt}) 대원 손실 ${S.mates} 체력 ${me.hp.toFixed(0)} 부당 ${S.bad} 막힘 ${stuck} | 최악 한 틱 ${worst.toFixed(1)}ms 전체 ${(performance.now() - t0).toFixed(0)}ms`);
