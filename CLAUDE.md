@@ -27,7 +27,7 @@ npm run shot -- house 이름 "x,y,z,방향,위아래,코드"   # 빌드한 게�
 npm run play -- 10 1   # 봇이 임무를 끝까지 해 본다 (판 수, 첫 씨앗). 규칙이나 난이도를 고치면 돌린다
 npm run sound          # 소리의 크기를 잰다. 소리를 고친 뒤 -- fit을 붙이면 곱할 값(MIX)을 셈해 준다
 npm run e2e            # 빌드한 게임을 진짜로 눌러 본다. 소리 크기의 차례와 아래의 stress도 본다
-npm run stress         # 두 맵에서 아무 키나 눌러 보고, 문의 방법 창과 깜박이는 면을 본다 (1분)
+npm run stress         # 두 맵에서 아무 키나 눌러 보고, 장비 창을 마구 누르고, 문의 방법 창과 깜박이는 면을 본다 (1분)
 node tools/studio.mjs 이름 "m4a1:0.12,0.12"        # 모델을 게임 셰이더로 찍는다 (방향, 위아래, 배율)
 node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. eye는 눈의 자리, 숫자는 돌려 보기
 ```
@@ -38,8 +38,8 @@ node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. ey
 src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사격과 피해, arms.ts 총과 방어구의 수치, parts.ts 총의 부품, space.ts 충돌과 문과 빛살과 뛰어넘기(leap), nav.ts 길 찾기, suspects.ts 용의자, hostage.ts 인질극, ragdoll.ts 쓰러진 몸, haul.ts 들어 옮기기, squad.ts 팀원과 명령, civs.ts 민간인, talk.ts 대사, score.ts 평가
 src/maps/   맵. house.ts 2층 주택, hq.ts 본부, solid.ts 덩어리에서 방을 파내 면과 충돌을 함께 뽑는다
 src/art/    모델(model/*.ts → .bbmodel, .gltf. people.ts 사람, home.ts 가구, small.ts 작은 소품, city.ts 문과 차, stuff.ts 칠, drinks.ts 마실 것), 총 guns.ts, 장비와 손 gear.ts, 총의 도구 gunkit.ts, 게임이 읽는 .pack은 pack.ts, 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
-src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, fx.ts 탄피와 파편과 연기, pose.ts 사람의 동작, view.ts 1인칭 손과 총, rig.ts 쥐는 자리와 재장전, grasp.ts 손가락 셈, night.ts 투시경, wet.ts 흘린 물, wear.ts 입은 방어구와 주머니, hands.ts 손가락, canteen.ts 정수기와 자판기, fit.ts 부품을 단 총의 자리들, bottle.ts 페트병, lightmap.ts 구운 빛의 자리표, pace.ts 자동 화질
-src/ui/     화면 정보 hud.ts, 창 screens.ts, 소리 sound.ts, 설정 settings.ts
+src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, fx.ts 탄피와 파편과 연기, pose.ts 사람의 동작, view.ts 1인칭 손과 총, rig.ts 쥐는 자리와 재장전, grasp.ts 손가락 셈, night.ts 투시경, wet.ts 흘린 물, wear.ts 입은 방어구와 주머니, hands.ts 손가락, canteen.ts 정수기와 자판기, fit.ts 부품을 단 총의 자리들, bottle.ts 페트병, lightmap.ts 구운 빛의 자리표, pace.ts 자동 화질, bench.ts 장비 창의 3D 작업대
+src/ui/     화면 정보 hud.ts, 창 screens.ts, 장비 창 armory.ts, 소리 sound.ts, 설정 settings.ts
 ```
 
 - 벽과 바닥은 방을 파내어 만든다. 벽을 상자로 덧대지 않는다 (겹친 면이 깜박인다). 더할 것은 `extras`에 적는다.

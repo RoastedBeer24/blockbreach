@@ -24,6 +24,17 @@ export async function wheel(b) {
     return [8.6, 14].map((x) => { bb.hud.wheel = null; Object.assign(a, { x: 8.3, y: 0, z: 3.2 }); bb.inp.yaw = -Math.PI / 2; bb.inp.pitch = 0; go(0.1); const at = w.focus().k; bb.keys.add("KeyF"); bb.down("KeyF"); go(0.1); bb.inp.yaw = Math.PI / 2; a.x = x; let e = ""; try { go(0.5); } catch (q) { e = String(q).slice(0, 80); } const t = e || (bb.hud.wheel?.title ?? "없음"); bb.hud.wheel = null; bb.keys.delete("KeyF"); bb.up("KeyF"); return `${at}:${t}`; });
   }); await p.close(); return r;
 }
+/** 장비 창에서 아무 단추나 누르고, 얹어 보고, 돌린다. 끼우는 도중에도 마구 바꾼다. */
+export async function rummage(b, seed, n) {
+  const p = await open(b, "hq", seed, { width: 640, height: 360 }), r = await p.evaluate(({ seed, n }) => {
+    let s = seed * 7919 + 3; const R = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648, bad = {}, add = (k) => (bad[k] = (bad[k] ?? 0) + 1), gear = () => bb.screens.gear(() => bb.screens.close()); gear(); const seen = new Set();
+    for (let i = 0; i < n; i++) try {
+      if (bb.screens.open !== "gear") gear(); const l = [...document.querySelectorAll(".arm button")], q = l[(R() * l.length) | 0], o = l[(R() * l.length) | 0]; for (const k of Object.keys(q.dataset)) seen.add(k); if (R() < 0.4) o.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); if (R() < 0.03) bb.screens.escape(); else q.click(); if (R() < 0.3) bb.bench.drag((R() - 0.5) * 400, (R() - 0.5) * 300); if (R() < 0.2) bb.bench.wheel((R() - 0.5) * 900);
+      for (let k = (R() * 4) | 0; k >= 0; k--) bb.draw(1 / 60); const t = document.querySelector(".arm")?.textContent ?? ""; if (/undefined|NaN|null|\[object/.test(t)) add(`이상한 글: ${/.{12}(undefined|NaN|null|\[object).{6}/.exec(t)?.[0]}`); if (bb.bench.marks().some((m) => !Number.isFinite(m.x + m.y))) add("이름표가 사라짐"); const z = bb.bench.cam.position.z; if (bb.screens.open === "gear" && !(z > 0 && z < 50)) add("카메라가 달아남");
+    } catch (e) { add(String(e.stack).split("\n").slice(0, 2).join(" ").slice(0, 200)); }
+    if (bb.screens.open === "gear") document.querySelector("[data-ok]").click(); bb.screens.close(); for (let i = 0; i < 30; i++) (bb.tick(), bb.draw(1 / 60)); if (seen.size < 14) add(`눌러 본 단추가 적음 ${[...seen]}`); return bad;
+  }, { seed, n }); const o = [...Object.entries(r).map(([k, n]) => `${k} ×${n}`), ...p.errs]; await p.close(); return o;
+}
 /** 카메라를 0.1밀리미터씩 옮기며, 8×8점 칸의 5분의 2 넘게 크게 바뀌는 자리를 찾는다. 두 면이 겹치면 이렇게 보인다. */
 export async function flicker(b, map, views) {
   const p = await open(b, map, 3, { width: 640, height: 400 }), r = await p.evaluate(({ map, views }) => {
@@ -35,5 +46,5 @@ export async function flicker(b, map, views) {
 }
 if (process.argv[1]?.endsWith("stress.mjs")) {
   const { chromium } = createRequire(import.meta.url)("playwright"), b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), n = +(process.argv[2] ?? 6000);
-  const [a, c, d, e] = await Promise.all([mash(b, "house", 11, n), mash(b, "hq", 13, n), flicker(b, "house", 4), flicker(b, "hq", 4)]); console.log("문 창:", (await wheel(b)).join(" | ")); console.log("아무 키, 주택:", a.join(" | ") || "이상 없음"); console.log("아무 키, 본부:", c.join(" | ") || "이상 없음"); console.log("깜박임, 주택:", d.join(" | ") || "없음"); console.log("깜박임, 본부:", e.join(" | ") || "없음"); await b.close();
+  const [a, c, d, e] = await Promise.all([mash(b, "house", 11, n), mash(b, "hq", 13, n), flicker(b, "house", 4), flicker(b, "hq", 4)]); console.log("장비 창:", (await rummage(b, 5, 500)).join(" | ") || "이상 없음"); console.log("문 창:", (await wheel(b)).join(" | ")); console.log("아무 키, 주택:", a.join(" | ") || "이상 없음"); console.log("아무 키, 본부:", c.join(" | ") || "이상 없음"); console.log("깜박임, 주택:", d.join(" | ") || "없음"); console.log("깜박임, 본부:", e.join(" | ") || "없음"); await b.close();
 }

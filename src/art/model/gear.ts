@@ -90,4 +90,14 @@ const pvs31 = tool("pvs31", [{ name: "tubes", pivot: [0, 29.5, -3.9] }], (b) => 
   const { add, tube } = b, k = M.poly, l = mat([[8, 26, 22], [14, 44, 38], [24, 76, 64], [60, 140, 118], [150, 220, 196]] as never, { v: 0.4, g: 1, n: 0 }); add("body", [-0.6, 28.9, -3.95], [0.6, 30, -3.2], k); add("body", [-0.8, 29.2, -4.1], [0.8, 29.8, -3.7], M.aluDark);
   add("tubes", [-0.4, 27.6, -4.3], [0.4, 29.6, -3.85], M.aluDark); add("tubes", [-1.7, 27.3, -4.5], [1.7, 27.8, -3.9], k); for (const x of [-1, 1]) { tube("tubes", "z", x * 0.98, 26.85, 0.6, -5.2, -3.6, k); tube("tubes", "z", x * 0.98, 26.85, 0.7, -5.5, -4.9, M.rubber); tube("tubes", "z", x * 0.98, 26.85, 0.48, -5.55, -5.3, l); tube("tubes", "z", x * 0.98, 26.85, 0.66, -3.7, -3.25, M.rubber); }
 }, 9);
-export const gear: ModelDef[] = [pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];
+/** 장비 창에서 보여 줄 실탄. 작아서 네 배로 키웠다. FMJ는 매끈한 구리 끝, JHP는 앞이 파인 끝이다. */
+const rounds = tool("rounds", ["556jhp", "556fmj", "9jhp", "9fmj", "buck"].map((name) => ({ name, pivot: [0, 0, 0] as [number, number, number] })), (b) => {
+  const { tube, ring } = b, cu = M.copper, br = M.brass, base = (n: string, x: number, r: number) => { tube(n, "y", x, 0, r, 0, 0.55, br); tube(n, "y", x, 0, r * 0.86, 0.55, 1.1, mat(G.brass, { v: 0.3, g: 0.6 })); tube(n, "y", x, 0, r * 0.4, -0.06, 0.1, M.steel); };
+  // 뾰족한 소총탄: 병목 탄피와 탄두
+  for (const [n, x, jhp] of [["556jhp", -24, true], ["556fmj", -12, false]] as const) { base(n, x, 1.92); tube(n, "y", x, 0, 1.9, 1.1, 14.4, br); for (let i = 0; i < 4; i++) tube(n, "y", x, 0, 1.78 - i * 0.14, 14.4 + i * 0.32, 14.72 + i * 0.32, br); tube(n, "y", x, 0, 1.28, 15.6, 17.9, br); tube(n, "y", x, 0, 1.12, 17.9, 19.4, cu); for (let i = 0; i < (jhp ? 4 : 6); i++) tube(n, "y", x, 0, 1.02 - i * 0.15, 19.4 + i * 0.62, 20.02 + i * 0.62, cu); if (jhp) { ring(n, "y", x, 0, 0.28, 0.5, 21.85, 22.3, cu); tube(n, "y", x, 0, 0.26, 21.8, 21.95, M.hole); } }
+  // 뭉툭한 권총탄
+  for (const [n, x, jhp] of [["9jhp", 0, true], ["9fmj", 12, false]] as const) { base(n, x, 1.98); tube(n, "y", x, 0, 1.96, 1.1, 7.7, jhp ? M.bright : br); tube(n, "y", x, 0, 1.76, 7.7, 8.9, cu); if (jhp) { tube(n, "y", x, 0, 1.6, 8.9, 9.8, cu); ring(n, "y", x, 0, 0.78, 1.36, 9.8, 10.9, cu); tube(n, "y", x, 0, 0.8, 9.7, 10.1, M.hole); } else for (let i = 0; i < 5; i++) tube(n, "y", x, 0, [1.66, 1.5, 1.26, 0.94, 0.55][i], 8.9 + i * 0.56, 9.46 + i * 0.56, cu); }
+  // 산탄: 붉은 통과 접어 오므린 앞
+  { const n = "buck", x = 24, hull = mat(G.red, { v: 0.5, g: 0.35 }, (_t, p) => (p.u % 0.9 < 0.16 ? -0.12 : 0)); tube(n, "y", x, 0, 4.35, 0, 0.6, br); tube(n, "y", x, 0, 4.05, 0.6, 6.2, br); tube(n, "y", x, 0, 0.9, -0.06, 0.1, M.steel); tube(n, "y", x, 0, 3.96, 6.2, 22.6, hull); tube(n, "y", x, 0, 3.6, 22.6, 23.2, hull); tube(n, "y", x, 0, 1.1, 23.1, 23.3, mat(G.red, { v: 0.2, g: 0.2 })); }
+}, 6);
+export const gear: ModelDef[] = [rounds, pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];

@@ -1,5 +1,7 @@
 // 총의 부품. 자리마다 하나씩 고르고, 모두 뗄 수도 있다. 고른 것에 따라 무게, 반동, 조준, 소리가 달라진다.
-import { GUNS, KIT, weightOf, type Gun, type GunId, type Kit } from "./arms";
+import { GUNS, KIT, VESTS, weightOf, type Crew, type Gun, type GunId, type Kit } from "./arms";
+/** 고를 수 있는 주무기. */
+export const MAINS: GunId[] = ["mp5a5", "m4a1", "r870"];
 export type Slot = "optic" | "muzzle" | "grip" | "light" | "laser" | "shells";
 export type Parts = Partial<Record<Slot, string>>;
 export interface Part {
@@ -67,5 +69,14 @@ export function fit(id: GunId, p?: Parts): Fit {
   const k = key(id, p); let f = fits.get(k); if (f) return f; const l = fitted(id, p), o = l.find((q) => q.sight), z = l.find((q) => q.laser);
   f = { sight: o?.sight, eye: o?.eye, glass: o?.glass, round: !!o?.round, ring: !!o?.ring, long: l.reduce((n, q) => n + (q.long ?? 0), 0), lamp: l.find((q) => q.lamp)?.lamp, laser: z?.laser, ir: !!z?.ir, quiet: l.some((q) => q.near), grip: p?.grip ?? "" }; fits.set(k, f); return f;
 }
+/** 팀원에게 적힌 장비. 모르는 값은 처음 것으로 되돌린다. */
+export function crewOf(k: Kit, name: string, gun: GunId): Crew {
+  const c = k.crew?.[name], main = c && MAINS.includes(c.main) ? c.main : gun, ammo = c && GUNS[main].ammo.includes(c.ammo) ? c.ammo : GUNS[main].ammo[0];
+  return { main, ammo, vest: c && c.vest in VESTS ? c.vest : "plate", helmet: c?.helmet !== false, parts: Object.fromEntries(MAINS.map((g) => [g, clean(g, c?.parts?.[g] ?? STOCK[g])])) };
+}
+/** 팀원이 지는 무게. 섬광탄 둘을 가진다. */
+export const crewLoad = (c: Crew, k: Kit): number => weightOf({ ...KIT, main: c.main, vest: c.vest, helmet: c.helmet, bangs: 2, aux: k.aux === "nvg" && k.helmet ? "nvg" : "none" }, tuned(c.main, c.parts[c.main] ?? {}).weight);
+/** 무게에 따른 걸음 (1이 맨몸쯤). */
+export const stride = (kg: number): number => 1.06 - kg * 0.0095;
 /** 가진 것 모두의 무게. */
 export const loadOf = (k: Kit): number => weightOf(k, tuned(k.main, k.parts?.[k.main] ?? {}).weight, tuned("glock17", k.parts?.glock17 ?? {}).weight);
