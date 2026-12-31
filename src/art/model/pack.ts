@@ -4,7 +4,7 @@ import type { ModelDef } from "./types";
 
 interface Gltf { nodes: { name?: string; mesh?: number; children?: number[]; translation?: number[]; rotation?: number[] }[]; scenes: { nodes: number[] }[]; meshes: { primitives: { attributes: Record<string, number>; indices: number }[] }[]; accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }[]; bufferViews: { buffer: number; byteOffset?: number }[]; buffers: { uri: string }[]; images: { uri: string }[] }
 /** 총과 손은 1단위가 1센티미터, 나머지는 1/16미터. */
-export const unitOf = (name: string) => (name in POINTS || name === "hands" ? 0.01 : 1 / 16);
+export const unitOf = (name: string) => (name in POINTS || name === "hands" || /^(drink_|cup$|card$)/.test(name) ? 0.01 : 1 / 16);
 export interface Packed { n: number; ni: number; s: number; geo: string; png: string }
 type Q = [number, number, number, number];
 const spin = (q: Q, v: number[]) => { const [x, y, z, w] = q, [a, b, c] = v, tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx]; };

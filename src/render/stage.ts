@@ -1,11 +1,13 @@
 // 장면: 맵, 사람, 떨어진 총, 날아가는 섬광탄, 손전등. 세계의 일을 받아 그림과 이펙트로 옮긴다.
 import * as THREE from "three";
 import { JOINTS } from "../art/model/people";
+import { DRINKS } from "../art/model/drinks";
 import { POINTS } from "../art/model/guns";
 import { GUNS } from "../sim/arms";
-import { clamp, damp, fwd, lerp, v3, type V3 } from "../sim/math";
+import { clamp, damp, fwd, lerp, v3, wrap, type V3 } from "../sim/math";
 import type { Actor, Ev, World } from "../sim/world";
 import { CASING, FxLayer } from "./fx";
+import { Canteen } from "./canteen";
 import { Level } from "./level";
 import { modelMaterial, shared, SPOTS } from "./material";
 import { geometry, loadModel, textureOf } from "./models";
@@ -14,6 +16,7 @@ import { type Act, ViewModel } from "./view";
 
 interface Man { rig: Rig; mesh: THREE.Mesh; mat: THREE.ShaderMaterial; gun: string; gmesh: THREE.Mesh | null; gmat: THREE.ShaderMaterial | null; glow: THREE.Sprite; shade: THREE.Mesh }
 export class Stage {
+  canteen: Canteen | null = null; /** 자판기 앞으로 다가간 정도 */ private zoom = 0; near = false;
   readonly gl: THREE.WebGLRenderer; readonly cam = new THREE.PerspectiveCamera(74, 1.6, 0.04, 140); private scene = new THREE.Scene(); level!: Level; readonly fx = new FxLayer(); readonly view: ViewModel;
   private men = new Map<number, Man>(); private gunGeo = new Map<string, { g: THREE.BufferGeometry; t: THREE.Texture; n: number; names: string[] }>(); private loose: { bang: number; m: THREE.Object3D }[] = []; private bangs: THREE.Mesh[] = []; private targets: { m: THREE.Group }[] = [];
   private shake = 0; private dip = 0; private lean3 = 0; blood = true; private pools = new Map<number, { t: number; i: number; seed: number }>(); private wounds = new Map<number, { n: number; to: number[] }>(); private heat = 0; private smokeT = 0; private eject: { t: number; gun: string }[] = []; private mags: { m: THREE.Mesh; mat: THREE.ShaderMaterial; p: THREE.Vector3; v: number; vx: number; vz: number; yaw: number; tilt: number; t: number }[] = []; private eyeY = 0; private eyeSet = false; private power = 1; fov = 74; scope = -1; flashK = 0; glowTex: THREE.Texture; private scale = 1; private camRoll = 0; private step = 0;
@@ -26,6 +29,7 @@ export class Stage {
     for (const m of this.men.values()) { this.scene.remove(m.mesh, m.glow, m.shade); if (m.gmesh) this.scene.remove(m.gmesh); } this.men.clear(); for (const l of this.loose) this.scene.remove(l.m); this.loose = []; for (const b of this.bangs) this.scene.remove(b); this.bangs = []; for (const q of this.targets) this.scene.remove(q.m); this.targets = [];
     if (this.level) { this.scene.remove(this.level.root); this.level.dispose(); }
     this.level = await Level.load(w.map, w.sp, (k) => step(k * 0.6)); this.scene.add(this.level.root); this.power = w.power ? 1 : 0; this.eyeSet = false; this.fx.reset(); this.floor = (p) => w.sp.ground(p.x, p.y + 0.1, p.z, 0.03); this.pools.clear(); this.wounds.clear(); this.heat = 0; this.eject = []; for (const q of this.mags) this.scene.remove(q.m); this.mags = []; this.view.onMag = (g) => this.dropMag(w, g);
+    this.canteen?.dispose(); this.zoom = 0; this.near = false; this.canteen = await Canteen.make(w.map.def.props); if (this.canteen) { this.scene.add(this.canteen.root); this.canteen.onSteam = (p) => this.fx.spawn("wisp1", p, 0.12, { lit: true, mul: 0.35 }); for (const d of ["cup", ...DRINKS.map((q) => `drink_${q.id}`)]) await this.gun(d); }
     for (const g of ["m4a1", "mp5a5", "r870", "glock17", "wasr10", "m500", "m10", "knife", "strongarm", "flashbang", "ram", "cuffs"]) await this.gun(g); step(0.8);
     for (const a of w.actors) if (a !== w.me) await this.man(a);
     for (const q of w.targets) { const m = await loadModel("target"), g = new THREE.Group(), mesh = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0)); g.position.set(q.x, 0, q.z); g.add(mesh); this.scene.add(g); this.targets.push({ m: g }); }
@@ -80,6 +84,7 @@ export class Stage {
     if (this.scope >= 0) { // 문 밑으로 넣은 카메라
       const d = w.sp.doors[this.scope], sd = w.sp.side(d, a.x, a.z), ax = d.def.axis === "x"; c.position.set(d.def.x - (ax ? 0 : -sd * 0.24), d.def.y + 0.13, d.def.z - (ax ? sd * 0.24 : 0)); c.rotation.set(clamp(a.pitch + 0.12, -0.2, 0.7), a.yaw, 0, "YXZ"); f = 96;
     }
+    this.zoom = damp(this.zoom, this.near ? 1 : 0, 7, dt); if (this.canteen) { this.canteen.root.visible = this.level.seen.has(w.sp.room(5, 0, 9)); this.canteen.update(dt, this.near); if (this.zoom > 0.002) { const e = this.canteen.eye(), k = this.zoom; this.look3.position.lerp(e.p, this.eyed ? 1 - Math.exp(-6 * dt) : 1); this.look3.yaw = e.yaw; this.look3.pitch = this.eyed ? damp(this.look3.pitch, e.pitch, 6, dt) : e.pitch; this.eyed = true; c.position.lerp(this.look3.position, k); c.rotation.set(lerp(c.rotation.x, this.look3.pitch, k), c.rotation.y + wrap(this.look3.yaw - c.rotation.y) * k, 0, "YXZ"); f = lerp(f, 58, k); } else this.eyed = false; }
     if (Math.abs(c.fov - f) > 0.01) { c.fov = f; c.updateProjectionMatrix(); } c.updateMatrixWorld(true);
     this.power = damp(this.power, w.power ? 1 : 0, 9, dt); this.level.update(c, this.power); this.flashK = Math.max(0, a.blind);
     this.lights(w, dt); this.actors(w, k, dt, t);
@@ -110,6 +115,9 @@ export class Stage {
     this.heat = Math.max(0, this.heat - dt * 2.6); this.smokeT -= dt; if (this.heat > 0.8 && this.smokeT <= 0 && this.scope < 0 && a.hp > 0) { this.smokeT = 0.1 + Math.random() * 0.06; this.fx.spawn(`wisp${Math.floor(Math.random() * 3)}`, this.port(this.view.muzzle), 0.1 + this.heat * 0.028, { lit: true, mul: 0.22 + Math.min(0.3, this.heat * 0.05) }); }
     for (const q of this.mags) { if (q.t < 0) { q.t += dt; q.m.visible = q.t >= 0; continue; } if (q.v === 0) continue; if (q.vx || q.vz) { const l = Math.hypot(q.vx, q.vz), h = this.solid(q.p, { x: q.vx / l, y: 0, z: q.vz / l }, l * dt + (q.m.userData.all ? 0.2 : 0.05)); if (h) { const s = q.vx * h.x + q.vz * h.z; if (s < 0) { q.vx = (q.vx - h.x * s * 1.3) * 0.6; q.vz = (q.vz - h.z * s * 1.3) * 0.6; } } else { q.p.x += q.vx * dt; q.p.z += q.vz * dt; } } q.v -= 9.8 * dt; q.p.y += q.v * dt; q.tilt = Math.min(Math.PI / 2, q.tilt + dt * 6); const g = this.floor(q.p); if (q.p.y < g + 0.014) { q.p.y = g + 0.014; q.tilt = Math.PI / 2; q.v = q.v < -1.6 ? -q.v * 0.18 : 0; q.vx *= 0.35; q.vz *= 0.35; q.yaw += q.v * 0.25; } const M = new THREE.Matrix4().compose(q.p, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, q.tilt, "YXZ")), new THREE.Vector3(1, 1, 1)); if (q.m.userData.all) for (const b of q.mat.uniforms.uB.value as THREE.Matrix4[]) b.copy(M); else (q.m.userData.mag as number[]).forEach((i) => (q.mat.uniforms.uB.value as THREE.Matrix4[])[i].copy(M)); }
   }
+  private look3 = { position: new THREE.Vector3(), yaw: 0, pitch: 0 }; private eyed = false;
+  /** 빈 컵이나 캔을 던져 버린다. */
+  toss(item: string, a: Actor): void { if (!this.gunGeo.has(item)) return; const { m, mat } = this.gunMesh(item), f = fwd(a.yaw); m.userData.all = true; m.userData.junk = true; this.scene.add(m); this.mags.push({ m, mat, p: new THREE.Vector3(a.x + f.x * 0.35, a.y + 1.15, a.z + f.z * 0.35), v: 1.2, vx: f.x * 2.4 + a.vx, vz: f.z * 2.4 + a.vz, yaw: a.yaw + Math.random() * 3, tilt: 0.2, t: 0 }); const l = this.mags.filter((q) => q.m.userData.junk); if (l.length > 8) { this.scene.remove(l[0].m); this.mags.splice(this.mags.indexOf(l[0]), 1); } }
   private solid: (p: THREE.Vector3, d: V3, l: number) => V3 | null = () => null;
   private floor: (p: THREE.Vector3) => number = () => 0;
   /** 떨군 빈 탄창은 발치에 남는다. */

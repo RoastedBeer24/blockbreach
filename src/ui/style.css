@@ -36,3 +36,4 @@ button { font: inherit; color: var(--ink); background: #1c2735; border: 1px soli
 table { border-collapse: collapse; width: 100%; font-size: 0.97rem; } td { padding: 0.32rem 0.6rem 0.32rem 0; border-bottom: 1px solid var(--line); vertical-align: top; } td:last-child { color: #c5ced8; } .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.4rem; } .set { display: grid; grid-template-columns: 9rem 1fr 4rem; align-items: center; gap: 0.6rem 1rem; font-size: 1rem; } input[type="range"] { width: 100%; accent-color: var(--blue); }
 .grade { font-size: 6.4rem; font-weight: 800; line-height: 1; width: 9rem; text-align: center; } .res { display: flex; gap: 2.2rem; align-items: center; } .res table { flex: 1; } .res td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 #load { width: 22rem; text-align: center; } #load .meter { margin-top: 1rem; }
+#hud.under #prompt { top: auto; bottom: 1.2rem; }

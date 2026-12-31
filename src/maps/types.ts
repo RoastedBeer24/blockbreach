@@ -32,5 +32,5 @@ export interface MapDef {
   /** 걸거나 눕혀 둔 총과 장비. rot은 도 (YXZ). */
   show?: { m: string; x: number; y: number; z: number; rot: [number, number, number] }[];
   /** 다가가서 쓰는 자리. */
-  uses: { k: string; label: string; x: number; y: number; z: number; r: number }[];
+  uses: { k: string; label: string; x: number; y: number; z: number; r: number; /** 앉아서 바라보는 쪽 */ yaw?: number; /** 고르는 자리의 번호 */ n?: number }[];
 }

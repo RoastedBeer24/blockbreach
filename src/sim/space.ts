@@ -117,7 +117,7 @@ export class Space {
     let hit = false; this.around(x - r, z - r, x + r, z + r, (s) => { if (!hit && s.x1 > x - r && s.x0 < x + r && s.z1 > z - r && s.z0 < z + r && s.y1 > y + 0.02 && s.y0 < y + h) hit = true; });
     return !hit && !this.doorway(x, y, z, r);
   }
-  /** 앞에 있는 턱을 넘거나 올라설 수 있는가. 너무 높은 데서 떨어지는 쪽이면 "high". */
+  /** 앞에 있는 턱을 짚고 넘을 수 있는가 (위에 올라서지는 않는다). 너무 높은 데서 떨어지는 쪽이면 "high". */
   leap(p: { x: number; y: number; z: number }, yaw: number): Leap | "high" | null {
     const R = 0.2, MAX = 1.36, y = p.y; let dx = -Math.sin(yaw), dz = -Math.cos(yaw), x = p.x, z = p.z;
     // 창은 똑바로, 유리판의 가운데로 넘는다
@@ -135,14 +135,13 @@ export class Space {
     this.around(qx - R, qz - R, qx + R, qz + R, (s) => { if (s.x1 > qx - R && s.x0 < qx + R && s.z1 > qz - R && s.z0 < qz + R && s.y1 > y + 0.42 && s.y1 < y + MAX) tops.push(s.y1); });
     for (const top of tops.sort((a, b) => a - b)) {
       if (!this.fits(qx, top, qz, R, 0.85) || !this.fits(x, top, z, R, 0.85)) continue;
-      let on: Leap | null = null, high = false;
+      let high = false;
       for (let s = s0 + 0.12; s < s0 + 1.9; s += 0.05) {
         const X = x + dx * s, Z = z + dz * s; if (!this.fits(X, top, Z, R, 0.85)) break;
         const g = this.ground(X, top - 0.42, Z, R * 0.9);
-        if (g < top - 0.3) { if (!this.fits(X, g, Z, R, 1.7)) continue; if (y - g > 2.7) { high = true; break; } if (s - s0 > 1.25 && on) break; return { x, z, x1: X, y1: g, z1: Z, top, over: true, pane: this.paneOn(x, top, z, X, Z) }; }
-        if (!on && s > s0 + 0.3 && Math.abs(g - top) < 0.05 && this.fits(X, g, Z, R, 1.7)) on = { x, z, x1: X, y1: g, z1: Z, top, over: false, pane: this.paneOn(x, top, z, X, Z) };
+        if (g < top - 0.3) { if (!this.fits(X, g, Z, R, 1.7)) continue; if (y - g > 2.7) { high = true; break; } return { x, z, x1: X, y1: g, z1: Z, top, over: true, pane: this.paneOn(x, top, z, X, Z) }; }
       }
-      if (on) return on; if (high) return "high";
+      if (high) return "high";
     }
     return null;
   }
