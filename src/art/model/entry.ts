@@ -1,0 +1,60 @@
+// 진입 도구: 방탄 방패, 할리건 바, 자물쇠 따개, 폭약과 기폭기, 문 파괴용 산탄, 정찰 로봇.
+import { engrave, FONT, G, M, mat, tool } from "./gunkit";
+import type { ModelDef, RGBA } from "./types";
+
+/** 방패의 크기 (cm, 손잡이가 원점, 바깥이 -Z). 규칙(sim/tools.ts)과 그림이 함께 쓴다. */
+export const SHIELD = { half: 25.5, top: 38, low: -48, win: [-14, 16, 14, 34] as const, z: -7.4 };
+/** 앞(-Z)이나 뒤(+Z)를 보는 면에 붙이는 글자. */
+const write = (add: (b: string, a: [number, number, number], c: [number, number, number], p: ReturnType<typeof mat>) => unknown, s: string, cx: number, top: number, k: number, z: number, p: ReturnType<typeof mat>, back = false) => {
+  const w = (s.length * 4 - 1) * k; [...s].forEach((ch, i) => { const f = FONT[ch === "O" ? "0" : ch]; if (!f) return; for (let r = 0; r < 5; r++) { let n = -1; for (let c = 0; c <= 3; c++) { const on = c < 3 && (+f[r] >> (2 - c)) & 1; if (on && n < 0) n = c; if (!on && n >= 0) { const a = -w / 2 + (i * 4 + n) * k, e = -w / 2 + (i * 4 + c) * k, [x0, x1] = back ? [cx + a, cx + e] : [cx - e, cx - a]; add("body", [x0, top - (r + 1) * k, z - 0.12], [x1, top - r * k, z + 0.12], p); n = -1; } } } });
+};
+const ink: RGBA = [206, 210, 214, 254];
+const shield = tool("batshield", [], (b) => {
+  const { add, tube, strip } = b, skin = mat(G.poly, { v: 0.62, g: 0.2, w: 0.2, n: 0.12 }), pad = mat(G.poly, { v: 0.36, g: 0.04, n: 0.16 }), edge = M.rubber, S = SHIELD, [x0, y0, x1, y1] = S.win;
+  add("body", [x0, S.low + 1, -8.2], [x1, y0, -6.6], skin); add("body", [x0, y1, -8.2], [x1, S.top - 0.6, -6.6], skin);
+  for (const s of [-1, 1]) { const p = (a: number, c: number, y: number, q: number, z0: number, z1: number, m: ReturnType<typeof mat>) => add("body", [s > 0 ? a : -c, y, z0], [s > 0 ? c : -a, q, z1], m, [0, -s * 15, 0], [s * 14, 0, -7.4]);
+    p(13.7, 25.6, S.low + 1, 13, -8.2, -6.6, skin); p(13.7, 19.4, 13, S.top - 0.6, -8.2, -6.6, skin); p(25.2, 26.2, S.low + 1.4, 13, -8.6, -6.2, edge); p(19, 20, 13.6, S.top - 1, -8.6, -6.2, edge); p(19.4, 26.2, 12.4, 13.4, -8.6, -6.2, edge); p(13.7, 26, S.low, S.low + 1.4, -8.6, -6.2, edge); p(13.7, 19.8, S.top - 1, S.top, -8.6, -6.2, edge); p(15, 24.2, S.low + 4, 9, -6.7, -5.7, pad); }
+  add("body", [-14, S.low, -8.6], [14, S.low + 1.4, -6.2], edge); add("body", [-14, S.top - 1, -8.6], [14, S.top, -6.2], edge);
+  // 창틀과 볼트
+  for (const [a, c] of [[[x0 - 1.4, y0 - 1.6, -9.2], [x1 + 1.4, y0, -5.9]], [[x0 - 1.4, y1, -9.2], [x1 + 1.4, y1 + 1.6, -5.9]], [[x0 - 1.4, y0, -9.2], [x0, y1, -5.9]], [[x1, y0, -9.2], [x1 + 1.4, y1, -5.9]]] as [[number, number, number], [number, number, number]][]) add("body", a, c, M.aluDark);
+  for (const x of [-14.7, -7, 0, 7, 14.7]) for (const y of [y0 - 0.8, y1 + 0.8]) tube("body", "z", x, y, 0.5, -9.4, -5.7, M.steel); for (const y of [21, 25, 29]) for (const x of [-14.7, 14.7]) tube("body", "z", x, y, 0.5, -9.4, -5.7, M.steel);
+  write(add as never, "POLICE", 0, 8, 1.75, -8.25, mat(G.white, { v: 0.78, g: 0.1, w: 0.05 }));
+  // 안쪽: 팔 받침, 손잡이, 끈, 이름표
+  add("body", [-13, S.low + 5, -6.7], [13, -6, -5.6], pad); add("body", [-6, -22, -5.8], [6, -8, -3.6], mat(G.poly, { v: 0.44, g: 0.05, n: 0.14 })); for (const y of [-19, -11.6]) { add("body", [-7.6, y - 1.7, -5.8], [-6, y + 1.7, -1.6], pad); add("body", [6, y - 1.7, -5.8], [7.6, y + 1.7, -1.6], pad); }
+  add("body", [-9, -1.4, -6.7], [-6.2, 1.4, 1.3], M.aluDark); add("body", [6.2, -1.4, -6.7], [9, 1.4, 1.3], M.aluDark); tube("body", "x", 0, 0, 1.55, -6.6, 6.6, M.ribs); tube("body", "x", 0, 0, 1.2, -8.6, 8.6, M.steel);
+  add("body", [5.6, 10.4, -6.7], [11.4, 13, -6.45], M.white); write(add as never, "IIIA", 8.5, 12.5, 0.32, -6.42, M.hole, true); write(add as never, "BATSHIELD", -7, 12.4, 0.26, -6.55, mat(G.white, { v: 0.5, g: 0.1 }), true); strip("body", [[-24, -5.4], [-30, -4.4], [-36, -5.4]], 0.5, 1.6, pad);
+}, 2.2);
+const halligan = tool("halligan", [], (b) => {
+  const { add, tube, strip } = b, st = mat(G.steel, { v: 0.62, g: 0.5, w: 0.5, n: 0.12 }), pol = mat(G.bright, { v: 0.42, g: 0.7, w: 0.3 });
+  tube("body", "z", 0, 0, 1.15, -34, 18, mat(G.steel, { v: 0.62, g: 0.5, w: 0.4, n: 0.1, long: true }, engrave([{ s: "PRO-BAR 30", side: -1, z: -20, y: 0.4, k: 0.18, c: ink }]))); for (let i = 0; i < 8; i++) tube("body", "z", 0, 0, 1.32, -8 + i * 1.8, -7 + i * 1.8, M.rubber);
+  // 앞: 두 갈래 갈고리, 뒤: 넓은 날과 뾰족한 뿔
+  strip("body", [[0, -33], [0.4, -38]], [2.4, 1.8], [1.5, 2.6], st); for (const s of [-1, 1]) { strip("body", [[0.4, -37.4], [0.6, -43], [0, -50]], [1.8, 1.3, 0.35], [0.95, 0.85, 0.7], st, s * 1.75); strip("body", [[0.1, -48], [-0.2, -50.6]], [0.3, 0.12], [0.7, 0.62], pol, s * 1.75); }
+  add("body", [-1.9, -1.9, 17.6], [1.9, 1.9, 22], st); strip("body", [[1.4, 20], [7, 20.4], [12, 22], [16.4, 25]], [3, 2, 1.1, 0.3], [1.9, 2.3, 2.6, 2.7], st); strip("body", [[15.4, 24.2], [17, 25.6]], [0.4, 0.12], 2.7, pol);
+  for (const [a, r] of [[1.6, 1.5], [5, 1.15], [8.4, 0.8], [11.6, 0.4]]) tube("body", "x", 0, 20, r, a, a + 3.7, a > 11 ? pol : st);
+}, 4);
+const picks = tool("picks", [{ name: "pick", pivot: [0, 0, 0] }, { name: "wrench", pivot: [0, 0, 0] }], (b) => {
+  const { add, strip } = b, h = mat(G.poly, { v: 0.5, g: 0.2, w: 0.12 }, engrave([{ s: "SOUTHORD", side: -1, z: 1, y: 0.28, k: 0.11, c: ink }]));
+  add("pick", [-0.28, -0.5, 0], [0.28, 0.5, 8.4], h); add("pick", [-0.34, -0.36, 7.8], [0.34, 0.36, 8.8], h); add("pick", [-0.07, -0.16, -7.6], [0.07, 0.16, 0.2], M.bright); strip("pick", [[0.05, -7.4], [0.42, -8.2], [0.1, -8.8]], 0.2, 0.07, M.bright);
+  add("wrench", [-0.3, -0.08, -1], [0.3, 0.08, 8], M.bright); add("wrench", [-0.3, -0.1, -1.2], [0.3, 1.8, -1], M.bright); add("wrench", [-0.36, -0.14, 6], [0.36, 0.14, 8.4], M.red);
+}, 9);
+/** 문에 붙이는 폭약 띠. z=0이 문짝, +Z가 붙이는 사람 쪽. */
+const charge = tool("charge", [{ name: "lamp", pivot: [0, 8, 2] }], (b) => {
+  const { add, tube, strip } = b, tape = mat(G.tan, { v: 0.5, g: 0.1, n: 0.12 }), blk = M.poly;
+  add("body", [-2.6, -30, 0], [2.6, 30, 1.1], mat(G.orange, { v: 0.36, g: 0.12, n: 0.1 })); for (let i = 0; i < 6; i++) add("body", [-2.9, -28 + i * 10.4, -0.02], [2.9, -24.6 + i * 10.4, 1.3], tape); add("body", [-0.5, -29, 1], [0.5, 29, 1.7], blk);
+  add("body", [-3.4, 2, 0.9], [3.4, 11.4, 3.6], blk); add("body", [-2.7, 3, 3.5], [2.7, 7, 3.75], M.aluDark); add("lamp", [-0.7, 8.6, 3.5], [0.7, 9.8, 3.95], M.red); tube("body", "y", 2.4, 2.6, 0.28, 11, 17, M.rubber); strip("body", [[2.4, 2.4], [-3, 3], [-9, 1.6]], 0.45, 0.24, M.yellow, 1.4); write(add as never, "DANGER", 0, 6.2, 0.21, 3.78, M.yellow, true);
+}, 4);
+const clicker = tool("clicker", [{ name: "lever", pivot: [0, 6, 1.4] }], (b) => {
+  const { add, tube } = b; add("body", [-1.6, -6, -1.3], [1.6, 5.2, 1.3], M.stipple); add("body", [-1.8, 4.4, -1.6], [1.8, 6.8, 1.6], M.poly); tube("body", "y", -0.9, -0.4, 0.3, 6.6, 12.5, M.rubber); add("body", [0.3, 6.7, -1], [1.1, 7.2, -0.2], M.red); add("lever", [-1.15, -1.5, -2.5], [1.15, 5.4, -1.9], M.aluDark); add("lever", [-1.15, 5, -2.5], [1.15, 5.6, -1.2], M.aluDark); add("body", [-1.2, 1, 1.25], [1.2, 3.4, 1.42], M.yellow);
+}, 6);
+/** 문 파괴용 산탄 여섯 발과 꽂이. */
+const slugs = tool("slugs", [], (b) => {
+  const { add, tube } = b; add("body", [-7.4, -2.6, -0.9], [7.4, 2.4, -0.3], M.poly); for (let i = 0; i < 6; i++) { const x = -6.1 + i * 2.44; tube("body", "y", x, 0, 1.02, -3.4, -1.8, M.brass); tube("body", "y", x, 0, 0.96, -1.8, 3.5, mat(G.steel, { v: 0.9, g: 0.35, w: 0.1 }, engrave([{ s: "2570", side: -1, z: -0.5, y: 2, k: 0.1, c: ink }]))); tube("body", "y", x, 0, 0.7, 3.4, 3.66, M.yellow); } add("body", [-7.4, -0.6, 0.5], [7.4, 1, 1.22], M.poly); write(add as never, "DOOR", 0, 0.72, 0.24, 1.24, M.yellow, true);
+}, 6);
+/** ReconRobotics Throwbot 2. 바퀴의 가운데가 원점, 앞이 -Z, 꼬리가 뒤. */
+const robot = tool("robot", [{ name: "wheelR", pivot: [0, 0, 0] }, { name: "wheelL", pivot: [0, 0, 0] }], (b) => {
+  const { add, tube, ring, strip } = b, sh = mat(G.steel, { v: 0.5, g: 0.35, w: 0.3 }), tire = mat(G.rubber, { v: 0.62, g: 0.06, w: 0.2 });
+  tube("body", "x", 0, 0, 2.7, -6.6, 6.6, sh); for (const x of [-6, 5.2]) tube("body", "x", 0, 0, 2.95, x, x + 0.8, M.aluDark); add("body", [-2.1, -1.3, -3.4], [2.1, 1.5, -2.2], M.poly); tube("body", "z", 0, 0.2, 0.95, -3.75, -3.3, M.glass); tube("body", "z", 0, 0.2, 0.5, -3.85, -3.7, M.hole); for (const x of [-1.6, 1.6]) tube("body", "z", x, 0.2, 0.32, -3.65, -3.35, mat(G.red, { v: 0.25, g: 0.9 }));
+  strip("body", [[-0.4, 2.2], [-1.6, 7], [-3.6, 13], [-5.2, 17]], [1.5, 1.1, 0.8, 0.6], [1.1, 0.9, 0.7, 0.6], M.rubber); tube("body", "y", 3.2, 1.2, 0.18, 2.2, 13, M.rubber); add("body", [-4.4, 2.3, -0.9], [-1.6, 2.95, 0.9], M.yellow);
+  for (const [n, s] of [["wheelR", 1], ["wheelL", -1]] as const) { const a = s > 0 ? 6.9 : -9.9; tube(n, "x", 0, 0, 3.4, a, a + 3, M.poly); ring(n, "x", 0, 0, 3.3, 5.1, a, a + 3, tire); for (let i = 0; i < 8; i++) add(n, [a - 0.2, 4.7, -0.7], [a + 3.2, 5.7, 0.7], tire, [i * 45 + 22.5, 0, 0], [0, 0, 0]); tube(n, "x", 0, 0, 1, s > 0 ? a + 2.9 : a - 0.3, s > 0 ? a + 3.3 : a + 0.1, M.yellow); }
+}, 5);
+export const entry: ModelDef[] = [shield, halligan, picks, charge, clicker, slugs, robot];

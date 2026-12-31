@@ -64,11 +64,24 @@ export const THROWS: Record<ThrowId, { name: string; kind: string; weight: numbe
   sting: { name: "Stinger", kind: "고무탄", weight: 0.55, model: "stinger", note: "2초 뒤 작은 고무공이 사방으로 튄다. 여럿이 한꺼번에 움츠러든다. 민간인도 다친다." },
 };
 export const POUCH = 4;
+/** 진입 도구. 한 사람이 하나씩 맡는다. */
+export type ToolId = "none" | "shield" | "halligan" | "picks" | "slugs" | "charge" | "robot";
+export const TOOLS: Record<ToolId, { name: string; kind: string; weight: number; model: string; /** 가진 수 */ n: number; note: string }> = {
+  none: { name: "없음", kind: "진입 도구", weight: 0, model: "", n: 0, note: "가장 가볍다. 팀은 파성추를 함께 쓴다." },
+  shield: { name: "Baker Batshield", kind: "방탄 방패", weight: 6.8, model: "batshield", n: 0, note: "권총탄과 산탄을 막는다. 소총탄은 뚫린다. 권총이나 비살상 무기를 들면 앞을 가리고, 주무기를 들면 등에 멘다. 앉으면 발끝까지 가린다." },
+  halligan: { name: "Pro-Bar 할리건", kind: "지렛대", weight: 3.9, model: "halligan", n: 0, note: "잠긴 문과 쐐기 박힌 문을 3초쯤에 벌려 연다. 부수는 것보다 훨씬 조용하고, 몇 번이든 쓴다." },
+  picks: { name: "SouthOrd PXS-14", kind: "자물쇠 따개", weight: 0.14, model: "picks", n: 0, note: "잠긴 문을 거의 소리 없이 연다. 6초쯤 걸리고 그동안 무방비다. 쐐기 박힌 문은 못 연다." },
+  slugs: { name: "CTS 2570", kind: "문 파괴용 산탄", weight: 0.3, model: "slugs", n: 6, note: "자물쇠를 한 발에 부순다. 가장 빠르지만 총소리가 난다. Remington 870이 있어야 한다." },
+  charge: { name: "스트립 폭약", kind: "폭파 장약", weight: 1, model: "charge", n: 2, note: "문에 붙이고 물러서서 터뜨린다. 문 너머 가까이 있던 사람은 크게 휘청이거나 다친다. 가장 시끄럽다." },
+  robot: { name: "Throwbot 2", kind: "정찰 로봇", weight: 1.3, model: "robot", n: 1, note: "던져 넣고 손에 든 화면으로 조종한다. 어두워도 흑백으로 보인다. 다시 주워 쓴다." },
+};
+/** 주무기가 있어야 쓰는 도구. */
+export const fits870 = (t: ToolId | undefined, main: GunId): boolean => t !== "slugs" || like(main) === "r870";
 /** 팀원 한 명의 장비. 권총과 섬광탄은 모두 같은 것을 받는다. */
-export interface Crew { main: GunId; ammo: AmmoId; vest: VestId; helmet: boolean; /** 방독면 */ mask?: boolean; parts: Partial<Record<GunId, Partial<Record<string, string>>>> }
-export interface Kit { main: GunId; ammo: AmmoId; sideAmmo: AmmoId; vest: VestId; helmet: boolean; bangs: number; /** 최루탄, 고무탄의 수 */ cs?: number; sting?: number; /** 방독면 */ mask?: boolean; /** 비살상 무기 */ stun?: "taser7" | "spray"; mates: number; /** 총마다 단 부품 */ parts: Partial<Record<GunId, Partial<Record<string, string>>>>; /** 보조장비 */ aux: "none" | "nvg"; /** 이름마다의 팀원 장비. 없으면 처음 것 */ crew?: Record<string, Crew> }
+export interface Crew { main: GunId; ammo: AmmoId; vest: VestId; helmet: boolean; /** 방독면 */ mask?: boolean; /** 진입 도구 */ tool?: ToolId; parts: Partial<Record<GunId, Partial<Record<string, string>>>> }
+export interface Kit { main: GunId; ammo: AmmoId; sideAmmo: AmmoId; vest: VestId; helmet: boolean; bangs: number; /** 최루탄, 고무탄의 수 */ cs?: number; sting?: number; /** 방독면 */ mask?: boolean; /** 비살상 무기 */ stun?: "taser7" | "spray"; /** 진입 도구 */ tool?: ToolId; mates: number; /** 총마다 단 부품 */ parts: Partial<Record<GunId, Partial<Record<string, string>>>>; /** 보조장비 */ aux: "none" | "nvg"; /** 이름마다의 팀원 장비. 없으면 처음 것 */ crew?: Record<string, Crew> }
 export const KIT: Kit = { main: "mp5a5", ammo: "9jhp", sideAmmo: "9jhp", vest: "plate", helmet: true, bangs: 3, mates: 4, parts: { m4a1: { optic: "t2", light: "m600", laser: "peq" }, mp5a5: { optic: "t2", light: "m600", laser: "peq" }, r870: { light: "m600", shells: "side" }, r870bb: { light: "m600", shells: "side" }, vks: { optic: "t2", light: "m600" }, glock17: { light: "x400" } }, aux: "nvg" };
 /** main과 side는 부품까지 단 총의 무게. */
-export const weightOf = (k: Kit, main = GUNS[k.main].weight, side = GUNS.glock17.weight) => main * 1.5 + side + (k.aux === "nvg" && k.helmet ? 0.6 : 0) + 0.4 + VESTS[k.vest].weight + (k.helmet ? 1.5 : 0) + k.bangs * 0.45 + (k.cs ?? 0) * THROWS.cs.weight + (k.sting ?? 0) * THROWS.sting.weight + (k.mask ? 0.5 : 0) + 3;
+export const weightOf = (k: Kit, main = GUNS[k.main].weight, side = GUNS.glock17.weight) => main * 1.5 + side + (k.aux === "nvg" && k.helmet ? 0.6 : 0) + 0.4 + VESTS[k.vest].weight + (k.helmet ? 1.5 : 0) + k.bangs * 0.45 + (k.cs ?? 0) * THROWS.cs.weight + (k.sting ?? 0) * THROWS.sting.weight + (k.mask ? 0.5 : 0) + TOOLS[k.tool ?? "none"].weight + 3;
 export type Zone = "head" | "chest" | "belly" | "arm" | "leg";
 export const ZONE: Record<Zone, number> = { head: 4, chest: 1.15, belly: 1, arm: 0.5, leg: 0.6 };

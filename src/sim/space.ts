@@ -100,7 +100,7 @@ export class Space {
   }
   /** 닫힌 문짝에 닿는가. */
   private doorway(x: number, y: number, z: number, r: number): boolean {
-    for (const d of this.doors) if (Math.abs(d.open) < 0.45 && y > d.def.y - 1 && y < d.def.y + 1.5) {
+    for (const d of this.doors) if (!d.broken && Math.abs(d.open) < 0.45 && y > d.def.y - 1 && y < d.def.y + 1.5) {
       const b = d.area; // 문짝의 두께만 막는다
       const bx0 = d.def.axis === "x" ? b.x0 : d.def.x - 0.03, bx1 = d.def.axis === "x" ? b.x1 : d.def.x + 0.03, bz0 = d.def.axis === "x" ? d.def.z - 0.03 : b.z0, bz1 = d.def.axis === "x" ? d.def.z + 0.03 : b.z1;
       if (bx1 > x - r && bx0 < x + r && bz1 > z - r && bz0 < z + r) return true;

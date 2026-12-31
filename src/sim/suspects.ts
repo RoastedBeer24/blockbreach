@@ -6,7 +6,7 @@ import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./m
 import { DT, type Actor, type World } from "./world";
 
 export interface Brain {
-  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number;
+  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 방패에 막힌 발 */ foiled?: number; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number;
 }
 const up = (w: World, a: Actor) => !!w.gunOf(a);
 
@@ -141,7 +141,7 @@ export function stepSuspect(w: World, a: Actor): void {
     if (b.press > b.nerve + 0.35 && w.rng.chance(DT * 0.7)) { if (w.rng.chance(0.5)) flee(w, a); else w.yieldTo(a); return; }
     if (b.react <= 0 && off < 0.16) {
       if (b.burst <= 0) { b.burst = g?.id === "wasr10" ? w.rng.int(2, 5) : w.rng.int(1, 3); b.shotAt = w.t + w.rng.range(0.25, 0.75); }
-      if (w.t >= b.shotAt && w.pull(a, w.rng.chance(0.12) ? w.eye(T) : w.chest(T), b.err)) { b.burst--; a.bloom = Math.min(0.05, a.bloom + (g?.id === "wasr10" ? 0.013 : 0.004)); }
+      if (w.t >= b.shotAt && w.pull(a, w.rng.chance(0.12) ? w.eye(T) : (b.foiled ?? 0) > 2 && T.guard > 0.5 && T.crouch < 0.5 ? v3(T.x, T.y + 0.45, T.z) : w.chest(T), b.err)) { b.burst--; a.bloom = Math.min(0.05, a.bloom + (g?.id === "wasr10" ? 0.013 : 0.004)); }
     }
     return;
   }

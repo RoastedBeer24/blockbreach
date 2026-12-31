@@ -9,6 +9,7 @@ export async function mash(b, map, seed, ticks) {
     for (; i < ticks; i++) try {
       if (R() < 0.12) { const k = K[(R() * K.length) | 0]; if (held.has(k)) { held.delete(k); bb.keys.delete(k); bb.up(k); } else if (!bb.screens.open) { held.add(k); bb.keys.add(k); bb.down(k); } }
       if (R() < 0.03) window.dispatchEvent(new MouseEvent(R() < 0.5 ? "mousedown" : "mouseup", { button: (R() * 3) | 0 })); if (R() < 0.02) window.dispatchEvent(new WheelEvent("wheel", { deltaY: R() < 0.5 ? 100 : -100 })); if (R() < 0.5) { bb.inp.yaw += (R() - 0.5) * 0.5; bb.inp.pitch = Math.max(-1.4, Math.min(1.4, bb.inp.pitch + (R() - 0.5) * 0.3)); }
+      if (i % 420 === 0 && !bb.w.haul) { const T = ["shield", "halligan", "charge", "slugs", "robot", "picks"][(i / 420) % 6]; bb.w.equip({ ...bb.w.kit, tool: T, main: T === "slugs" ? "r870" : "mp5a5", ammo: T === "slugs" ? "buck" : "9jhp", stun: i % 840 ? "spray" : "taser7" }); } if (bb.hud.wheel && R() < 0.3) bb.hud.wheel.pick = (R() * bb.hud.wheel.items.length) | 0; // 진입 도구를 돌려 가며 쥐여 주고, 창에서 아무것이나 고른다
       const w = bb.w, a = w.me, N = w.nav, D = w.sp.doors; if (i % 300 === 299 && !a.seat && !w.haul && !a.climb) { const q = D[(R() * D.length) | 0].def, n = R() < 0.6 ? N.near(q.x + (R() - 0.5) * 2, q.y, q.z + (R() - 0.5) * 2, 2) : (R() * N.x.length) | 0; if (n >= 0) Object.assign(a, { x: N.x[n], y: N.y[n], z: N.z[n] }); } // 문 앞에 자주 세운다
       if (bb.screens.open && R() < 0.05) bb.screens.close(); bb.tick(); if (i % 60 === 0) bb.draw(1 / 60);
       if (!Number.isFinite(a.x + a.y + a.z)) add("좌표가 깨짐"); if (a.y < -0.6) add("바닥 밑"); stuck = w.sp.blocked(a.x, a.y, a.z, 0.12, 1.2) && !a.climb && !a.seat ? stuck + 1 : 0; if (stuck > 20) add("벽 속"); // 옮겨 놓은 직후에 비켜나는 몇 틱은 뺀다
@@ -23,6 +24,18 @@ export async function wheel(b) {
     const w = bb.w, a = w.me, go = (s) => { for (let i = 0; i < s * 60; i++) bb.tick(); }; w.god = true; w.actors.forEach((q) => { if (q !== a) { q.x = 30; q.z = 26; q.order = { k: "idle", yaw: 0 }; } });
     return [8.6, 14].map((x) => { bb.hud.wheel = null; Object.assign(a, { x: 8.3, y: 0, z: 3.2 }); bb.inp.yaw = -Math.PI / 2; bb.inp.pitch = 0; go(0.1); const at = w.focus().k; bb.keys.add("KeyF"); bb.down("KeyF"); go(0.1); bb.inp.yaw = Math.PI / 2; a.x = x; let e = ""; try { go(0.5); } catch (q) { e = String(q).slice(0, 80); } const t = e || (bb.hud.wheel?.title ?? "없음"); bb.hud.wheel = null; bb.keys.delete("KeyF"); bb.up("KeyF"); return `${at}:${t}`; });
   }); await p.close(); return r;
+}
+/** 진입 도구를 하나씩 끝까지 써 본다: 방패, 할리건, 따개, 산탄, 폭약, 로봇. 안 된 것의 이름을 돌려준다. */
+export async function entry(b) {
+  const p = await open(b, "house", 4, { width: 160, height: 100 }), r = await p.evaluate(() => {
+    const w = bb.w, a = w.me, bad = [], D = w.sp.doors.find((d) => d.def.name === "부엌문"), go = (n, f) => { for (let i = 0; i < n; i++) { f?.(); bb.tick(); if (i % 20 === 0) bb.draw(1e-6); } }, ok = (n, v) => v || bad.push(n), kit = (k) => { w.equip({ ...w.kit, main: "mp5a5", ammo: "9jhp", ...k }); bb.set({ slot: 0 }); go(50); }; w.god = true; w.actors.forEach((q) => { if (q !== a) { q.x = 30; q.z = 26; q.order = { k: "idle", yaw: 0 }; if (q.side !== "cop") { q.hp = 0; q.pose = "dead"; } } });
+    const at = (x = 0.2, z = 0.75) => { Object.assign(a, { x: D.def.x - z, y: 0, z: D.def.z + x }); }, shut = () => { D.locked = true; D.tried = D.broken = D.fallen = D.wedged = false; D.to = D.open = 0; D.cells.fill(26); D.lock = 60; at(); bb.inp.yaw = -Math.PI / 2; bb.inp.pitch = -0.2; go(5, at); }, use = (label, n) => { const it = bb.doorWheel(D.i).items.find((i) => i.label.startsWith(label)); if (!it) return bad.push(`${label} 없음`); it.run(); go(n, at); };
+    kit({ tool: "shield" }); at(0.2, 1.5); bb.set({ slot: 1 }); go(60); ok("방패를 듦", a.guard === 1); bb.set({ slot: 0 }); go(60); ok("방패를 멤", a.guard === 0);
+    kit({ tool: "halligan" }); shut(); use("할리건", 210); ok("할리건", Math.abs(D.to) === 1); kit({ tool: "picks" }); shut(); use("자물쇠", 360); ok("따개", !D.locked && !D.to); shut(); use("자물쇠", 60); bb.keys.add("KeyS"); go(10); bb.keys.delete("KeyS"); go(360, at); ok("움직이면 그만둠", D.locked);
+    kit({ tool: "slugs", main: "r870", ammo: "buck" }); shut(); use("문 파괴탄", 90); ok("산탄", Math.abs(D.to) === 1 && a.gearN === 5);
+    kit({ tool: "charge" }); shut(); use("폭약", 160); ok("폭약 붙임", w.charges.length === 1 && bb.gadget === "clicker"); go(5, () => at(1.4, 1.2)); bb.detonate(); go(40, () => at(1.4, 1.2)); ok("폭파", D.broken && !w.charges.length && a.hp === 100);
+    kit({ tool: "robot" }); Object.assign(a, { x: 11.4, y: 0, z: 11 }); bb.inp.yaw = 0; bb.inp.pitch = 0; bb.take3("robot"); go(10); window.dispatchEvent(new MouseEvent("mousedown", { button: 0 })); go(260); ok("로봇 조종", bb.driving && w.bot && !w.bot.fly); const z = w.bot?.x + w.bot?.z; bb.inp.fire = false; bb.keys.add("KeyS"); go(60); bb.keys.delete("KeyS"); ok("로봇이 감", w.bot && Math.abs(w.bot.x + w.bot.z - z) > 0.2); bb.down("KeyF"); bb.up("KeyF"); ok("화면 끔", !bb.driving); Object.assign(a, { x: w.bot.x, y: 0, z: w.bot.z + 0.9 }); bb.inp.pitch = -0.8; go(3); bb.down("KeyF"); bb.up("KeyF"); go(3); ok("로봇 줍기", !w.bot && a.gearN === 1); return bad;
+  }); const o = [...r, ...p.errs]; await p.close(); return o;
 }
 /** 장비 창에서 아무 단추나 누르고, 얹어 보고, 돌린다. 끼우는 도중에도 마구 바꾼다. */
 export async function rummage(b, seed, n) {
@@ -46,5 +59,5 @@ export async function flicker(b, map, views) {
 }
 if (process.argv[1]?.endsWith("stress.mjs")) {
   const { chromium } = createRequire(import.meta.url)("playwright"), b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), n = +(process.argv[2] ?? 6000);
-  const [a, c, d, e] = await Promise.all([mash(b, "house", 11, n), mash(b, "hq", 13, n), flicker(b, "house", 4), flicker(b, "hq", 4)]); console.log("장비 창:", (await rummage(b, 5, 500)).join(" | ") || "이상 없음"); console.log("문 창:", (await wheel(b)).join(" | ")); console.log("아무 키, 주택:", a.join(" | ") || "이상 없음"); console.log("아무 키, 본부:", c.join(" | ") || "이상 없음"); console.log("깜박임, 주택:", d.join(" | ") || "없음"); console.log("깜박임, 본부:", e.join(" | ") || "없음"); await b.close();
+  const [a, c, d, e] = await Promise.all([mash(b, "house", 11, n), mash(b, "hq", 13, n), flicker(b, "house", 4), flicker(b, "hq", 4)]); console.log("장비 창:", (await rummage(b, 5, 500)).join(" | ") || "이상 없음"); console.log("문 창:", (await wheel(b)).join(" | ")); console.log("진입 도구:", (await entry(b)).join(" | ") || "이상 없음"); console.log("아무 키, 주택:", a.join(" | ") || "이상 없음"); console.log("아무 키, 본부:", c.join(" | ") || "이상 없음"); console.log("깜박임, 주택:", d.join(" | ") || "없음"); console.log("깜박임, 본부:", e.join(" | ") || "없음"); await b.close();
 }

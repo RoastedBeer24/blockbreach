@@ -2,12 +2,13 @@
 import { GUNS, like } from "./arms";
 import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import type { Door } from "./space";
+import { blow, force, NEEDS, plant, risk, standoff, workAt, WORK, type Force } from "./tools";
 import { DT, type Actor, type World } from "./world";
 
-export type Method = "open" | "ram" | "bang" | "cs";
+export type Method = "open" | "ram" | "bang" | "cs" | Force;
 export type Order =
   | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number } | { k: "snipe"; id: number; back: Order; t: number; w: number; p: V3 | null } | { k: "mend"; back: Order; t: number };
-export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "gas" | "enter" | "done"; t: number; room: number; tries: number; /** 안 보이는 데를 확인하러 간 횟수 */ sweeps?: number }
+export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "gas" | "enter" | "done"; t: number; room: number; tries: number; /** 문을 맡은 사람, 물러설 자리, 폭약을 붙였는가 */ worker?: number; back?: V3; set?: boolean; warn?: number; /** 안 보이는 데를 확인하러 간 횟수 */ sweeps?: number }
 export interface Squad { /** 스스로 할 일을 살피는 때와, 명령을 받고 잠시 미루는 때 */ tendT: number; restT: number; /** 우리가 들어가 본 방 */ seen: Set<number>; /** 적이 버티고 있어 아직 확보하지 못한 방 */ hot: Set<number>; /** 아직이라고 알려 준 문 */ told: Set<number>; pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number; /** 비켜 앉을 자리와 고른 때 */ cov?: V3 | null; covT?: number; /** 대신 지켜볼 쪽 */ watch?: number; watchT?: number; /** 맡은 문이나 모퉁이 */ sector?: number; secT?: number }> }
 export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "go" } | { k: "wait" };
 
@@ -35,11 +36,16 @@ export function command(w: World, c: Cmd): boolean {
   const g: Breach = { door: d, side, ids: [], how: only ? "open" : c.how, hold: only || (c.k === "door" && c.hold), stage: "stack", t: 0, room, tries: 0 };
   const slots = stackSlots(w, d, side, l.length), who: Actor[] = []; for (const p of slots) { const q = l.filter((a) => !who.includes(a)).sort((a, b) => dist3(a, p) - dist3(b, p))[0]; if (q) who.push(q); } if (!who.length) { w.say(l[0], "cant", true); return false; } // 자리마다 가까운 사람을 세워 서로 엇갈리지 않게 한다
   for (const a of l) if (!who.includes(a)) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw };
+  // 방패를 든 사람이 앞에 서고, 문은 도구를 가진 사람이 맡는다
+  const lead = who.findIndex((a) => a.gear === "shield"); if (lead > 0) [who[0], who[lead]] = [who[lead], who[0]];
+  if (g.how in NEEDS) { const q = who.find((a) => able(a, g.how as Force)); if (q) g.worker = q.id; else { g.how = "open"; w.say(who[0], "cant", true); } } g.worker ??= (who.find((a) => a.gear !== "shield") ?? who[0]).id;
   g.ids = who.map((a) => a.id);
   who.forEach((a, i) => { const p = slots[i]; a.order = { k: "stack", p, yaw: yawTo(p.x, p.z, d.def.x, d.def.z), g }; });
   w.squad.groups.push(g); w.say(who[0], "stack", true);
   return true;
 }
+/** 그 방법을 쓸 도구를 가졌는가. */
+export const able = (a: Actor, how: Force): boolean => a.gear === NEEDS[how] && a.hp > 0 && (how === "slug" || how === "charge" ? a.gearN > 0 : true) && (how !== "slug" || like(a.guns[0]?.id ?? "") === "r870");
 function spread(w: World, p: V3, n: number): V3[] {
   const o: V3[] = [];
   for (const [x, z] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8], [0.8, 0.8], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8]]) { const i = w.nav.near(p.x + x, p.y, p.z + z, 2); if (i < 0) continue; const q = v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]); if (o.every((r) => dist2(r, q) > 0.6) && (!o.length || w.sp.clear(v3(o[0].x, o[0].y + 0.9, o[0].z), v3(q.x, q.y + 0.9, q.z)))) o.push(q); if (o.length >= n) break; }
@@ -84,18 +90,27 @@ export function stepSquad(w: World): void {
   if (w.t >= w.squad.tendT) { w.squad.tendT = w.t + 0.3; for (const a of w.cops()) { const r = w.roomOf(a); if (r >= 0) w.squad.seen.add(r); } for (const r of w.squad.hot) { const l = w.cops().filter((a) => a !== w.me && w.roomOf(a) === r); if (l.length && !armed(w, r, l) && l.every((a) => (w.squad.mem.get(a.id)?.target ?? -1) < 0)) secure(w, r, l[0], l); } if (w.t >= w.squad.restT) tend(w); }
   for (const g of w.squad.groups) {
     const l = g.ids.map((i) => w.actors[i]).filter((a) => a.hp > 0), d = g.door; g.t += DT; if (!l.length) { g.stage = "done"; continue; }
-    const next = (s: Breach["stage"]) => { g.stage = s; g.t = 0; }, lead = l[0], open = Math.abs(d.to) > 0.5 || d.broken;
+    const next = (s: Breach["stage"]) => { g.stage = s; g.t = 0; }, lead = l[0], open = Math.abs(d.to) > 0.5 || d.broken, W = l.find((a) => a.id === g.worker) ?? lead, own = g.how in NEEDS ? (g.how as Force) : null;
     if (g.stage === "stack") { const at = l.every((a) => a.order?.k === "stack" && dist2(a, a.order.p) < 0.5); if ((at && g.t > 0.4) || (g.t > 9 && l.some((a) => dist2(a, d.def) < 2.2 && Math.abs(a.y - d.def.y) < 1 && w.sp.room(a.x, a.y, a.z) === beyond(w, d, -g.side))) || g.t > 40) { next("ready"); if (g.hold) w.say(lead, "ready", true); } }
-    else if (g.stage === "ready") { if (!g.hold) { next("act"); w.say(lead, open ? "enter" : g.how === "ram" ? "ram" : "open", true); } }
+    else if (g.stage === "ready") { if (!g.hold) { next("act"); w.say(open ? lead : W, open ? "enter" : g.how === "ram" || own ? (g.how as "ram") : "open", true); } }
     else if (g.stage === "act") {
-      if (!open && g.how === "ram" && lead.order?.k === "stack") {
+      if (own && !open) { // 도구를 가진 한 명이 자물쇠 앞에 붙어 일한다
+        if (!able(W, own) && !g.set) { g.how = "ram"; g.t = 0; continue; } if (W.order?.k !== "stack") continue;
+        if (g.set) {
+          const c = w.charges.find((q) => q.door === d.i); if (!c) { if (g.t > 1) g.how = "ram"; continue; } if (g.t < 0.8) continue; const far = l.some((a) => a.order?.k === "stack" && dist2(a, a.order.p) > 0.5), l2 = risk(w, c);
+          for (const a of l2) if (a !== w.me && a.order?.k !== "stack" && a.order?.k !== "hold") { const p = standoff(w, c, 6).pop(); if (p) a.order = { k: "hold", p, yaw: a.yaw }; } if (l2.includes(w.me)) { if (w.t - (g.warn ?? -9) > 4) { g.warn = w.t; w.say(W, "aside", true); w.ev.push({ t: "ui", k: "note", text: "문 정면에서 비켜서면 터뜨린다" }); } continue; } if ((far && g.t < 6) || (l2.length && g.t < 12)) continue; w.say(W, "blast", true); blow(w, c); g.t = 0; continue;
+        }
+        const p = workAt(d, g.side, own); g.back ??= W.order.p; W.order.p = p; W.order.yaw = yawTo(p.x, p.z, d.def.x, d.def.z); if (dist2(W, p) > 0.35 && g.tries < 300) { g.tries++; g.t = 0; continue; } if (g.t < WORK[own]) continue;
+        if (own === "charge") { if (plant(w, d, W)) { g.set = true; g.t = 0; const q = standoff(w, w.charges.find((c) => c.door === d.i)!, l.length); for (const a of l) if (a.order?.k === "stack") { const p = q.sort((x, y) => dist2(a, x) - dist2(a, y)).shift(); if (p) { a.order.p = p; a.order.yaw = yawTo(p.x, p.z, d.def.x, d.def.z); } } continue; } else g.how = "ram"; } else if (own === "pick") { force(w, d, W, "pick"); w.openDoor(d, W, "open"); if (d.wedged) g.how = "ram"; } else force(w, d, W, own); W.order.p = g.back; g.t = 0; continue;
+      }
+      if (!open && g.how === "ram" && W.order?.k === "stack") {
         // 파성추는 문 정면에서 친다
-        const n = g.side * 0.82, p = d.def.axis === "x" ? v3(d.def.x, d.def.y, d.def.z + n) : v3(d.def.x - n, d.def.y, d.def.z); lead.order.p = p; lead.order.yaw = yawTo(p.x, p.z, d.def.x, d.def.z);
-        if (dist2(lead, p) > 0.4 && g.tries < 240) { g.tries++; g.t = 0; }
+        const n = g.side * 0.82, p = d.def.axis === "x" ? v3(d.def.x, d.def.y, d.def.z + n) : v3(d.def.x - n, d.def.y, d.def.z); W.order.p = p; W.order.yaw = yawTo(p.x, p.z, d.def.x, d.def.z);
+        if (dist2(W, p) > 0.4 && g.tries < 240) { g.tries++; g.t = 0; }
       }
       if (!open) {
-        if (d.locked && g.how !== "ram") { w.openDoor(d, lead, "open"); g.how = g.how === "bang" ? "bang" : "ram"; g.tries++; w.say(lead, "locked", true); d.tried = true; if (g.how === "bang") { g.t = -0.6; d.locked = false; w.openDoor(d, lead, "ram"); } else g.t = -0.4; }
-        else if (g.t > (g.how === "ram" ? 1.1 : 0.35)) w.openDoor(d, lead, g.how === "ram" ? "ram" : "open");
+        if (d.locked && g.how !== "ram") { w.openDoor(d, W, "open"); g.how = g.how === "bang" ? "bang" : "ram"; g.tries++; w.say(W, "locked", true); d.tried = true; if (g.how === "bang") { g.t = -0.6; d.locked = false; w.openDoor(d, W, "ram"); } else g.t = -0.4; }
+        else if (g.t > (g.how === "ram" ? 1.1 : 0.35)) w.openDoor(d, W, g.how === "ram" ? "ram" : "open");
       } else if (g.how === "bang" || g.how === "cs") { if (g.t > 0.3) { const cs = g.how === "cs" && w.left.cs > 0; const T = l[1] ?? lead, c = corners(w, d, g.room, 1)[0], n = -g.side, mid = d.def.axis === "x" ? v3(d.def.x, d.def.y + 1.4, d.def.z + n * 0.5) : v3(d.def.x - n * 0.5, d.def.y + 1.4, d.def.z), to = c ?? mid, L = Math.max(1.5, dist2(mid, to)); w.say(T, cs ? "gas" : "bang", true); if (cs) w.left.cs--; w.bangs.push({ ...mid, vx: ((to.x - mid.x) / L) * Math.min(4.2, L * 1.3), vy: 0.6, vz: ((to.z - mid.z) / L) * Math.min(4.2, L * 1.3), fuse: 1.25, by: T.id, spin: 0, kind: cs ? "cs" : "bang" }); w.ev.push({ t: "throw", id: T.id }); next(cs ? "gas" : "bang"); } }
       else if (g.t > 0.15) enter(w, g, l, next);
     } else if (g.stage === "bang") { if (g.t > 1.4) enter(w, g, l, next); }
@@ -159,7 +174,7 @@ function tend(w: World): void {
 export function stepOfficer(w: World, a: Actor): void {
   if ((a.order?.k === "enter" || a.order?.k === "stack") && !w.squad.groups.includes(a.order.g)) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw }; // 묶고 돌아와 보니 진입이 이미 끝났다: 그 자리를 지킨다
   const o = a.order ?? { k: "follow" };
-  a.tool = o.k === "stack" && o.g.stage === "act" && o.g.how === "ram" && o.g.ids[0] === a.id && Math.abs(o.g.door.to) < 0.5 && dist2(a, o.p) < 0.5 ? "ram" : "";
+  a.tool = o.k === "stack" && o.g.stage === "act" && (o.g.worker ?? o.g.ids[0]) === a.id && Math.abs(o.g.door.to) < 0.5 && dist2(a, o.p) < 0.5 && !o.g.set ? { ram: "ram", pry: "halligan", pick: "picks", charge: "charge" }[o.g.how as "ram"] ?? "" : "";
   if (o.k === "idle") { w.halt(a); a.aiming = false; a.torch = false; a.yaw = turnTo(a.yaw, dist2(a, w.me) < 2.2 ? yawTo(a.x, a.z, w.me.x, w.me.z) : o.yaw, DT * 2.5); return; }
   let m = w.squad.mem.get(a.id); if (!m) w.squad.mem.set(a.id, (m = { target: -1, react: 0, shout: -9, burst: 0, next: 0, think: a.id * 0.02, quiet: 0 }));
   m.think -= DT; m.react = Math.max(0, m.react - DT);
@@ -195,7 +210,7 @@ export function stepOfficer(w: World, a: Actor): void {
       w.halt(a); a.aiming = false; a.crouch = damp(a.crouch, 1, 6, DT); a.pitch = damp(a.pitch, -0.2, 4, DT); if (T || !calmAt(w, a)) { a.order = o.back; return; } o.t += DT; if (o.t > 3) { a.kits--; a.bleed = a.leak = 0; a.legs *= 0.4; a.arms *= 0.4; a.hp = Math.min(100, a.hp + 30); a.order = o.back; } return;
     }
     case "follow": {
-      const mates = w.actors.filter((b) => b.side === "cop" && b !== w.me && b.hp > 0 && b.order?.k === "follow"), i = mates.indexOf(a), me = w.me;
+      const mates = w.actors.filter((b) => b.side === "cop" && b !== w.me && b.hp > 0 && b.order?.k === "follow").sort((p, q) => +(q.gear === "shield") - +(p.gear === "shield")), i = mates.indexOf(a), me = w.me;
       // 내가 지나온 길을 줄지어 따른다
       let need = 1.15 + i * 0.85, p: V3 | null = null, prev: V3 = me;
       for (let q = w.trail.length - 1; q >= 0; q--) { const c = w.trail[q], d = dist3(prev, c); if (need <= d) { const k = need / d; p = v3(prev.x + (c.x - prev.x) * k, prev.y + (c.y - prev.y) * k, prev.z + (c.z - prev.z) * k); break; } need -= d; prev = c; }
@@ -207,7 +222,7 @@ export function stepOfficer(w: World, a: Actor): void {
       return;
     }
     case "hold": a.crouch = damp(a.crouch, 0, 5, DT); if (w.go(a, o.p, 3, 0.25, !busy)) look(w, a, o.yaw, busy); return;
-    case "stack": a.crouch = damp(a.crouch, 0, 5, DT); if (w.go(a, o.p, 3.1, 0.25, !busy)) look(w, a, o.yaw, busy); return;
+    case "stack": a.crouch = damp(a.crouch, a.tool === "picks" ? 1 : 0, 5, DT); if (w.go(a, o.p, 3.1, 0.25, !busy)) look(w, a, o.yaw, busy); return;
     case "enter": {
       o.t += DT; if (o.t < o.wait) return w.halt(a);
       const p = o.pts[o.i];
@@ -229,8 +244,8 @@ export function stepOfficer(w: World, a: Actor): void {
 }
 /** 인질범의 머리가 드러나는 자리로 돌아가, 곧은 사선이 나면 쏜다. */
 function snipe(w: World, a: Actor, o: Extract<Order, { k: "snipe" }>): void {
-  const b = w.actors[o.id], g = w.gunOf(a); if (b.hp <= 0 || b.grab < 0) { if (a.slot) { a.slot = 0; a.swap = 0.5; } a.order = o.back; return; }
-  if (g && (like(g.id) === "r870" || GUNS[g.id].soft)) { a.slot = 1; a.swap = 0.5; } a.aiming = true; const at = w.eye(b), e = w.eye(a), off = w.aimAt(a, at, 6);
+  const b = w.actors[o.id], g = w.gunOf(a); if (b.hp <= 0 || b.grab < 0) { if (a.slot && a.gear !== "shield") { a.slot = 0; a.swap = 0.5; } a.order = o.back; return; }
+  if (g && (like(g.id) === "r870" || GUNS[g.id].soft) && a.slot !== 1) { a.slot = 1; a.swap = 0.5; } a.aiming = true; const at = w.eye(b), e = w.eye(a), off = w.aimAt(a, at, 6);
   if (dist2(a, b) < 9 && w.clearShot(e, at, a, b)) { w.halt(a); o.t += DT; if (o.t > 0.7 && off < 0.012 && a.swap <= 0) w.pull(a, at, 0.004); return; }
   o.t = 0; o.w += DT;
   if (o.w > 2.5 && w.rng.chance(0.1)) {
