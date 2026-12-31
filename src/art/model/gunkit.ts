@@ -67,19 +67,38 @@ export function builder() {
     put(0.78, 0, 0.42, z0, z1); for (let z = z0 + 0.2; z < z1 - 0.5; z += 1) put(1.06, 0.36, 0.74, z, z + 0.55);
   };
   /** Aimpoint Micro T-2. y는 조준축, z는 가운데. base는 레일의 윗면. */
-  const t2 = (y: number, z: number, base: number) => {
-    const a = M.alu, d = M.aluDark; ring("body", "z", 0, y, 1.27, 1.6, z - 3.1, z + 3.1, a); ring("body", "z", 0, y, 1.22, 1.72, z - 3.5, z - 2.7, d); ring("body", "z", 0, y, 1.22, 1.7, z + 2.8, z + 3.4, d);
-    add("body", [-1.35, y - 2.05, z - 2.1], [1.35, y - 1.5, z + 2.1], a); add("body", [-1.05, base + 0.55, z - 1.9], [1.05, y - 2.0, z + 1.7], mat(G.alu, { v: 0.42, g: 0.3 }, (t, p) => (Math.abs(t.nx) > 0.5 && p.side > 0.7 && p.v > 0.4 && p.top > 0.3 ? -0.5 : 0))); add("body", [-1.3, base - 0.55, z - 2.3], [1.3, base + 0.6, z + 2.1], a);
-    tube("body", "y", 0, z - 0.4, 0.74, y + 1.55, y + 2.3, d); add("body", [-0.1, y + 2.28, z - 0.95], [0.1, y + 2.34, z + 0.15], M.hole); tube("body", "x", y, z + 0.1, 1.02, 1.55, 2.65, d); tube("body", "x", y, z + 0.1, 0.8, 2.62, 2.85, a); add("body", [2.83, y - 0.12, z - 0.5], [2.9, y + 0.12, z + 0.7], M.hole);
-    tube("body", "x", base + 0.05, z - 1.3, 0.34, 1.3, 1.95, M.steel); tube("body", "x", base + 0.05, z + 1.1, 0.34, 1.3, 1.95, M.steel); add("body", [-1.72, y - 0.5, z - 0.5], [-1.6, y + 0.4, z + 1.8], mat(G.alu, { v: 0.4 }, engrave([{ s: "T-2", side: -1, z: z - 0.2, y: y + 0.3, k: 0.13 }])));
+  const t2 = (y: number, z: number, base: number, bone = "body") => {
+    const a = M.alu, d = M.aluDark; ring(bone, "z", 0, y, 1.27, 1.6, z - 3.1, z + 3.1, a); ring(bone, "z", 0, y, 1.22, 1.72, z - 3.5, z - 2.7, d); ring(bone, "z", 0, y, 1.22, 1.7, z + 2.8, z + 3.4, d);
+    add(bone, [-1.35, y - 2.05, z - 2.1], [1.35, y - 1.5, z + 2.1], a); add(bone, [-1.05, base + 0.55, z - 1.9], [1.05, y - 2.0, z + 1.7], mat(G.alu, { v: 0.42, g: 0.3 }, (t, p) => (Math.abs(t.nx) > 0.5 && p.side > 0.7 && p.v > 0.4 && p.top > 0.3 ? -0.5 : 0))); add(bone, [-1.3, base - 0.55, z - 2.3], [1.3, base + 0.6, z + 2.1], a);
+    tube(bone, "y", 0, z - 0.4, 0.74, y + 1.55, y + 2.3, d); add(bone, [-0.1, y + 2.28, z - 0.95], [0.1, y + 2.34, z + 0.15], M.hole); tube(bone, "x", y, z + 0.1, 1.02, 1.55, 2.65, d); tube(bone, "x", y, z + 0.1, 0.8, 2.62, 2.85, a); add(bone, [2.83, y - 0.12, z - 0.5], [2.9, y + 0.12, z + 0.7], M.hole);
+    tube(bone, "x", base + 0.05, z - 1.3, 0.34, 1.3, 1.95, M.steel); tube(bone, "x", base + 0.05, z + 1.1, 0.34, 1.3, 1.95, M.steel); add(bone, [-1.72, y - 0.5, z - 0.5], [-1.6, y + 0.4, z + 1.8], mat(G.alu, { v: 0.4 }, engrave([{ s: "T-2", side: -1, z: z - 0.2, y: y + 0.3, k: 0.13 }])));
   };
   /** SureFire 웨폰 라이트. (x, y)는 축, z0은 렌즈가 있는 앞. */
-  const light = (x: number, y: number, z0: number, long: number, r = 1.12) => {
-    ring("body", "z", x, y, r * 0.98, r + 0.42, z0, z0 + 1.1, M.alu); tube("body", "z", x, y, r * 0.98, z0 + 0.25, z0 + 0.7, M.lens); tube("body", "z", x, y, r + 0.3, z0 + 1.1, z0 + 2.9, M.alu); for (let i = 0; i < 4; i++) ring("body", "z", x, y, r, r + 0.38, z0 + 1.35 + i * 0.42, z0 + 1.55 + i * 0.42, M.aluDark);
-    tube("body", "z", x, y, r, z0 + 2.9, z0 + long - 1.8, mat(G.alu, { v: 0.44, g: 0.34 }, engrave([{ s: "SUREFIRE", side: x < 0 ? -1 : 1, z: x < 0 ? z0 + 3.4 : z0 + 3.4 + 5.2, y: y + 0.32, k: 0.13 }]))); tube("body", "z", x, y, r + 0.16, z0 + long - 1.8, z0 + long, M.aluDark); tube("body", "z", x, y, 0.62, z0 + long, z0 + long + 0.35, M.rubber);
+  const light = (x: number, y: number, z0: number, long: number, r = 1.12, bone = "body") => {
+    ring(bone, "z", x, y, r * 0.98, r + 0.42, z0, z0 + 1.1, M.alu); tube(bone, "z", x, y, r * 0.98, z0 + 0.25, z0 + 0.7, M.lens); tube(bone, "z", x, y, r + 0.3, z0 + 1.1, z0 + 2.9, M.alu); for (let i = 0; i < 4; i++) ring(bone, "z", x, y, r, r + 0.38, z0 + 1.35 + i * 0.42, z0 + 1.55 + i * 0.42, M.aluDark);
+    tube(bone, "z", x, y, r, z0 + 2.9, z0 + long - 1.8, mat(G.alu, { v: 0.44, g: 0.34 }, engrave([{ s: "SUREFIRE", side: x < 0 ? -1 : 1, z: x < 0 ? z0 + 3.4 : z0 + 3.4 + 5.2, y: y + 0.32, k: 0.13 }]))); tube(bone, "z", x, y, r + 0.16, z0 + long - 1.8, z0 + long, M.aluDark); tube(bone, "z", x, y, 0.62, z0 + long, z0 + long + 0.35, M.rubber);
   };
+  /** 속이 빈 탄창 집: 네 벽과 어두운 안쪽. hole은 안쪽 치수 (x 반폭, z 앞뒤). */
+  const well = (x: number, y0: number, y1: number, z0: number, z1: number, hx: number, hz0: number, hz1: number, p: Paint, rot?: [number, number, number], pivot?: [number, number, number]) => {
+    const dark = mat(G.steel, { v: 0.12, g: 0.25, w: 0, n: 0.05 }); add("body", [-x, y0, z0], [-hx, y1, z1], p, rot, pivot); add("body", [hx, y0, z0], [x, y1, z1], p, rot, pivot); add("body", [-hx, y0, z0], [hx, y1, hz0], p, rot, pivot); add("body", [-hx, y0, hz1], [hx, y1, z1], p, rot, pivot);
+    for (const s of [-1, 1]) add("body", [s > 0 ? hx - 0.03 : -hx, y0 + 0.5, hz0], [s > 0 ? hx : -hx + 0.03, y1, hz1], dark, rot, pivot); add("body", [-hx, y1 - 0.12, hz0], [hx, y1, hz1], M.hole, rot, pivot);
+  };
+  /** EOTech EXPS3. y는 창의 가운데, z는 가운데, base는 레일의 윗면. */
+  const exps = (y: number, z: number, base: number, bone: string) => {
+    const a = M.alu, d = M.aluDark; add(bone, [-1.5, base - 0.55, z - 3.4], [1.5, base + 0.5, z + 3.2], a); add(bone, [-2.3, base + 0.45, z - 4], [2.3, y - 1.35, z + 4], mat(G.alu, { v: 0.44, g: 0.32 }, engrave([{ s: "EOTECH", side: -1, z: z - 3, y: base + 1.7, k: 0.17 }, { s: "EXPS3", side: 1, z: z + 2.6, y: base + 1.7, k: 0.15 }]))); add(bone, [-1.9, y - 1.45, z - 3.6], [1.9, y - 1.15, z + 1.4], d);
+    for (const x of [-1, 1]) { add(bone, [x > 0 ? 1.75 : -2.15, y - 1.4, z - 2.6], [x > 0 ? 2.15 : -1.75, y + 1.25, z + 1.2], a); add(bone, [x > 0 ? 1.45 : -2.1, y + 0.95, z - 2.6], [x > 0 ? 2.1 : -1.45, y + 1.55, z + 1.2], a, [0, 0, x * -34], [x * 1.85, y + 1.2, z]); } add(bone, [-1.6, y + 1.3, z - 2.6], [1.6, y + 1.7, z + 1.2], a);
+    for (const [Y, k] of [[y - 1.9, 0.5], [y - 2.6, 0.5]] as const) tube(bone, "x", Y, z + 2.6, 0.34, -2.55, -2.25, M.rubber), void k; add(bone, [2.2, base - 0.1, z - 1.4], [2.75, base + 0.5, z + 1.8], M.steel); tube(bone, "z", 0, y - 2.4, 0.8, z - 4.25, z - 3.9, d);
+  };
+  /** L3Harris PEQ-15. 레일 위에 얹는다. base는 레일의 윗면, z0은 앞. */
+  const peq = (base: number, z0: number, bone: string) => {
+    const t = mat(G.tan, { v: 0.5, g: 0.2, w: 0.12 }, engrave([{ s: "AN/PEQ-15", side: -1, z: z0 + 2.4, y: base + 1.8, k: 0.15, c: [40, 34, 24, 254] }])), k = M.poly; add(bone, [-1.4, base - 0.5, z0 + 3], [1.4, base + 0.6, z0 + 9], M.aluDark); add(bone, [-3.4, base + 0.5, z0 + 1.4], [3.4, base + 2.3, z0 + 11.6], t); add(bone, [-3.1, base + 2.2, z0 + 2], [3.1, base + 2.5, z0 + 11], t);
+    tube(bone, "z", 1.9, base + 1.45, 1.05, z0, z0 + 2.2, k); tube(bone, "z", 1.9, base + 1.45, 0.75, z0 - 0.08, z0 + 0.2, mat(G.red, { v: 0.2, g: 1 })); for (const x of [-1.9, -0.4]) { tube(bone, "z", x, base + 1.75, 0.66, z0 + 0.6, z0 + 1.8, k); tube(bone, "z", x, base + 1.75, 0.36, z0 + 0.5, z0 + 0.7, mat(G.steel, { v: 0.2, g: 1 })); }
+    tube(bone, "y", 1.6, z0 + 7.6, 0.75, base + 2.4, base + 2.85, k); tube(bone, "y", -1.6, z0 + 5, 0.55, base + 2.4, base + 2.7, k); add(bone, [2.9, base + 0.9, z0 + 9], [3.6, base + 2.1, z0 + 11.4], k);
+  };
+  /** 소음기. (0, y)는 총열축, z1은 총구 쪽 끝(뒤), r은 반지름. */
+  const can = (y: number, z1: number, long: number, r: number, name: string, bone: string) => { const c = mat(G.steel, { v: 0.4, g: 0.4, w: 0.2, n: 0.06, long: true }, engrave([{ s: name, side: -1, z: z1 - long + 3, y: y + 0.5, k: 0.14, c: [150, 152, 154, 254] }])); tube(bone, "z", 0, y, r, z1 - long, z1, c); tube(bone, "z", 0, y, r * 0.86, z1 - long - 0.35, z1 - long + 0.1, M.steel); tube(bone, "z", 0, y, 0.42, z1 - long - 0.4, z1 - long, M.hole); for (let i = 0; i < 3; i++) ring(bone, "z", 0, y, r * 0.98, r + 0.12, z1 - 1 - i * 0.7, z1 - 0.7 - i * 0.7, M.steel); };
   /** 탄창 위로 보이는 실탄. */
   const round = (bone: string, x: number, y: number, z: number, r: number, cas: number, bullet: number, rot?: V3) => { void rot; tube(bone, "z", x, y, r, z - cas, z, M.brass); tube(bone, "z", x, y, r * 0.86, z - cas - bullet * 0.55, z - cas, M.copper); tube(bone, "z", x, y, r * 0.5, z - cas - bullet, z - cas - bullet * 0.55, M.copper); };
-  return { ...S, tube, ring, strip, loft, rail, t2, light, round };
+  return { ...S, tube, ring, strip, loft, rail, t2, light, well, exps, peq, can, round };
 }
 export const tool = (name: string, extra: BoneDef[], f: (b: Build) => void, density = 5): ModelDef => { const b = builder(); f(b); for (const q of b.boxes) { const d = (q.paint as { fine?: number }).fine; if (d && d > density) q.density = d; } return { name, bones: [{ name: "body", pivot: [0, 0, 0] }, ...extra.map((q) => ({ parent: "body", ...q }))], boxes: b.boxes, anims: [], density }; };

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { DRINKS, SIZE } from "../art/model/drinks";
 import type { PropDef } from "../maps/types";
 import { clamp, damp } from "../sim/math";
+import { Bottle } from "./bottle";
 import { modelMaterial } from "./material";
 import { geometry, loadModel, textureOf } from "./models";
 
@@ -56,8 +57,8 @@ export class Canteen {
     const cols = 6, rows = 5; for (let i = 0; i < DRINKS.length; i++) await loadModel(`drink_${DRINKS[i].id}`);
     // 선반마다 음료를 두세 칸씩. 앞줄은 하나씩 움직이고, 뒷줄은 합쳐 둔다
     const plan = [[0, 0, 0, 1, 1, 1], [2, 2, 2, 3, 3, 3], [5, 5, 5, 0, 0, 1], [4, 4, 4, 7, 7, 7], [6, 6, 6, 6, 7, 7]];
-    const mats = new Map<string, { g: THREE.BufferGeometry; m: THREE.ShaderMaterial }>(); for (const d of DRINKS) { const m = await loadModel(`drink_${d.id}`); mats.set(d.id, { g: geometry(m), m: modelMaterial(textureOf(m), 0, { shine: true }) }); }
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const d = DRINKS[plan[rows - 1 - r][c]], q = mats.get(d.id)!, x = (-6.4 + c * 1.78) * u, y = (8.24 + r * 4.12) * u; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(q.g, q.m); m.position.set(x, y + 0.002, (3.7 - k * 1.55) * u); m.rotation.y = (Math.sin(r * 7 + c * 3 + k) * 0.12); g.add(m); if (!k) this.shelves.push({ ids: d.id, row: r * cols + c, front: m }); } }
+    const mats = new Map<string, { g: THREE.BufferGeometry; m: THREE.ShaderMaterial }>(); for (const d of DRINKS) { const m = await loadModel(`drink_${d.id}`); mats.set(d.id, { g: geometry(m, "open"), m: modelMaterial(textureOf(m), 0, { shine: true }) }); }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const d = DRINKS[plan[rows - 1 - r][c]], q = mats.get(d.id)!, x = (-6.4 + c * 1.78) * u, y = (8.24 + r * 4.12) * u; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(q.g, q.m); m.position.set(x, y + 0.002, (3.7 - k * 1.55) * u); m.rotation.y = (Math.sin(r * 7 + c * 3 + k) * 0.12); if (d.kind === "bottle") { const w = new Bottle(d.liquid); w.level(V(0, 1, 0), 1); m.add(w.root); } g.add(m); if (!k) this.shelves.push({ ids: d.id, row: r * cols + c, front: m }); } }
     this.lamp = new THREE.Mesh(new THREE.PlaneGeometry(10.4 * u, 0.5 * u), new THREE.MeshBasicMaterial({ color: 0xf2f8ff })); this.lamp.rotation.x = Math.PI / 2; this.lamp.position.set(-1.9 * u, 28.62 * u, 5.4 * u); g.add(this.lamp);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(10.8 * u, 20.6 * u), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "varying vec2 q; void main() { q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec2 q; void main() { gl_FragColor = vec4(vec3(0.75, 0.86, 1.0) * (0.05 + 0.2 * pow(q.y, 3.0)), 1.0); }" })); glow.position.set(-1.9 * u, 18.35 * u, 6.7 * u); glow.renderOrder = 3; g.add(glow);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(10.8 * u, 20.6 * u), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: "varying vec2 q; varying vec3 vE; void main() { q = uv; vec4 w = modelMatrix * vec4(position, 1.0); vE = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: "varying vec2 q; varying vec3 vE; void main() { float x = q.x + q.y * 0.5 + normalize(vE).x * 0.6, s = smoothstep(0.06, 0.0, abs(x - 0.95)) + smoothstep(0.02, 0.0, abs(x - 1.1)) * 0.7; gl_FragColor = vec4(vec3(0.85, 0.93, 1.0), 0.03 + s * 0.1); }" })); glass.position.set(-1.9 * u, 18.35 * u, 7 * u); glass.renderOrder = 7; g.add(glass);

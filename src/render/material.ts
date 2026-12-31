@@ -9,19 +9,27 @@ export const shared = {
   uSpotP: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, -99, 0, 0)) }, uSpotD: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, -1, 0, 0.9)) }, uSpotC: { value: Array.from({ length: SPOTS }, () => new THREE.Color(0, 0, 0)) },
   uFlashP: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4(0, -99, 0, 0.01)) }, uFlashC: { value: Array.from({ length: FLASHES }, () => new THREE.Color(0, 0, 0)) },
   tVol: { value: null as THREE.Data3DTexture | null }, uVolO: { value: new THREE.Vector3() }, uVolS: { value: new THREE.Vector3(1, 1, 1) }, uFog: { value: new THREE.Vector4(0.02, 0.032, 0.06, 0.012) },
+  /** 불을 끈 곳 (x0, z0, x1, z1)과 어두운 정도 */ uDim: { value: new THREE.Vector4(0, 0, 0, 0) }, uDimK: { value: 0 }, /** 야간투시경: 켜짐, 증폭, 잡티의 때 */ uNv: { value: new THREE.Vector3(0, 1, 0) },
 };
+let vol: { v: VolDef; d: Uint8Array } | null = null;
+/** 그 자리의 밝기 (야간투시경의 자동 증폭과, 어두운 곳인지 알아보는 데 쓴다). */
+export function ambient(x: number, y: number, z: number): number {
+  if (!vol) return 0; const { v, d } = vol, c = (q: number, n: number) => Math.max(0, Math.min(n - 1, Math.round(q))), i = (c((y - v.y) / v.s, v.ny) * v.nz + c((z - v.z) / v.s, v.nz)) * v.nx + c((x - v.x) / v.s, v.nx), s = [0, 1, 2].map((k) => (d[i * 4 + k] / 255) ** 2 * PEAK), D = shared.uDim.value, dim = x > D.x && x < D.z && z > D.y && z < D.w ? 1 - 0.985 * shared.uDimK.value : 1; return (s[0] * 0.75 * shared.uPower.value + s[1] * 0.92 + s[2] * 0.5) * dim;
+}
 export function setVolume(v: VolDef, data: Uint8Array): void {
+  vol = { v, d: data };
   shared.tVol.value?.dispose();
   // 그림은 층마다 (x, z), 텍스처도 (x, z, y) 차례다
   const t = new THREE.Data3DTexture(data as unknown as Uint8Array<ArrayBuffer>, v.nx, v.nz, v.ny); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   shared.tVol.value = t; shared.uVolO.value.set(v.x - v.s / 2, v.y - v.s / 2, v.z - v.s / 2); shared.uVolS.value.set(1 / (v.nx * v.s), 1 / (v.ny * v.s), 1 / (v.nz * v.s));
 }
 const LIGHT = /* glsl */ `
-  uniform vec3 uWarm, uCool, uSky, uVolO, uVolS; uniform float uPower, uExpo; uniform vec4 uFog;
+  uniform vec3 uWarm, uCool, uSky, uVolO, uVolS; uniform float uPower, uExpo; uniform vec4 uFog, uDim; uniform float uDimK; uniform vec3 uNv;
+  float lamps(vec3 p) { return 1.0 - 0.985 * uDimK * step(uDim.x, p.x) * step(p.x, uDim.z) * step(uDim.y, p.z) * step(p.z, uDim.w); }
   uniform vec4 uSpotP[${SPOTS}], uSpotD[${SPOTS}], uFlashP[${FLASHES}]; uniform vec3 uSpotC[${SPOTS}], uFlashC[${FLASHES}];
   uniform mediump sampler3D tVol;
   vec3 baked(vec3 s) { vec3 l = s * s * ${PEAK.toFixed(2)}; return l.r * uWarm * uPower + l.g * uCool + l.b * uSky; }
-  vec3 volume(vec3 p) { vec3 q = (p - uVolO) * uVolS; return baked(texture(tVol, clamp(q.xzy, 0.002, 0.998)).rgb); }
+  vec3 volume(vec3 p) { vec3 q = (p - uVolO) * uVolS; return baked(texture(tVol, clamp(q.xzy, 0.002, 0.998)).rgb) * lamps(p); }
   vec3 live(vec3 p, vec3 n) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < ${SPOTS}; i++) {
@@ -37,6 +45,8 @@ const LIGHT = /* glsl */ `
     return sum;
   }
   vec3 finish(vec3 c, float dist) {
+    if (uNv.x > 0.5) { // 증폭한 빛: 밝은 데는 하얗게 번지고, 어두운 데는 잡티가 낀다
+      vec2 g = floor(gl_FragCoord.xy / 2.0); float n = fract(sin(dot(g, vec2(12.9898, 78.233)) + uNv.z) * 43758.5453), L = (dot(c, vec3(0.3, 0.5, 0.2)) + 0.0004) * uNv.y * (dist > 0.0 ? 1.0 : 0.5); L *= exp(-dist * 0.02); L = L / (1.0 + L * 0.72); L += (n - 0.5) * 0.1 * (0.25 + 0.75 * exp(-L * 3.0)) * min(1.0, uNv.y / 10.0); return vec3(pow(max(L, 0.0), 0.5)); }
     c = mix(c, uFog.rgb, 1.0 - exp(-dist * uFog.w));
     c *= uExpo; c = c * (1.0 + c * 0.18) / (1.0 + c * 0.62);
     return pow(max(c, 0.0), vec3(1.0 / 2.2));
@@ -53,7 +63,7 @@ export const shellMaterial = (arr: THREE.DataArrayTexture, light: THREE.Texture)
     void main() { vec4 tx = texture(tMap, vec3(vUv, vLayer)); vec3 a = lin(tx.rgb), n = vN; float gl = clamp((1.0 - tx.a) * 4.636, 0.0, 1.0);
       // 줄눈과 결의 골을 빛이 타고 넘는다: 이웃한 점의 밝기 차이로 면을 살짝 기울인다
       float e = 1.0 / 256.0, h0 = dot(tx.rgb, vec3(0.33)), hu = dot(texture(tMap, vec3(vUv + vec2(e, 0.0), vLayer)).rgb, vec3(0.33)) - h0, hv = dot(texture(tMap, vec3(vUv + vec2(0.0, e), vLayer)).rgb, vec3(0.33)) - h0; vec3 U = abs(vN.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), W = abs(vN.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); n = normalize(vN - (U * hu + W * hv) * 1.5 * smoothstep(9.0, 2.0, vD));
-      vec3 l = baked(texture2D(tLight, vLm).rgb) * (vN.y < -0.5 ? 1.25 : 1.0) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n), c = a * (l + dyn);
+      vec3 l = baked(texture2D(tLight, vLm).rgb) * lamps(vP) * (vN.y < -0.5 ? 1.25 : 1.0) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n), c = a * (l + dyn);
       if (gl > 0.02 && vD < 14.0) { vec3 V = normalize(cameraPosition - vP), R = reflect(-V, n); float F = 0.04 + 0.7 * pow(1.0 - max(dot(V, n), 0.0), 4.0); vec3 env = volume(vP + vN * 0.25 + R * 0.9); c += env * F * gl * (0.5 + 0.9 * smoothstep(0.1, 0.9, abs(R.y))); for (int i = 0; i < ${SPOTS}; i++) { if (uSpotP[i].w <= 0.0) continue; vec3 L = uSpotP[i].xyz - vP; float q = length(L); if (q > uSpotP[i].w) continue; L /= q; c += uSpotC[i] * smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)) * pow(max(dot(R, L), 0.0), 40.0) * gl * 0.35 / (1.0 + q * 0.25); } }
       gl_FragColor = vec4(finish(c, vD), 1.0); }`,
 });
@@ -80,7 +90,7 @@ export function modelMaterial(map: THREE.Texture, bones: number, o: { rim?: numb
         vec4 tex = texture2D(tMap, vUv); vec3 a = lin(tex.rgb), n = normalize(vN);
         ${o.door ? `if (!gl_FrontFacing) n = -n; { float h = texture2D(tHurt, vB.xy / uDoor).r; if (h > 0.8) discard; float g = fract(sin(dot(floor(vB.xy * vec2(260.0, 60.0)), vec2(12.9, 78.2))) * 43758.5); if (!gl_FrontFacing) { a = uRaw * (0.35 + 0.3 * g); tex.a = 1.0; } else if (h > 0.3) { a = uRaw * (0.7 + 0.6 * g); tex.a = 1.0; } }` : ""}
         ${o.blood ? `for (int i = 0; i < 6; i++) { if (uW[i].w <= 0.0) continue; vec3 q = vB - uW[i].xyz; float wv = sin(vB.x * 61.0 + float(i) * 2.0) * sin(vB.y * 47.0 + 1.3) * sin(vB.z * 53.0 + 0.7), fine = sin(vB.x * 171.0) * sin(vB.y * 143.0 + float(i)), run = q.y < 0.0 ? 0.42 + 0.3 * abs(sin(vB.x * 88.0 + vB.z * 70.0)) : 1.0, d = length(q * vec3(1.0, run, 1.0)) + wv * 0.016 + fine * 0.004, w = uW[i].w, k = smoothstep(w, w * 0.72, d); if (k > 0.0) { a = mix(a, mix(a * vec3(0.55, 0.04, 0.035) + vec3(0.05, 0.0, 0.0), vec3(0.075, 0.002, 0.003), smoothstep(w * 0.9, w * 0.35, d)), k * 0.95); tex.a = mix(tex.a, 0.885, k * smoothstep(w * 0.9, w * 0.3, d)); } }` : ""}
-        ${o.glow ? "vec3 l = volume(vP + n * 0.3); float e = smoothstep(0.80, 0.95, min(a.r, a.g)); vec3 q = a * (l + live(vP, n)) ; gl_FragColor = vec4(finish(mix(q, a * 1.9, e * uTint.a), vD), 1.0);" : `
+        ${o.glow ? "vec3 l = volume(vP + n * 0.3); float e = smoothstep(0.80, 0.95, min(a.r, a.g)); vec3 q = a * (l + live(vP, n)) ; gl_FragColor = vec4(finish(mix(q, a * 1.9, e * uTint.a * lamps(vP)), vD), 1.0);" : `
         ${o.view ? `vec3 l = volume(uAt) * (0.92 + 0.34 * n.y - 0.16 * n.x) + vec3(0.03, 0.034, 0.042); vec3 dyn = vec3(0.0); for (int i = 0; i < ${FLASHES}; i++) { float d = length(uFlashP[i].xyz - uAt), r = uFlashP[i].w; if (d < r) { float k = 1.0 - d / r; dyn += uFlashC[i] * k * k * 0.3; } }` : `vec3 l = volume(vP + n * 0.3) * (0.95 + 0.2 * n.y + 0.07 * n.x - 0.05 * n.z) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n);`}
         vec3 c = a * (l + dyn);
         float r = pow(1.0 - max(0.0, dot(n, normalize(vE))), 2.5); c += r * uRim * (l * 0.55 + vec3(0.025, 0.03, 0.04));

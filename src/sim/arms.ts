@@ -24,7 +24,7 @@ export const DOORS: Record<string, { pen: number; panel: number; lock: number }>
 export type GunId = "m4a1" | "mp5a5" | "r870" | "glock17" | "taser7" | "wasr10" | "m500" | "m10" | "knife" | "strongarm";
 export interface Gun {
   name: string; cls: string; ammo: AmmoId[]; mag: number; mags: number; /** 분당 발사 수 */ rpm: number; auto: boolean;
-  /** 조준하지 않을 때와 했을 때의 흩어짐(라디안) */ hip: number; ads: number; kick: number; reload: number; /** 약실까지 비었을 때 */ dry?: number; /** 한 발씩 넣는가 */ single?: boolean; weight: number; adsTime: number; zoom: number; loud: number; note: string; pistol?: boolean; pump?: number; spread?: number;
+  /** 조준하지 않을 때와 했을 때의 흩어짐(라디안) */ hip: number; ads: number; kick: number; reload: number; /** 약실까지 비었을 때 */ dry?: number; /** 한 발씩 넣는가 */ single?: boolean; weight: number; adsTime: number; zoom: number; loud: number; note: string; pistol?: boolean; pump?: number; spread?: number; /** 소음기를 달았을 때 총성이 닿는 거리(미터) */ near?: number;
 }
 export const GUNS: Record<GunId, Gun> = {
   m4a1: { name: "Colt M4A1", cls: "소총", ammo: ["556jhp", "556fmj"], mag: 30, mags: 4, rpm: 800, auto: true, hip: 0.034, ads: 0.0022, kick: 0.0115, reload: 2.5, dry: 3, weight: 3.6, adsTime: 0.24, zoom: 1.3, loud: 1, note: "강하고 정확하다. 벽 너머의 사람까지 조심해야 한다." },
@@ -48,8 +48,9 @@ export const VESTS: Record<VestId, { name: string; weight: number; note: string 
   soft: { name: "소프트 아머 IIIA", weight: 2.6, note: "권총탄 대부분을 막는다. 소총탄은 뚫린다." },
   plate: { name: "플레이트 캐리어 IV", weight: 9.4, note: "가슴과 등의 판이 소총탄까지 막는다. 무겁고, 맞을수록 약해진다." },
 };
-export interface Kit { main: GunId; ammo: AmmoId; sideAmmo: AmmoId; vest: VestId; helmet: boolean; bangs: number; mates: number }
-export const KIT: Kit = { main: "mp5a5", ammo: "9jhp", sideAmmo: "9jhp", vest: "plate", helmet: true, bangs: 3, mates: 4 };
-export const weightOf = (k: Kit) => GUNS[k.main].weight * 1.5 + GUNS.glock17.weight + 0.4 + VESTS[k.vest].weight + (k.helmet ? 1.5 : 0) + k.bangs * 0.45 + 3;
+export interface Kit { main: GunId; ammo: AmmoId; sideAmmo: AmmoId; vest: VestId; helmet: boolean; bangs: number; mates: number; /** 총마다 단 부품 */ parts: Partial<Record<GunId, Partial<Record<string, string>>>>; /** 보조장비 */ aux: "none" | "nvg" }
+export const KIT: Kit = { main: "mp5a5", ammo: "9jhp", sideAmmo: "9jhp", vest: "plate", helmet: true, bangs: 3, mates: 4, parts: { m4a1: { optic: "t2", light: "m600", laser: "peq" }, mp5a5: { optic: "t2", light: "m600", laser: "peq" }, r870: { light: "m600", shells: "side" }, glock17: { light: "x400" } }, aux: "nvg" };
+/** main과 side는 부품까지 단 총의 무게. */
+export const weightOf = (k: Kit, main = GUNS[k.main].weight, side = GUNS.glock17.weight) => main * 1.5 + side + (k.aux === "nvg" && k.helmet ? 0.6 : 0) + 0.4 + VESTS[k.vest].weight + (k.helmet ? 1.5 : 0) + k.bangs * 0.45 + 3;
 export type Zone = "head" | "chest" | "belly" | "arm" | "leg";
 export const ZONE: Record<Zone, number> = { head: 4, chest: 1.15, belly: 1, arm: 0.5, leg: 0.6 };

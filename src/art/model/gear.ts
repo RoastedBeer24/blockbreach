@@ -85,4 +85,9 @@ const hands: ModelDef = (() => {
   }, 6);
   return { ...d, bones: HAND_BONES };
 })();
-export const gear: ModelDef[] = [wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];
+/** L3Harris PVS-31. 사람 모델의 좌표에 맞춰 헬멧 앞에 단다. tubes는 받침의 경첩에서 들린다. */
+const pvs31 = tool("pvs31", [{ name: "tubes", pivot: [0, 29.5, -3.9] }], (b) => {
+  const { add, tube } = b, k = M.poly, l = mat([[8, 26, 22], [14, 44, 38], [24, 76, 64], [60, 140, 118], [150, 220, 196]] as never, { v: 0.4, g: 1, n: 0 }); add("body", [-0.6, 28.9, -3.95], [0.6, 30, -3.2], k); add("body", [-0.8, 29.2, -4.1], [0.8, 29.8, -3.7], M.aluDark);
+  add("tubes", [-0.4, 27.6, -4.3], [0.4, 29.6, -3.85], M.aluDark); add("tubes", [-1.7, 27.3, -4.5], [1.7, 27.8, -3.9], k); for (const x of [-1, 1]) { tube("tubes", "z", x * 0.98, 26.85, 0.6, -5.2, -3.6, k); tube("tubes", "z", x * 0.98, 26.85, 0.7, -5.5, -4.9, M.rubber); tube("tubes", "z", x * 0.98, 26.85, 0.48, -5.55, -5.3, l); tube("tubes", "z", x * 0.98, 26.85, 0.66, -3.7, -3.25, M.rubber); }
+}, 9);
+export const gear: ModelDef[] = [pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];

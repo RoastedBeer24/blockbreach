@@ -5,6 +5,8 @@ import { LAYER, paintSurfaces } from "../art/surfaces";
 import type { Built } from "../maps";
 import { FRAME } from "../maps";
 import type { MapDef, PropDef } from "../maps/types";
+import type { GunId } from "../sim/arms";
+import { hidden, STOCK } from "../sim/parts";
 import { CELL_U, CELL_V, SWING, type Space } from "../sim/space";
 import { charts, VOLS } from "./lightmap";
 import { glassMaterial, modelMaterial, setVolume, shared, shellMaterial } from "./material";
@@ -22,7 +24,7 @@ export class Level {
   private chunks: Chunk[] = [];
   private doorMesh: { pivot: THREE.Group; room: [number, number]; tex: THREE.DataTexture; px: Uint8Array; fall: number }[] = [];
   private panes: THREE.Mesh[] = [];
-  private glow: THREE.ShaderMaterial | null = null;
+  private glow: THREE.ShaderMaterial[] = [];
   private links: { a: number; b: number; box: THREE.Box3; door: number }[] = [];
   readonly seen = new Set<number>();
   tris = 0;
@@ -70,7 +72,7 @@ export class Level {
     for (const m of [...ms.values()].sort((a, b) => b.img.height - a.img.height)) { if (x + m.img.width > S) (x = 0), (y += h), (h = 0); at.set(m.name, [x, y]); x += m.img.width; h = Math.max(h, m.img.height); }
     let H = 256; while (H < y + h) H *= 2;
     const px = new Uint8Array(S * H * 4); for (const m of ms.values()) { const d = pixels(m.img), [X, Y] = at.get(m.name)!; for (let r = 0; r < d.height; r++) px.set(d.data.subarray(r * d.width * 4, (r + 1) * d.width * 4), ((Y + r) * S + X) * 4); }
-    const map = crispTexture(S, H, px), solid = modelMaterial(map, 0, { shine: true }), glow = modelMaterial(map, 0, { glow: true }); glow.uniforms.uTint.value.w = 1; this.glow = glow;
+    const map = crispTexture(S, H, px), solid = modelMaterial(map, 0, { shine: true }), lampIn = modelMaterial(map, 0, { glow: true }), lampOut = modelMaterial(map, 0, { glow: true }); lampOut.uniforms.uTint.value.w = 1; this.glow = [lampIn];
     const by = new Map<string, PropDef[]>(); for (const p of list) { const r = this.roomOfProp(p), k = `${r}|${GLOW.test(p.m) ? 1 : 0}`, l = by.get(k); if (l) l.push(p); else by.set(k, [p]); }
     for (const [k, l] of by) {
       const [room, lit] = k.split("|").map(Number); let nv = 0, ni = 0; for (const p of l) { const m = ms.get(p.m)!; nv += m.pos.length / 3; ni += m.idx.length; }
@@ -80,14 +82,14 @@ export class Level {
         for (let i = 0; i < n; i++) { const px = m.pos[i * 3], pz = m.pos[i * 3 + 2], nx = m.nor[i * 3], nz = m.nor[i * 3 + 2], j = o + i; pos[j * 3] = p.x + px * c + pz * s; pos[j * 3 + 1] = (p.y ?? 0) + m.pos[i * 3 + 1]; pos[j * 3 + 2] = p.z - px * s + pz * c; nor[j * 3] = nx * c + nz * s; nor[j * 3 + 1] = m.nor[i * 3 + 1]; nor[j * 3 + 2] = -nx * s + nz * c; uv[j * 2] = (X + m.uv[i * 2] * m.img.width) / S; uv[j * 2 + 1] = (Y + m.uv[i * 2 + 1] * m.img.height) / H; }
         for (let i = 0; i < m.idx.length; i++) idx[q++] = m.idx[i] + o; o += n;
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); this.tris += ni / 3; this.put(room, new THREE.Mesh(g, lit ? glow : solid));
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); this.tris += ni / 3; this.put(room, new THREE.Mesh(g, lit ? (room >= 0 ? lampIn : lampOut) : solid));
     }
   }
   /** 걸고 눕혀 둔 총. 손에 드는 것과 같은 모델이다. */
   private async show(): Promise<void> {
     for (const q of this.map.def.show ?? []) {
       const m = await loadModel(q.m), mat = modelMaterial(textureOf(m), m.bones.length, { shine: true, rim: 0.12 }), mesh = new THREE.Mesh(geometry(m), mat), R = Math.PI / 180, M = new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.rot[0] * R, q.rot[1] * R, q.rot[2] * R, "YXZ")), new THREE.Vector3(1, 1, 1));
-      m.bones.forEach((b, i) => (mat.uniforms.uB.value as THREE.Matrix4[])[i].copy(b.name === "shell" ? new THREE.Matrix4().makeScale(0, 0, 0) : M)); mesh.frustumCulled = false; this.put(this.map.shell.roomAt(q.x, q.y + 0.2, q.z), mesh);
+      m.bones.forEach((b, i) => (mat.uniforms.uB.value as THREE.Matrix4[])[i].copy(b.name === "shell" || hidden(q.m, STOCK[q.m as GunId]).has(b.name) ? new THREE.Matrix4().makeScale(0, 0, 0) : M)); mesh.frustumCulled = false; this.put(this.map.shell.roomAt(q.x, q.y + 0.2, q.z), mesh);
     }
   }
   private roomOfProp(p: PropDef): number { if (p.m === "garage_door") return -2; const y = p.y ?? 0, f = this.map.shell.roomAt; for (const [dx, dy, dz] of [[0, 0.3, 0], [0, -0.3, 0], [0.4, 0.3, 0], [-0.4, 0.3, 0], [0, 0.3, 0.4], [0, 0.3, -0.4]]) { const r = f(p.x + dx, y + dy, p.z + dz); if (r >= 0) return r; } return -1; }
@@ -129,7 +131,7 @@ export class Level {
   update(cam: THREE.PerspectiveCamera, power: number): void {
     for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-(d.fallTo || d.to) * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else D.pivot.rotation.set(0, d.base + d.open * SWING, 0); }
     this.sp.glass.forEach((g, i) => { const u = (this.panes[i].material as THREE.ShaderMaterial).uniforms; u.uBroken.value = g.broken ? 1 : 0; g.hits.forEach((h, k) => (u.uHits.value as THREE.Vector3[])[k]?.set(h.u, h.v, 1)); });
-    if (this.glow) this.glow.uniforms.uTint.value.w = 1; shared.uPower.value = power;
+    for (const g of this.glow) g.uniforms.uTint.value.w = power; shared.uPower.value = power;
     // 지금 있는 방에서 열린 구멍을 따라 퍼져 나간다
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
     const p = cam.position, f = this.map.shell.roomAt, s = this.seen; s.clear(); let here = f(p.x, p.y, p.z);

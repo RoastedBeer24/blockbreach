@@ -1,9 +1,9 @@
 // 총마다의 자리 (센티미터). sight는 조준축, muzzle은 총구, eject는 탄피가 나오는 곳.
 import type { V3 } from "./types";
-export interface Points { muzzle: V3; sight: V3; left: V3; eject: V3; optic?: boolean; pistol?: boolean; light?: V3; mag?: V3 }
+export interface Points { muzzle: V3; sight: V3; left: V3; eject: V3; pistol?: boolean; light?: V3; mag?: V3 }
 export const POINTS: Record<string, Points> = {
-  m4a1: { muzzle: [0, 6.2, -55.4], sight: [0, 13.02, -6.4], left: [0, 3.2, -28], eject: [1.8, 6.3, -7], optic: true, light: [-4.15, 6.2, -47], mag: [0, -9, -12.4] },
-  mp5a5: { muzzle: [0, 5.2, -39], sight: [0, 13.59, -4.2], left: [0, 2.2, -23], eject: [1.8, 5.6, -7], optic: true, light: [3.75, 4.6, -33.6], mag: [0, -9, -13] },
+  m4a1: { muzzle: [0, 6.2, -55.4], sight: [0, 13.02, -6.4], left: [0, 3.2, -28], eject: [1.8, 6.3, -7], light: [-4.15, 6.2, -47], mag: [0, -9, -12.4] },
+  mp5a5: { muzzle: [0, 5.2, -39], sight: [0, 13.59, -4.2], left: [0, 2.2, -23], eject: [1.8, 5.6, -7], light: [3.75, 4.6, -33.6], mag: [0, -9, -13] },
   r870: { muzzle: [0, 4.6, -67.5], sight: [0, 7.3, -3.6], left: [0, -0.4, -44], eject: [1.8, 4.2, -12], light: [2.95, 3.1, -65], mag: [0, -1, -12] },
   glock17: { muzzle: [0, 3.3, -15.8], sight: [0, 4.98, 2], left: [-1.6, -2.4, 0.4], eject: [1.4, 3.6, -6], pistol: true, light: [0, -0.85, -16.9], mag: [0, -9.6, 3] },
   taser7: { muzzle: [0, 2.6, -16], sight: [0, 5.4, 1.4], left: [-1.6, -2.4, 0.4], eject: [0, 0, 0], pistol: true, light: [0, -0.3, -13.8], mag: [0, 2.6, -15] },

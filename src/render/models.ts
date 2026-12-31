@@ -19,7 +19,9 @@ async function read(name: string): Promise<Model> {
   const def = MODELS[name], names = def.bones.map((b) => b.name);
   return { name, pos, nor, uv, bone, idx, img, bones: def.bones.map((b) => ({ name: b.name, parent: b.parent ? names.indexOf(b.parent) : -1, at: new THREE.Vector3(...b.pivot).multiplyScalar(unitOf(name)) })) };
 }
-export function geometry(m: Model): THREE.BufferGeometry {
+/** skip: 빼고 그릴 뼈의 이름. */
+export function geometry(m: Model, skip?: string): THREE.BufferGeometry {
+  if (skip) { const b = m.bones.findIndex((q) => q.name === skip); m = { ...m, idx: m.idx.filter((_, i) => m.bone[m.idx[i - (i % 3)]] !== b) }; }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(m.pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(m.nor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(m.uv, 2)); g.setAttribute("bone", new THREE.BufferAttribute(m.bone, 1)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); return g;
 }
 /** 멀리서 자글거리지 않게 두 번까지 줄인 그림을 함께 둔다. 더 줄이면 이웃한 면의 색이 섞인다. */

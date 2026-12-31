@@ -59,7 +59,7 @@ function flee(w: World, a: Actor): void {
 function look(w: World, a: Actor, b: Brain): void {
   // 보이는 경찰을 찾는다. 어두우면 가까이만, 손전등은 멀리서도 보인다
   const far = w.power || w.roomOf(a) < 0 ? 20 : 5.5; let who: Actor | null = null, d0 = 1e9; b.cops = 0;
-  for (const c of w.cops()) { const d = dist3(a, c), dark = w.power && w.roomOf(a) >= 0 && w.roomOf(c) < 0 && !w.sp.doors.some((q) => dist3(c, v3(q.def.x, q.def.y, q.def.z)) < 1); if (d > (dark ? (c.torch ? 6 : 3.5) : c.torch ? Math.max(far, 13) : far)) continue; /* 밝은 안에서는 어두운 바깥이 잘 보이지 않는다 */ if (!w.sees(a, c, b.mode === "calm" ? 0.95 : 1.35, 20)) continue; b.cops++; if (d < d0) (d0 = d), (who = c); }
+  for (const c of w.cops()) { const d = dist3(a, c), dark = w.power && w.roomOf(a) >= 0 && w.roomOf(c) < 0 && !w.sp.doors.some((q) => dist3(c, v3(q.def.x, q.def.y, q.def.z)) < 1); if (d > (dark ? (w.lit(c) ? 6 : 3.5) : w.lit(c) ? Math.max(far, 13) : c.laser === "vis" ? Math.max(far, 8) : far)) continue; /* 밝은 안에서는 어두운 바깥이 잘 보이지 않는다 */ if (!w.sees(a, c, b.mode === "calm" ? 0.95 : 1.35, 20)) continue; b.cops++; if (d < d0) (d0 = d), (who = c); }
   if (!who) { b.seen = false; b.notice = Math.max(0, b.notice - 0.06); return; }
   b.notice += 0.1 * (b.mode === "calm" ? 2.6 : 6) * clamp(6 / (d0 + 1.5), 0.35, 2.4) * (who.crouch > 0.5 ? 0.75 : 1);
   if (b.notice < 1) return;

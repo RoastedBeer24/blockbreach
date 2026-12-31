@@ -25,8 +25,8 @@ function wrap(b: Build, r: number, y0: number, y1: number, s: Skin, t0: number, 
   const w = r * Math.tan(Math.PI / 8), chars = Math.max(...s.lines.map((l) => l.length)), k = Math.min(0.17, (w * 2 - 0.16) / (chars * 4 - 1)), tall = s.lines.length * 6.4 * k * 1.5;
   for (let i = 0; i < 4; i++) {
     const paint: Paint = Object.assign(((t) => {
-      const f = i + (t.nz < 0 ? 4 : 0), side = t.nz < 0 ? -1 : 1, x = t.x * side, v = (t.y - y0) / (y1 - y0); if (Math.abs(t.nz) < 0.5) return rgba(s.art(0, v, f));
-      if (i === 0) { const top = t0 + (t1 - t0) * 0.74 + tall / 2; for (let l = 0; l < s.lines.length; l++) { const q = s.lines[l], u = (x + ((q.length * 4 - 1) * k) / 2) / k, g = (top - t.y) / (k * 1.5) - l * 6.4; if (u < 0 || g < 0 || g >= 5) continue; const c = FONT[q[Math.floor(u / 4)]]; if (c && u % 4 < 3 && (+c[Math.floor(g)] >> (2 - Math.floor(u % 4))) & 1) return rgba(s.ink, 0.5); } }
+      const f = !i && t.nz < 0 ? 2 : i + (t.nz < 0 ? 4 : 0), side = t.nz < 0 ? -1 : 1, x = t.x * side, v = (t.y - y0) / (y1 - y0); if (Math.abs(t.nz) < 0.5) return rgba(s.art(0, v, f));
+      if (i === 0 && t.nz > 0) { const top = t0 + (t1 - t0) * 0.74 + tall / 2; for (let l = 0; l < s.lines.length; l++) { const q = s.lines[l], u = (x + ((q.length * 4 - 1) * k) / 2) / k, g = (top - t.y) / (k * 1.5) - l * 6.4; if (u < 0 || g < 0 || g >= 5) continue; const c = FONT[q[Math.floor(u / 4)]]; if (c && u % 4 < 3 && (+c[Math.floor(g)] >> (2 - Math.floor(u % 4))) & 1) return rgba(s.ink, 0.5); } }
       return rgba(s.art(x / w, v, f));
     }) as Paint, { fine: Math.min(14, 1.5 / k) });
     b.add("body", [-w, y0, -r], [w, y1, r], paint, i ? [0, i * 45, 0] : undefined);
@@ -35,11 +35,14 @@ function wrap(b: Build, r: number, y0: number, y1: number, s: Skin, t0: number, 
 const make = (s: Skin): ModelDef => tool(`drink_${s.id}`, [{ name: "cap", pivot: [0, 0, 0] }, { name: "open", pivot: [0, 0, 0] }], (b) => {
   const { r, h } = SIZE[s.kind], { tube, ring, add } = b;
   if (s.kind === "bottle") {
-    const juice = mat([[190, 70, 8], [214, 92, 12], [240, 118, 20], [250, 142, 44], [255, 178, 90]] as never, { v: 0.5, g: 0.9, n: 0.03, w: 0.3 }), cap = mat([[150, 60, 10], [200, 84, 14], [236, 108, 20], [246, 134, 48], [255, 170, 90]] as never, { v: 0.55, g: 0.3 }, (_t, p) => (p.u % 0.5 < 0.2 ? -0.14 : 0));
-    tube("body", "y", 0, 0, r * 0.94, 0, 0.9, juice); tube("body", "y", 0, 0, r, 0.8, 4.6, juice); tube("body", "y", 0, 0, r * 0.9, 4.5, 5.2, juice); wrap(b, r * 1.01, 5.2, 12.8, s, 5.2, 12.8); tube("body", "y", 0, 0, r * 0.92, 12.8, 14, juice); tube("body", "y", 0, 0, r * 0.76, 13.9, 15.2, juice); tube("body", "y", 0, 0, r * 0.58, 15.1, 16.6, juice); tube("cap", "y", 0, 0, r * 0.62, 16.6, 18.6, cap); tube("cap", "y", 0, 0, r * 0.3, 18.5, h, mat(G.white, { v: 0.6, g: 0.3 })); return;
+    const cap = mat([[150, 60, 10], [200, 84, 14], [236, 108, 20], [246, 134, 48], [255, 170, 90]] as never, { v: 0.55, g: 0.3 }, (_t, p) => (p.u % 0.5 < 0.2 ? -0.14 : 0));
+    // 병과 음료는 비치는 것이라 게임이 따로 그린다 (render/bottle.ts). 여기에는 상표 띠와 뚜껑만 있다
+    wrap(b, r * 1.012, 5.4, 12.6, s, 5.4, 12.6); tube("cap", "y", 0, 0, r * 0.6, 16.7, 18.7, cap); tube("cap", "y", 0, 0, r * 0.52, 18.6, 18.9, cap); ring("body", "y", 0, 0, 1.64, 1.82, 16.15, 16.4, cap); return;
   }
   tube("body", "y", 0, 0, r * 0.76, 0, 0.35, tin); tube("body", "y", 0, 0, r * 0.9, 0.3, 0.9, tin); wrap(b, r, 0.85, h - 1.3, s, 0.85, h - 1.3); tube("body", "y", 0, 0, r * 0.92, h - 1.35, h - 0.75, tin); tube("body", "y", 0, 0, r * 0.82, h - 0.8, h - 0.25, tin); ring("body", "y", 0, 0, r * 0.74, r * 0.84, h - 0.3, h, tin);
-  add("cap", [-0.75, h - 0.22, -0.5], [0.75, h - 0.1, 1.7], M.bright); add("cap", [-0.36, h - 0.24, 0.6], [0.36, h - 0.06, 1.3], M.hole); tube("body", "y", 0, 0, 0.26, h - 0.25, h - 0.04, M.bright); add("open", [-0.8, h - 0.24, -1.9], [0.8, h - 0.19, -0.5], M.hole);
+  // 따개: 손잡이는 뒤(-z)로, 마시는 구멍은 앞(+z, 입 쪽). 따기 전에는 눌러 둔 금만 보인다
+  const line = mat(G.bright, { v: 0.4, g: 0.6, n: 0.03 }), tab = mat(G.bright, { v: 0.74, g: 0.95, n: 0.03 }); for (const x of [-1, 1]) add("body", [x > 0 ? 0.78 : -0.86, h - 0.26, 0.55], [x > 0 ? 0.86 : -0.78, h - 0.225, 1.95], line); add("body", [-0.8, h - 0.26, 1.9], [0.8, h - 0.225, 1.98], line);
+  tube("body", "y", 0, 0, 0.26, h - 0.25, h - 0.06, M.bright); add("cap", [-0.72, h - 0.2, -1.75], [-0.4, h - 0.09, 0.55], tab); add("cap", [0.4, h - 0.2, -1.75], [0.72, h - 0.09, 0.55], tab); add("cap", [-0.72, h - 0.2, -1.95], [0.72, h - 0.09, -1.6], tab); add("cap", [-0.45, h - 0.2, -0.55], [0.45, h - 0.09, 0.7], tab); add("open", [-0.78, h - 0.25, 0.6], [0.78, h - 0.2, 1.9], M.hole); add("open", [-0.6, h - 0.25, 0.45], [0.6, h - 0.2, 2.05], M.hole);
 }, 7);
 /** 종이컵: 위로 갈수록 벌어지는 속 빈 고리들. */
 const cup = tool("cup", [], (b) => {
