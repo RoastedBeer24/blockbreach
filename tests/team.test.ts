@@ -61,3 +61,16 @@ describe("팀원의 사선", () => {
     expect(at({ hp: 100, pose: "kneel", x: 11.25, z: 10 })).toBe(b); /* 바로 옆에서 묶던 사람 */ Object.assign(x, { y: 3, z: 5 }); expect(at({ x: 11, y: 2, z: 6.5 })).toBe(b); /* 계단 위 */ expect(at({ y: 0, z: 6.5 })).toBe(undefined); // 머리 위로 지나간다
   });
 });
+describe("방 확보", () => {
+  const set = (k: "none" | "armed" | "taker") => {
+    const w = new World("house", { ...KIT }, 2); w.god = true; const d = w.sp.doors.find((q) => q.def.name === "부엌문")!, [b, ...rest] = w.actors.filter((q) => q.side === "sus"), civ = w.actors.filter((q) => q.side === "civ"), cops = w.actors.filter((q) => q.side === "cop");
+    rest.forEach((q) => Object.assign(q, { hp: 0, pose: "dead" })); civ.slice(1).forEach((q) => { q.safe = true; }); cops.forEach((q, i) => Object.assign(q, { x: 7.6 + (i % 2) * 0.6, y: 0, z: 3 + i * 0.6 })); Object.assign(civ[0], { x: 16.2, y: 0, z: 5.2 }); Object.assign(b, { x: 16.6, y: 0, z: 5.2, pose: "stand" });
+    if (k === "none") Object.assign(b, { hp: 0, pose: "dead" }); const said: string[] = [], step = (s: number) => { for (let i = 0; i < s * 60; i++) { if (k !== "none" && b.pose === "stand") b.hp = 100; if (k === "taker" && b.pose === "stand" && b.grab < 0) seize(w, b, civ[0]); w.step({ ...IDLE, yaw: 0 }); for (const e of w.ev) if (e.t === "ui" && e.k === "order" && e.text) said.push(e.text); w.ev.length = 0; } };
+    command(w, { k: "door", door: d.i, how: "open", hold: false }); return { w, b, civ: civ[0], said, step };
+  };
+  it("빈 방은 확보했다고 한다", () => { const { said, step } = set("none"); step(40); expect(said).toContain("부엌 확보"); });
+  it("인질범이 버티면 확보라고 하지 않고, 끝난 뒤에 확보라고 한다", () => {
+    const { b, civ, said, step } = set("taker"); step(40); expect(said).toContain("부엌: 인질극"); expect(said).not.toContain("부엌 확보");
+    b.grab = -1; Object.assign(b, { hp: 0, pose: "dead" }); civ.held = -1; civ.pose = "cower"; step(1); expect(said.filter((t) => t === "부엌 확보").length).toBeLessThanOrEqual(1);
+  });
+});

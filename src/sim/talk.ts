@@ -39,6 +39,8 @@ export const LINES = {
   bang: ["섬광탄 투척!", "섬광탄! 눈 감아!"],
   enter: ["진입! 진입!", "들어간다!"],
   clear: ["방 확보!", "이상 무!", "깨끗하다."],
+  notClear: ["아직 아니다! 무기 든 놈이 있다!", "확보 못 했다! 적이 버틴다!"],
+  standoff: ["인질을 잡고 있다! 확보 못 했다!", "인질극이다! 대기한다!"],
   contact: ["적 발견!", "무장한 놈이다!", "앞에 적!"],
   reload: ["재장전!", "탄창 교체!"],
   cant: ["거긴 갈 수 없다.", "길이 없다."],
@@ -53,6 +55,6 @@ export const LINES = {
 } as const;
 export type Line = keyof typeof LINES;
 /** 팀원의 말이 급한 정도. 3은 남의 말을 끊고, 1과 2는 차례를 기다리고, 0은 바쁘면 하지 않는다. */
-export const RANK: Partial<Record<Line, number>> = { contact: 3, bang: 3, noShot: 3, shout: 3, ram: 2, locked: 2, reload: 2, cover: 2, down: 2, enter: 2, ready: 2, clear: 2, clearAll: 2, cant: 2, cuffed: 1, secured: 1, bind: 1, care: 1, mend: 1, open: 1, stack: 1, yes: 1, snipe: 1, follow: 0, wait: 0, unseen: 0, ajar: 0 };
+export const RANK: Partial<Record<Line, number>> = { contact: 3, bang: 3, noShot: 3, shout: 3, ram: 2, locked: 2, reload: 2, cover: 2, down: 2, enter: 2, ready: 2, clear: 2, notClear: 3, standoff: 3, clearAll: 2, cant: 2, cuffed: 1, secured: 1, bind: 1, care: 1, mend: 1, open: 1, stack: 1, yes: 1, snipe: 1, follow: 0, wait: 0, unseen: 0, ajar: 0 };
 /** 한마디에 걸리는 시간(초). */
 export const span = (text: string) => 0.3 + text.length * 0.085;
