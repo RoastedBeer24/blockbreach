@@ -10,7 +10,7 @@ export type Method = "open" | "ram" | "bang" | "cs" | Force;
 export type Order =
   | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number } | { k: "snipe"; id: number; back: Order; t: number; w: number; p: V3 | null } | { k: "mend"; back: Order; t: number } | { k: "rope"; g: Drop; lat: number };
 export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "gas" | "enter" | "done"; t: number; room: number; tries: number; /** 문을 맡은 사람, 물러설 자리, 폭약을 붙였는가 */ worker?: number; back?: V3; set?: boolean; warn?: number; /** 안 보이는 데를 확인하러 간 횟수 */ sweeps?: number }
-export interface Squad { /** 스스로 할 일을 살피는 때와, 명령을 받고 잠시 미루는 때 */ tendT: number; restT: number; /** 우리가 들어가 본 방 */ seen: Set<number>; /** 적이 버티고 있어 아직 확보하지 못한 방 */ hot: Set<number>; /** 아직이라고 알려 준 문 */ told: Set<number>; pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number; /** 비켜 앉을 자리와 고른 때 */ cov?: V3 | null; covT?: number; /** 대신 지켜볼 쪽 */ watch?: number; watchT?: number; /** 맡은 문이나 모퉁이 */ sector?: number; secT?: number }> }
+export interface Squad { /** 누가 마지막으로 외친 때 */ cryT?: number; /** 스스로 할 일을 살피는 때와, 명령을 받고 잠시 미루는 때 */ tendT: number; restT: number; /** 우리가 들어가 본 방 */ seen: Set<number>; /** 적이 버티고 있어 아직 확보하지 못한 방 */ hot: Set<number>; /** 아직이라고 알려 준 문 */ told: Set<number>; pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number; /** 비켜 앉을 자리와 고른 때 */ cov?: V3 | null; covT?: number; /** 대신 지켜볼 쪽 */ watch?: number; watchT?: number; /** 옆으로 비켜 사선을 여는 때 */ slipT?: number; /** 맡은 문이나 모퉁이 */ sector?: number; secT?: number }> }
 export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "go" } | { k: "wait" } | { k: "rope"; anchor: number; hole: number; how: Drop["how"] };
 
 export const makeSquad = (w: World): Squad => { for (const a of w.actors) if (a.side === "cop" && a !== w.me) a.order = { k: "follow" }; return { pick: 0, groups: [], mem: new Map(), tendT: 0, restT: 0, seen: new Set(), hot: new Set(), told: new Set() }; };
@@ -184,8 +184,8 @@ export function stepOfficer(w: World, a: Actor): void {
   m.think -= DT; m.react = Math.max(0, m.react - DT);
   if (m.think <= 0) {
     m.think = 0.1; let best: Actor | null = null, bs = 1e9;
-    for (const b of w.actors) { if (b.side !== "sus" || b.hp <= 0 || b.safe || b.pose !== "stand" || !w.gunOf(b)) continue; if (afar(w, a, b)) continue; const d = dist3(a, b) - (b.grab >= 0 ? -6 : w.t - b.threat < 1 ? 4 : 0); if (d < bs && w.sees(a, b, 1.5, 18)) (bs = d), (best = b); }
-    if (best) { if (m.target !== best.id) { m.react = w.rng.range(0.32, 0.5); if (m.target < 0) w.say(a, "contact"); m.target = best.id; } m.quiet = 0; } else if (m.target >= 0 && (m.quiet += 0.1) > 0.8) { const t = w.actors[m.target]; if (t.hp <= 0) w.say(a, "down"); m.target = -1; }
+    for (const b of w.actors) { if (b.side !== "sus" || b.hp <= 0 || b.safe || b.pose !== "stand" || !w.gunOf(b)) continue; if (afar(w, a, b)) continue; const d = dist3(a, b) - (b.grab >= 0 ? -6 : w.t - b.threat < 1 ? 4 : 0) + (w.actors.some((o) => o !== a && o.side === "cop" && o.hp > 0 && w.squad.mem.get(o.id)?.target === b.id) ? 3.5 : 0); /* 적이 여럿이면 나눠 맡는다 */ if (d < bs && w.sees(a, b, 1.5, 18)) (bs = d), (best = b); }
+    if (best) { if (m.target !== best.id) { m.react = w.rng.range(0.36, 0.6); if (m.target < 0) w.say(a, "contact"); m.target = best.id; } m.quiet = 0; } else if (m.target >= 0 && (m.quiet += 0.1) > 0.8) { const t = w.actors[m.target]; if (t.hp <= 0) w.say(a, "down"); m.target = -1; }
   }
   const T = m.target >= 0 ? w.actors[m.target] : null, mv = o.k === "enter";
   a.aiming = true; let busy = false;
@@ -194,15 +194,16 @@ export function stepOfficer(w: World, a: Actor): void {
   else if (T && T.hp > 0 && T.grab >= 0) { busy = true; w.aimAt(a, w.eye(T), 6); if (w.t - m.shout > 9) { m.shout = w.t; w.say(a, "noShot"); } const L = dist2(a, T); if (L < 3.6 && o.k !== "cuff") { const k = (3.6 - L) * 1.4; a.vx = damp(a.vx, ((a.x - T.x) / L) * k, 8, DT); a.vz = damp(a.vz, ((a.z - T.z) / L) * k, 8, DT); return; } if (o.k === "enter") { o.i = o.pts.length; w.halt(a); return; } } // 자극하지 않게 떨어져 선다
   else if (T && T.hp > 0 && T.pose === "stand" && m.quiet === 0) {
     const mark = w.sp.clear(w.eye(a), w.chest(T)) ? w.chest(T) : w.eye(T), off = w.aimAt(a, mark, 9), hot = w.t - T.threat < 0.6; busy = true;
-    if (w.t - m.shout > 1.7 && T.stun <= 0) { m.shout = w.t; w.shout(a); }
+    if (w.t - m.shout > 2.4 && T.stun <= 0) { m.shout = w.t; if (w.t - (w.squad.cryT ?? -9) > 1.3) { w.squad.cryT = w.t; w.shout(a); } else T.warned = w.t; } // 한 사람이 외치면 나머지는 겨눈다
     // 겨누거나 쏘는 놈만 쏜다. 경고한 뒤에도 무기를 든 채면 쏜다
     const soft = !!GUNS[w.gunOf(a)?.id ?? "m4a1"].soft; // 비살상 총은 경고만 듣지 않아도 쏜다
     const free = m.react <= 0 && T.stun <= 0 && (hot || (w.t - T.warned < 9 && w.t - m.shout > 1.3 && T.aiming) || (soft && w.t - T.warned < 9 && w.t - m.shout > 0.7 && dist2(a, T) < 14)) && off < 0.09;
     const wall = free ? lined(w, a, T) : undefined;
     if (wall && wall.side !== "cop" && dist2(a, wall) < 0.8) { const k = 1.6 / Math.max(0.05, dist2(a, wall)); a.vx = damp(a.vx, (a.x - wall.x) * k, 10, DT); a.vz = damp(a.vz, (a.z - wall.z) * k, 10, DT); return; } // 묶던 사람에게서 비켜서서 쏜다
+    if (wall && wall.side === "cop" && !mv && !m.cov && w.t > (m.slipT ?? 0)) { m.slipT = w.t + 0.8; m.cov = slip(w, a, T); }
     if (free && !wall) { if (m.burst <= 0) { m.burst = w.rng.int(2, 3); m.next = w.t + w.rng.range(0.12, 0.35); } if (w.t >= m.next && w.pull(a, mark, 0.017 + dist3(a, T) * 0.0009)) { m.burst--; if (like(a.guns[a.slot]?.id ?? "") === "r870") m.burst = 0; } }
     if (!mv) { // 서서 맞지 않는다: 가까운 엄폐물로 비키며 쏘고, 몸을 낮춰도 보이면 앉는다
-      if (o.k !== "cuff" && w.t > (m.covT ?? 0)) { m.covT = w.t + (hot ? 1.6 : 3); m.cov = hot || a.hp < 70 ? shelter(w, a, T) : null; } const e = v3(a.x, a.y + 1.02 * a.size, a.z), low = w.sp.clear(e, w.chest(T)); a.crouch = damp(a.crouch, (hot || a.reload > 0) && (low || a.reload > 0) ? 1 : 0, 6, DT);
+      if (o.k !== "cuff" && w.t > (m.covT ?? 0)) { m.covT = w.t + (hot ? 1.6 : 3); m.cov = hot || a.hp < 70 ? shelter(w, a, T) ?? (hot ? slip(w, a, T) : null) : null; } const e = v3(a.x, a.y + 1.02 * a.size, a.z), low = w.sp.clear(e, w.chest(T)); a.crouch = damp(a.crouch, (hot || a.reload > 0) && (low || a.reload > 0) ? 1 : 0, 6, DT);
       if (m.cov) { if (w.go(a, m.cov, 2.5, 0.2, false) || a.nav.fail) m.cov = null; } else w.halt(a); if (a.reload > 0) relieve(w, a, m.target); return; }
   }
   if (a.reload > 0 && w.actors.some((b) => b.side === "sus" && w.t - b.threat < 4 && b.hp > 0 && dist3(a, b) < 14)) relieve(w, a, m.target);
@@ -261,6 +262,12 @@ function snipe(w: World, a: Actor, o: Extract<Order, { k: "snipe" }>): void {
   if (o.p) w.go(a, o.p, 1.5, 0.2, false); else w.halt(a);
 }
 function look(w: World, a: Actor, yaw: number, busy: boolean): void { w.halt(a); if (busy) return; const m = w.squad.mem.get(a.id); if (m?.watchT && w.t < m.watchT) yaw = m.watch!; a.yaw = turnTo(a.yaw, wrap(yaw + Math.sin(w.t * 0.7 + a.id * 2) * 0.22), DT * 4); a.pitch = damp(a.pitch, 0, 5, DT); }
+/** 옆으로 한두 걸음: 동료에게 가리지 않고 쏠 수 있는 자리. 서서 맞지 않으려는 걸음이기도 하다. */
+function slip(w: World, a: Actor, T: Actor): V3 | null {
+  const y = yawTo(a.x, a.z, T.x, T.z), was = [a.x, a.y, a.z]; let best: V3 | null = null, bs = -9;
+  for (const q of [0.7, -0.7, 1.2, -1.2]) { const k = w.nav.near(a.x + Math.cos(y) * q, a.y, a.z - Math.sin(y) * q, 1); if (k < 0 || w.nav.door[k] >= 0) continue; const p = v3(w.nav.x[k], w.nav.y[k], w.nav.z[k]); if (Math.abs(p.y - a.y) > 0.3 || dist2(p, a) < 0.35 || !w.sp.clear(v3(p.x, p.y + 1.55, p.z), w.chest(T)) || w.actors.some((b) => b !== a && b.hp > 0 && dist2(b, p) < 0.55)) continue; [a.x, a.y, a.z] = [p.x, p.y, p.z]; const free = !lined(w, a, T); [a.x, a.y, a.z] = was; const s = (free ? 1 : -1) - Math.abs(q) * 0.3 + w.rng.next() * 0.3; if (s > bs) (bs = s), (best = p); }
+  return best;
+}
 /** 쏠 수는 있고 몸은 가려지는 가까운 자리. */
 function shelter(w: World, a: Actor, T: Actor): V3 | null {
   const l = w.nav.inRoom(w.roomOf(a)), t = w.eye(T); let best: V3 | null = null, bs = 0.4; for (let i = 0; i < 22 && l.length; i++) { const n = w.rng.pick(l), p = v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]), d = dist2(a, p); if (d > 2.6 || d < 0.35 || Math.abs(p.y - a.y) > 0.4 || w.nav.door[n] >= 0 || w.actors.some((b) => b !== a && b.side === "cop" && b.hp > 0 && dist2(b, p) < 0.6)) continue; if (!w.sp.clear(v3(p.x, p.y + 1.6 * a.size, p.z), t)) continue; const s = (w.sp.clear(v3(p.x, p.y + 0.55, p.z), t) ? 0 : 1.4) + (w.sp.clear(v3(p.x, p.y + 1, p.z), t) ? 0 : 0.5) - d * 0.22; if (s > bs) (bs = s), (best = p); } return best;

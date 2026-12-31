@@ -45,7 +45,7 @@ function pace(dt: number): void { frames++; ft += dt; if (ft < 0.5) return; cons
 async function start(id: string, from: "front" | "roof" = "front"): Promise<void> {
   busy = true; keep(); if (document.pointerLockElement) document.exitPointerLock(); hud.reset(); hud.el.className = "off";
   const step = screens.loading(id === "hq" ? "본부로 가는 중" : "현장으로 가는 중"); await new Promise((r) => setTimeout(r, 30));
-  w = new World(id, { ...kit }, TEST ? +(query.get("seed") ?? 1) : (Date.now() ^ (Math.random() * 1e9)) >>> 0, from); step(0.15);
+  w = new World(id, { ...kit }, TEST ? +(query.get("seed") ?? 1) : (Date.now() ^ (Math.random() * 1e9)) >>> 0, from, TEST ? ((query.get("level") as "normal") ?? "normal") : settings.level); step(0.15);
   await stage.load(w, (k) => step(0.15 + k * 0.7)); if (!started) { await stage.view.load(); await loadFx((k) => step(0.85 + k * 0.12)); await bench.load(); } step(1);
   inp = { ...IDLE, yaw: w.me.yaw, pitch: 0 }; slot = 0; toss = -1; gadget = ""; driving = waiting = false; crouch = false; carry = null; if (stage.canteen) stage.canteen.onSound = (k, p) => snd.small(k as "ui", { p: { x: p.x, y: p.y, z: p.z }, far: 6 }); act = { k: "none", t: 0 }; grabbing = null; binning = null; stage.reaching = null; if (stage.canteen) stage.canteen.taking = false; worn = JSON.stringify(kit); endT = 0; stage.scope = -1; press = null; keys.clear(); acc = 0; auto.fresh(); busy = false; hud.el.className = "";
   if (!started && !TEST) { started = true; screens.title(); } else { started = true; if (TEST) screens.close(); else resume(false); }

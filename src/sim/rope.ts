@@ -7,7 +7,7 @@ import { DT, type Actor, type World } from "./world";
 /** 줄이 지나는 창. */
 export interface Hole { pane: number; /** 그 층의 바닥 */ y: number; cx: number }
 export interface Anchor { i: number; x: number; z: number; /** 바깥벽의 자리와 밖을 보는 쪽 */ wall: number; out: 1 | -1; top: number; holes: Hole[] }
-export interface Rope { a: Anchor; s: "over" | "hang" | "in" | "back"; t: number; /** 줄에서 옆으로 벌린 정도 */ lat: number; x0: number; y0: number; z0: number; to?: Hole; vy: number; slot: number; /** 벽을 디딘 걸음 */ walk: number }
+export interface Rope { a: Anchor; s: "over" | "hang" | "in" | "back"; t: number; /** 줄에서 옆으로 벌린 정도 */ lat: number; x0: number; y0: number; z0: number; to?: Hole; vy: number; slot: number; /** 벽을 디딘 걸음 */ walk: number; /** 옆으로 흔들리는 빠르기 */ vl: number; /** 줄이 늘었다 돌아오는 정도와 빠르기 */ sag: number; vs: number; /** 벽을 차고 떠 있는 정도와 빠르기 */ off: number; vo: number; /** 창으로 뛰려고 모은 힘 0..1, 없으면 -1 */ pow: number }
 /** 팀원의 레펠: 창 옆에 매달려 기다리다가 신호에 함께 들어간다. */
 export interface Drop { a: Anchor; to: Hole; ids: number[]; how: "in" | "bang"; hold: boolean; stage: "go" | "ready" | "act" | "bang" | "done"; t: number }
 
@@ -27,36 +27,48 @@ const taken = (w: World, a: Anchor, me: Actor): boolean => w.actors.filter((q) =
 /** 비어 있는 옆자리. 다른 사람이 매달린 쪽을 피한다. */
 const sideOfRope = (w: World, a: Anchor, me: Actor): number => { const o = w.actors.find((q) => q !== me && q.hp > 0 && q.rope?.a === a); return o ? (o.rope!.lat > 0 ? -1 : 1) : me.x < a.x ? -1 : 1; };
 export function hook(w: World, a: Actor, A: Anchor, lat = sideOfRope(w, A, a)): void {
-  a.rope = { a: A, s: "over", t: 0, lat: lat * 0.99, x0: a.x, y0: a.y, z0: a.z, vy: 0, slot: a.slot, walk: 0 }; a.vx = a.vz = a.vy = 0; a.reload = 0; a.crouch = 0; a.run = false; a.nav.path = []; if (a.slot !== 1 && a.guns[1]) { a.slot = 1; a.swap = 0.8; }
+  a.rope = { a: A, s: "over", t: 0, lat: lat * 0.99, x0: a.x, y0: a.y, z0: a.z, vy: 0, slot: a.slot, walk: 0, vl: 0, sag: 0, vs: 0, off: 0, vo: 0, pow: -1 }; a.vx = a.vz = a.vy = 0; a.reload = 0; a.crouch = 0; a.run = false; a.nav.path = []; if (a.slot !== 1 && a.guns[1]) { a.slot = 1; a.swap = 0.8; }
   w.ev.push({ t: "rope", id: a.id, k: "hook", p: v3(A.x, A.top + 0.6, A.z) }); w.noise(a, 4, a);
 }
 /** 지금 차고 들어갈 수 있는 창. */
 export function holeOf(a: Actor): Hole | null { const r = a.rope; if (!r || r.s !== "hang") return null; return r.a.holes.find((h) => a.y > h.y - 0.75 && a.y < h.y + 1.35) ?? null; }
 const ease = (k: number) => { const q = clamp(k); return q * q * (3 - 2 * q); };
 /** v: 내려가는 쪽이 1, h: 바깥에서 벽을 볼 때 오른쪽이 1. */
-export function stepRope(w: World, a: Actor, i: { v: number; h: number; fast: boolean; jump: boolean }): void {
-  const r = a.rope!, A = r.a, was = r.t; r.t += DT; a.vx = a.vz = a.vy = 0; a.air = false; a.run = false; a.lean = near(a.lean, 0, DT * 4); a.crouch = near(a.crouch, 0, DT * 4);
+export function stepRope(w: World, a: Actor, i: { v: number; h: number; fast: boolean; jump: boolean; /** 누르고 있다 (놓으면 뛴다) */ hold?: boolean }): void {
+  const r = a.rope!, A = r.a, was = r.t; r.t += DT; a.vx = a.vz = a.vy = 0; a.air = false; a.run = false; a.crouch = near(a.crouch, 0, DT * 4);
   const hangZ = A.wall + A.out * HANG, startY = A.top - 0.72;
   if (r.s === "over" || r.s === "back") { // 난간을 넘어 줄에 몸을 싣는다
-    const L = r.s === "over" ? 1.9 : 1.7, k = clamp(r.t / L), q = r.s === "over" ? k : 1 - k, up = A.top + 0.92, e = ease(q / 0.36), m = ease((q - 0.3) / 0.4), d = ease((q - 0.62) / 0.38);
+    const L = r.s === "over" ? 2.3 : 2; a.swap = Math.max(a.swap, 0.3); const k = clamp(r.t / L), q = r.s === "over" ? k : 1 - k, up = A.top + 0.92, e = ease(q / 0.36), m = ease((q - 0.3) / 0.4), d = ease((q - 0.62) / 0.38);
     a.x = r.x0 + (A.x + r.lat - r.x0) * e; const inZ = A.wall - A.out * 0.62; a.z = q < 0.36 ? r.z0 + (inZ - r.z0) * e : inZ + (hangZ - inZ) * m; a.y = r.y0 + (up - r.y0) * ease((q - 0.2) / 0.28) * (1 - d) + (startY - r.y0) * d;
-    if (k >= 1) { if (r.s === "back") { a.rope = undefined; a.y = A.top; w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1 }); restore(a, r); } else { r.s = "hang"; r.t = 0; a.y = startY; a.z = hangZ; } } return;
+    if (k >= 1) { if (r.s === "back") { a.rope = undefined; a.y = A.top; w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1 }); restore(a, r); } else { r.s = "hang"; r.t = 0; a.y = startY; a.z = hangZ; r.vs = -0.9; } } return;
   }
   if (r.s === "in") { // 벽을 차고 물러났다가 창으로 뛰어든다
-    const L = 0.92, k = clamp(r.t / L), H = r.to!, inZ = A.wall - A.out * 1.02, q = ease((k - 0.34) / 0.66), back = Math.sin(clamp(k / 0.5) * Math.PI) * 0.62; a.x = r.x0 + (H.cx - r.x0) * ease(k / 0.55); a.z = r.z0 + A.out * back * (1 - q) + (inZ - r.z0) * q; a.y = r.y0 + (H.y + 0.62 - r.y0) * ease(k / 0.5) * (1 - ease((k - 0.74) / 0.26)) + (H.y - r.y0) * ease((k - 0.74) / 0.26); a.crouch = near(a.crouch, 1, DT * 5);
+    const P = Math.max(0, r.pow), L = 1.02 - P * 0.14, k = clamp(r.t / L), H = r.to!, inZ = A.wall - A.out * (0.95 + P * 0.5), q = ease((k - 0.36) / 0.64), back = Math.sin(clamp(k / 0.52) * Math.PI) * (0.5 + P * 0.55); a.x = r.x0 + (H.cx - r.x0) * ease(k / 0.55); a.z = r.z0 + A.out * back * (1 - q) + (inZ - r.z0) * q; a.y = r.y0 + (H.y + 0.66 - r.y0) * ease(k / 0.5) * (1 - ease((k - 0.74) / 0.26)) + (H.y - r.y0) * ease((k - 0.74) / 0.26); a.crouch = near(a.crouch, 1, DT * 5);
     if (was / L < 0.6 && k >= 0.6) { const b = w.sp.glass[H.pane].b; if (!w.sp.glass[H.pane].broken) w.hitGlass(H.pane, v3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), v3(0, 0, -A.out), 9, a); }
-    if (k >= 1) { a.rope = undefined; a.y = H.y; a.vz = -A.out * 1.8; w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1.6 }); w.noise(a, 9, a); restore(a, r); crash(w, a, H); if (a === w.me) { w.trail.length = 0; w.trail.push(v3(a.x, a.y, a.z)); } } return;
+    if (k >= 1) { a.rope = undefined; a.y = H.y; a.vz = -A.out * (1.6 + P * 1.2); w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1.6 }); w.noise(a, 9, a); restore(a, r); crash(w, a, H, P); if (a === w.me) { w.trail.length = 0; w.trail.push(v3(a.x, a.y, a.z)); } } return;
   }
-  const sp = i.fast ? 2.7 : 1.45, H = holeOf(a); r.vy = damp(r.vy, -i.v * sp * (i.v < 0 ? 0.55 : 1), 7, DT); const y = a.y; a.y = Math.min(startY, a.y + r.vy * DT); r.lat = clamp(r.lat + i.h * A.out * DT * 1.15, -LAT, LAT); a.x = A.x + r.lat; const mv = Math.abs(a.y - y) + Math.abs(i.h) * DT * 0.8, st = Math.floor(r.walk / 0.62); r.walk += mv; a.z = hangZ + A.out * Math.abs(Math.sin((r.walk / 0.62) * Math.PI)) * (i.fast ? 0.26 : 0.09);
-  if (Math.floor(r.walk / 0.62) !== st) { w.ev.push({ t: "rope", id: a.id, k: "step", p: v3(a.x, a.y, a.z) }); w.noise(a, i.fast ? 6 : 2.2, a); }
-  const g = w.sp.ground(a.x, a.y, a.z, 0.15); if (g > -5 && a.y <= g + 0.02) { a.y = g; a.rope = undefined; restore(a, r); w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 0.8 }, { t: "rope", id: a.id, k: "hook", p: v3(a.x, a.y + 1, a.z) }); if (a === w.me) { w.trail.length = 0; w.trail.push(v3(a.x, a.y, a.z)); } return; }
-  if (i.jump) { if (H) { r.s = "in"; r.t = 0; r.to = H; r.x0 = a.x; r.y0 = a.y; r.z0 = a.z; w.ev.push({ t: "rope", id: a.id, k: "kick", p: v3(a.x, a.y, a.z) }); } else if (a.y > startY - 0.35) { r.s = "back"; r.t = 0; r.x0 = A.x + r.lat; r.y0 = A.top; r.z0 = A.wall - A.out * 0.75; } }
+  // 몸에는 무게가 있다: 늦게 미끄러지기 시작하고, 손을 조이면 줄이 출렁이며 선다. 빠르게 내려갈 때는 벽을 차고 뛴다
+  const sp = i.fast ? 3.1 : 1.45, H = holeOf(a), brake = Math.abs(i.v) < 0.1, go = i.v * sp * (i.v < 0 ? 0.42 : 1); if (r.pow >= 0) i = { ...i, v: 0, h: 0 };
+  const vy0 = r.vy; r.vy = damp(r.vy, r.pow >= 0 ? 0 : -go, brake ? 9 : 4.2, DT); if (brake && vy0 < -0.5 && r.vy > vy0) r.vs += (r.vy - vy0) * 0.55; const y = a.y; a.y = Math.min(startY, a.y + r.vy * DT); if (a.y >= startY) r.vy = Math.min(0, r.vy);
+  r.vs += (-r.sag * 90 - r.vs * 7) * DT; r.sag = clamp(r.sag + r.vs * DT, -0.12, 0.12);
+  // 옆으로: 발로 벽을 밀어 걷고, 놓으면 가운데로 조금 되돌아온다
+  const rope = Math.max(1, A.top + 0.9 - a.y), grip = Math.abs(i.h) > 0.1; r.vl = damp(r.vl, i.h * A.out * 1.2, grip ? 5 : 3.2, DT) - (r.off > 0.12 ? (r.lat / rope) * 9.8 * DT : 0); r.lat += r.vl * DT; if (Math.abs(r.lat) > LAT) { r.lat = Math.sign(r.lat) * LAT; r.vl *= -0.25; }
+  a.x = A.x + r.lat; const mv = Math.abs(a.y - y) + Math.abs(r.vl) * DT * 0.8, st = Math.floor(r.walk / 0.62), hop = i.fast && r.vy < -1.4;
+  if (hop && r.off <= 0.02) { r.vo = 2.3; r.off = 0.021; w.ev.push({ t: "rope", id: a.id, k: "step", p: v3(a.x, a.y, a.z) }); w.noise(a, 6, a); } if (r.off > 0 || r.vo > 0) { r.vo -= 7.5 * DT; r.off = Math.max(0, r.off + r.vo * DT); if (r.off <= 0) r.vo = 0; } else r.walk += mv;
+  const squat = r.pow > 0 ? -0.1 * r.pow : 0; a.z = hangZ + A.out * (Math.min(0.75, r.off) + Math.abs(Math.sin((r.walk / 0.62) * Math.PI)) * 0.07 + squat);
+  if (Math.floor(r.walk / 0.62) !== st) { w.ev.push({ t: "rope", id: a.id, k: "step", p: v3(a.x, a.y, a.z) }); w.noise(a, 2, a); }
+  const g = w.sp.ground(a.x, a.y, a.z, 0.15); if (g > -5 && a.y <= g + 0.02) { const v = -r.vy; a.y = g; a.rope = undefined; restore(a, r); w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 0.5 + v * 0.4 }, { t: "rope", id: a.id, k: "hook", p: v3(a.x, a.y + 1, a.z) }); if (a === w.me) { w.trail.length = 0; w.trail.push(v3(a.x, a.y, a.z)); } return; }
+  const leap = (pow: number) => { if (!H) return; r.pow = pow; r.s = "in"; r.t = 0; r.to = H; r.x0 = a.x; r.y0 = a.y; r.z0 = a.z; w.ev.push({ t: "rope", id: a.id, k: "kick", p: v3(a.x, a.y, a.z) }); };
+  if (i.hold !== undefined) { // 나: 누르는 동안 무릎을 굽혀 힘을 모으고, 놓으면 찬다
+    if (i.hold && r.pow < 0 && (H || a.y > startY - 0.35) && i.jump) { if (H) r.pow = 0; else { r.s = "back"; r.t = 0; r.x0 = A.x + r.lat; r.y0 = A.top; r.z0 = A.wall - A.out * 0.75; } }
+    else if (i.hold && r.pow >= 0) r.pow = Math.min(1, r.pow + DT / 0.75); else if (!i.hold && r.pow >= 0) leap(r.pow);
+  } else if (i.jump) leap(0.5);
 }
 /** 팀원은 줄을 놓으면 주무기로 돌아간다. 나는 들던 권총을 그대로 든다. */
 function restore(a: Actor, r: Rope): void { if (a.order && a.guns[r.slot]) { a.slot = r.slot; a.swap = 0.55; } }
 /** 창으로 뛰어든 순간: 창가의 사람은 휘청이고, 방 안의 적은 놀란다. */
-function crash(w: World, a: Actor, H: Hole): void {
-  for (const b of w.actors) if (b !== a && b.side !== "cop" && b.hp > 0 && Math.abs(b.y - H.y) < 1) { const d = dist2(a, b); if (d < 1.4) w.stun(b, 1.6); if (b.brain && d < 6 && w.roomOf(b) === w.roomOf(a)) { b.brain.react = Math.max(b.brain.react, 0.55); b.brain.err = 0.1; b.brain.press += 0.15; } }
+function crash(w: World, a: Actor, H: Hole, P: number): void {
+  for (const b of w.actors) if (b !== a && b.side !== "cop" && b.hp > 0 && Math.abs(b.y - H.y) < 1) { const d = dist2(a, b); if (d < 1.4 + P * 0.5) w.stun(b, 1.1 + P * 1.4); if (b.brain && d < 6 && w.roomOf(b) === w.roomOf(a)) { b.brain.react = Math.max(b.brain.react, 0.3 + P * 0.35); b.brain.err = 0.1; b.brain.press += 0.15; } }
 }
 // ---- 팀원
 /** 고른 팀원에게 이 고리로 그 층의 창 옆까지 내려가 기다리게 한다. */

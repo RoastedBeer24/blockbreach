@@ -5,10 +5,11 @@ import { command } from "../src/sim/squad";
 import { dist2, dist3, v3, yawTo } from "../src/sim/math";
 import { DT, IDLE, World } from "../src/sim/world";
 
+const LEVEL = (process.env.LEVEL ?? "normal") as "easy" | "normal" | "hard";
 const n = +(process.argv[2] ?? 10), s0 = +(process.argv[3] ?? 1), fight = process.argv[4] !== "0", loud = !!process.argv[5];
 const sum: Record<string, number> = {};
 for (let s = s0; s < s0 + n; s++) {
-  const w = new World("house", KIT, s), me = w.me, t0 = performance.now(); let worst = 0, stuck = 0, took = 0;
+  const w = new World("house", KIT, s, "front", LEVEL), me = w.me, t0 = performance.now(); let worst = 0, stuck = 0, took = 0;
   const foes = w.actors.filter((a) => a.side === "sus").length, civs = w.actors.filter((a) => a.side === "civ").length;
   const step = (f?: (a: typeof me) => void) => {
     const q = performance.now();

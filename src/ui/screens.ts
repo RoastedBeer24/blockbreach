@@ -2,6 +2,7 @@
 import { MAPS } from "../maps";
 import { MISSIONS, missionOf } from "../maps/missions";
 import type { World } from "../sim/world";
+import { LEVELS, type Level } from "../sim/habits";
 import { score } from "../sim/score";
 import { paintPlan } from "./hud";
 import { keep, settings } from "./settings";
@@ -32,11 +33,11 @@ export class Screens {
   brief(): void {
     const M = MISSIONS[this.pick], D = MAPS[M.id], S = M.starts; if (!S) this.from = "front";
     const tabs = MISSIONS.map((m, i) => `<button class="pill ${i === this.pick ? "on" : ""}" data-m="${i}">${m.title} <small>${m.level}</small></button>`).join(""), plans = M.floors.map((f, i) => `<div><h2>${f}</h2><canvas id="p${i}"></canvas></div>`).join("");
-    const starts = S ? `<h2>시작 자리</h2><div class="row">${S.map((q) => `<button class="pill ${this.from === q.k ? "on" : ""}" data-s="${q.k}">${q.name} <small>${q.note}</small></button>`).join("")}</div>` : "";
-    this.show("brief", `<div class="win wide"><div class="row tabs">${tabs}</div><div class="brief"><div><h1>${M.title}</h1><p>${M.lead}</p><h2>임무</h2><p>${M.body}</p><h2>들어가는 길</h2><p>${M.ways}</p>${starts}</div><div class="plans">${plans}</div></div><div class="row end"><button id="gear">장비 고르기</button><button id="b">닫기</button><button class="go" id="go">출동</button></div></div>`, (q) => {
+    const starts = S ? `<h2>시작 자리</h2><div class="row">${S.map((q) => `<button class="pill ${this.from === q.k ? "on" : ""}" data-s="${q.k}">${q.name} <small>${q.note}</small></button>`).join("")}</div>` : "", levels = `<h2>난이도</h2><div class="row">${(Object.keys(LEVELS) as Level[]).map((k) => `<button class="pill ${settings.level === k ? "on" : ""}" data-l="${k}">${LEVELS[k].name}</button>`).join("")}</div><p class="dim">${LEVELS[settings.level].note}</p>`;
+    this.show("brief", `<div class="win wide"><div class="row tabs">${tabs}</div><div class="brief"><div><h1>${M.title}</h1><p>${M.lead}</p><h2>임무</h2><p>${M.body}</p><h2>들어가는 길</h2><p>${M.ways}</p>${starts}${levels}</div><div class="plans">${plans}</div></div><div class="row end"><button id="gear">장비 고르기</button><button id="b">닫기</button><button class="go" id="go">출동</button></div></div>`, (q) => {
       const x1 = Math.max(...D.rooms.flatMap((r) => r.rects.map((e) => e[2]))) + 0.8, z1 = Math.max(...D.rooms.flatMap((r) => r.rects.map((e) => e[3]))) + 0.8;
       M.floors.forEach((_, up) => { const c = q(`#p${up}`) as HTMLCanvasElement, W = Math.round(c.parentElement!.clientWidth), k = W / x1; c.width = W; c.height = Math.round(z1 * k); paintPlan(c, D, up, (x) => (x + 0.25) * k, (z) => (z + 0.25) * k, k); });
-      this.el.querySelectorAll<HTMLElement>("[data-m]").forEach((e) => (e.onclick = () => { this.pick = +e.dataset.m!; this.brief(); })); this.el.querySelectorAll<HTMLElement>("[data-s]").forEach((e) => (e.onclick = () => { this.from = e.dataset.s as "front"; this.brief(); }));
+      this.el.querySelectorAll<HTMLElement>("[data-m]").forEach((e) => (e.onclick = () => { this.pick = +e.dataset.m!; this.brief(); })); this.el.querySelectorAll<HTMLElement>("[data-l]").forEach((e) => (e.onclick = () => { settings.level = e.dataset.l as Level; keep(); this.brief(); })); this.el.querySelectorAll<HTMLElement>("[data-s]").forEach((e) => (e.onclick = () => { this.from = e.dataset.s as "front"; this.brief(); }));
       q("#gear").onclick = () => this.gear(() => this.brief()); q("#b").onclick = () => this.api.resume(); q("#go").onclick = () => this.api.mission(M.id, this.from);
     }, () => this.api.resume());
   }
@@ -44,6 +45,6 @@ export class Screens {
   gear(back: () => void): void { this.armory?.open(back); }
   result(w: World): void {
     const s = score(w), S = w.stats, m = Math.floor(S.time / 60), c = { S: "#e8b84a", A: "#6fc48a", B: "#5aa2e8", C: "#cfd8e2", D: "#d28a5a", F: "#e2574c" }[s.grade]; this.el.style.background = "";
-    this.show("result", `<div class="win"><h1>${w.phase === "clear" ? "상황 종료" : "임무 실패"}</h1><p>${missionOf(w.map.def.id).title} · ${m}분 ${Math.floor(S.time % 60)}초${w.failWhy ? ` · ${w.failWhy}` : ""}</p><div class="res" style="margin-top:1.2rem"><div class="grade" style="color:${c}">${s.grade}</div><table>${s.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2] > 0 ? "+" : ""}${r[2]}</td></tr>`).join("")}<tr><td>내 사격</td><td>${S.shots ? `${S.shots}발 중 ${S.hits}발 명중` : "쏘지 않음"}</td><td></td></tr><tr><td><b>합계</b></td><td></td><td><b>${s.points}</b></td></tr></table></div><div class="row end"><button id="re">다시 출동</button><button class="go" id="go">본부로</button></div></div>`, (q) => { q("#go").onclick = () => this.api.hq(); q("#re").onclick = () => this.api.mission(w.map.def.id, w.from); });
+    this.show("result", `<div class="win"><h1>${w.phase === "clear" ? "상황 종료" : "임무 실패"}</h1><p>${missionOf(w.map.def.id).title} · ${LEVELS[w.level].name} · ${m}분 ${Math.floor(S.time % 60)}초${w.failWhy ? ` · ${w.failWhy}` : ""}</p><div class="res" style="margin-top:1.2rem"><div class="grade" style="color:${c}">${s.grade}</div><table>${s.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2] > 0 ? "+" : ""}${r[2]}</td></tr>`).join("")}<tr><td>내 사격</td><td>${S.shots ? `${S.shots}발 중 ${S.hits}발 명중` : "쏘지 않음"}</td><td></td></tr><tr><td><b>합계</b></td><td></td><td><b>${s.points}</b></td></tr></table></div><div class="row end"><button id="re">다시 출동</button><button class="go" id="go">본부로</button></div></div>`, (q) => { q("#go").onclick = () => this.api.hq(); q("#re").onclick = () => this.api.mission(w.map.def.id, w.from); });
   }
 }

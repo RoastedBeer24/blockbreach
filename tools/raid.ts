@@ -6,9 +6,10 @@ import { proofNear, readBook, takeProof } from "../src/sim/deal";
 import { dist2, dist3, v3, yawTo } from "../src/sim/math";
 import { DT, IDLE, World } from "../src/sim/world";
 
+const LEVEL = (process.env.LEVEL ?? "normal") as "easy" | "normal" | "hard";
 const n = +(process.argv[2] ?? 5), s0 = +(process.argv[3] ?? 1), from = (process.argv[4] ?? "front") as "front" | "roof", loud = !!process.argv[5], sum: Record<string, number> = {};
 for (let s = s0; s < s0 + n; s++) {
-  const w = new World("motel", KIT, s, from), me = w.me, D = w.deal!, t0 = performance.now(); let worst = 0, stuck = 0;
+  const w = new World("motel", KIT, s, from, LEVEL), me = w.me, D = w.deal!, t0 = performance.now(); let worst = 0, stuck = 0;
   const foes = w.actors.filter((a) => a.side === "sus").length, civs = w.actors.filter((a) => a.side === "civ").length;
   const step = (f?: () => void) => {
     const q = performance.now(), foe = w.actors.find((b) => b.side === "sus" && b.hp > 0 && b.pose === "stand" && w.gunOf(b) && w.sees(me, b, 3.2, 14)), inp = { ...IDLE, yaw: me.yaw, pitch: me.pitch };

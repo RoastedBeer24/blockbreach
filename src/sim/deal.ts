@@ -2,6 +2,7 @@
 // 조용하면 방마다 따로 싸우고, 시끄러우면 다른 방의 일당이 깨어나 장부를 없애거나, 모이거나, 달아난다.
 import { GUESTS, type Guest } from "../maps/motel";
 import type { Spot } from "../maps/types";
+import { rise } from "./habits";
 import { dist2, dist3, v3, type V3 } from "./math";
 import { DT, type Actor, type World } from "./world";
 
@@ -22,7 +23,7 @@ export function castDeal(w: World): void {
   for (const s of deal.stays) { w.sp.doors[s.g.door].locked = R.chance(s.who === "gang" ? 0.8 : s.who === "guest" ? 0.6 : 0.3); if (s.who === "gang") { deal.keys.add(s.g.door); deal.keys.add(s.g.door + 1); } }
   w.sp.doors.forEach((d) => { if (/옆문|뒷문|사잇문/.test(d.def.name ?? "")) deal.keys.add(d.i); });
   // 용의자: 방마다 둘쯤, 하나는 복도나 로비에서 망을 본다
-  const T = D.tune!, count = R.int(T.sus[0], T.sus[1]), heavy = R.chance(0.6) ? 2 : 1, kinds = [...Array(heavy).fill("sus_heavy"), ...R.shuffle(["sus_hood", "sus_jacket", "sus_red", "sus_hood_b", "sus_jacket_b", "sus_hood", "sus_jacket"])]; w.ease = T.ease;
+  const T = D.tune!, count = R.int(T.sus[0], T.sus[1]), heavy = R.chance(0.6) ? 2 : 1, kinds = [...Array(heavy).fill("sus_heavy"), ...R.shuffle(["sus_hood", "sus_jacket", "sus_red", "sus_hood_b", "sus_jacket_b", "sus_hood", "sus_jacket"])]; w.setEase(T.ease);
   const spots = gang.map((g) => R.shuffle(D.sus.filter((s) => s.room === `r${g.no}`))), out: Spot[] = R.shuffle(D.sus.filter((s) => !/^r\d/.test(s.room))), folk = gang.map(() => 0);
   for (let i = 0; i < count; i++) {
     const watch = i === count - 1 && R.chance(0.75), q = i % gang.length, s = watch ? out[0] : spots[q].shift() ?? out.pop()!, a = w.enlist(s, kinds[i], T.vest), b = a.brain!; if (!watch) folk[q]++;
@@ -45,7 +46,7 @@ const EXITS = [v3(28.6, 0, 22), v3(-5.6, 0, 14), v3(27.6, 0, -4), v3(-5, 0, -4)]
 export function rouse(w: World, a: Actor, p: V3, radius: number): boolean {
   const D = w.deal, b = a.brain!; if (!D || b.job || radius < 14) return false; if (w.t - D.loudT > 0.6) { D.loud++; D.loudT = w.t; }
   const near = dist3(a, p) < 5, go = (k: Job["k"], to: V3, t: number) => { b.job = { k, to, t, stage: 0, wait: k === "burn" ? w.rng.range(10, 24) : w.rng.range(0.3, 1.5) }; b.goal = null; b.post = false; w.say(a, k === "run" ? "flee" : k === "burn" ? "burn" : "gather", true); return true; };
-  if (near) return false;
+  if (near) return false; rise(a); b.habit = undefined;
   if (D.loud > 2 && keeper(w, a)) { const q = D.proofs.find((o) => o.k === "ledger")!; return go("burn", v3(q.x, a.y, q.z), 40); }
   if (b.nerve < 0.5 && D.loud > 1 && w.rng.chance(0.4)) { const l = [...EXITS].sort((x, y) => away(w, y) - away(w, x)); return go("run", l[0], 60); }
   if (w.rng.chance(0.35)) { const l = w.actors.filter((o) => o !== a && o.brain && w.able(o) && !o.brain.job && w.roomOf(o) !== w.roomOf(a) && Math.abs(o.y - a.y) < 1); if (l.length) { const o = w.rng.pick(l), i = w.nav.near(o.brain!.home.x, o.brain!.home.y, o.brain!.home.z, 3); if (i >= 0) return go("join", v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]), 16); } }
