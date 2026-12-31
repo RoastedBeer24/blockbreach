@@ -29,11 +29,13 @@ export function command(w: World, c: Cmd): boolean {
   if (c.k === "cuff") { const a = near(w.actors[c.id])[0]; if (a.order?.k === "cuff") return false; a.order = { k: "cuff", id: c.id, back: a.order ?? { k: "follow" }, t: 0 }; w.say(a, "yes", true); return true; }
   if (c.k === "snipe") { if (w.actors[c.id].grab < 0) return false; leave(w, l); for (const a of l) if (a.order?.k !== "snipe") a.order = { k: "snipe", id: c.id, back: { k: "follow" }, t: 0, w: 9, p: null }; w.say(l[0], "snipe", true); return true; }
   // 문: 붙고, 열고, 들어간다
-  const d = w.sp.doors[c.door], who = near(d.def); leave(w, l);
-  const side = w.sp.side(d, who[0].x, who[0].z), room = beyond(w, d, side), only = c.k === "stack";
-  const g: Breach = { door: d, side, ids: who.map((a) => a.id), how: only ? "open" : c.how, hold: only || (c.k === "door" && c.hold), stage: "stack", t: 0, room, tries: 0 };
-  const slots = stackSlots(w, d, side, who.length);
-  who.forEach((a, i) => { const p = slots[Math.min(i, slots.length - 1)] ?? v3(a.x, a.y, a.z); a.order = { k: "stack", p, yaw: yawTo(p.x, p.z, d.def.x, d.def.z), g }; });
+  const d = w.sp.doors[c.door]; leave(w, l);
+  const side = ownSide(w, d, w.me), room = beyond(w, d, side), only = c.k === "stack";
+  const g: Breach = { door: d, side, ids: [], how: only ? "open" : c.how, hold: only || (c.k === "door" && c.hold), stage: "stack", t: 0, room, tries: 0 };
+  const slots = stackSlots(w, d, side, l.length), who: Actor[] = []; for (const p of slots) { const q = l.filter((a) => !who.includes(a)).sort((a, b) => dist3(a, p) - dist3(b, p))[0]; if (q) who.push(q); } if (!who.length) { w.say(l[0], "cant", true); return false; } // 자리마다 가까운 사람을 세워 서로 엇갈리지 않게 한다
+  for (const a of l) if (!who.includes(a)) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw };
+  g.ids = who.map((a) => a.id);
+  who.forEach((a, i) => { const p = slots[i]; a.order = { k: "stack", p, yaw: yawTo(p.x, p.z, d.def.x, d.def.z), g }; });
   w.squad.groups.push(g); w.say(who[0], "stack", true);
   return true;
 }
@@ -44,17 +46,26 @@ function spread(w: World, p: V3, n: number): V3[] {
 }
 /** 문 너머의 방. */
 export function beyond(w: World, d: Door, side: number): number { const k = -side * 0.7; return d.def.axis === "x" ? w.sp.room(d.def.x, d.def.y, d.def.z + k) : w.sp.room(d.def.x - k, d.def.y, d.def.z); }
-/** 문틀 양옆의 벽에 붙는 자리. */
-function stackSlots(w: World, d: Door, side: number, n: number): V3[] {
-  const o: V3[] = [];
+/** 길을 따라간 거리와 지나는 방들. 닫힌 문은 지나지 못하는 것으로 본다. */
+function reach(w: World, a: V3, b: V3, no = -1): { len: number; rooms: Set<number> } | null {
+  const p = w.nav.path(a, b, (i) => { const q = w.sp.doors[i]; return i !== no && (Math.abs(q.to) > 0.5 || q.broken) ? 0 : -1; }); if (!p) return null; const rooms = new Set<number>(); let len = 0, o: V3 = a;
+  for (const q of p) { const L = dist3(o, q), n = Math.max(1, Math.ceil(L / 0.4)); for (let k = 1; k <= n; k++) rooms.add(w.sp.room(o.x + ((q.x - o.x) * k) / n, o.y + ((q.y - o.y) * k) / n, o.z + ((q.z - o.z) * k) / n)); len += L; o = q; } return { len, rooms };
+}
+/** 내가 문의 어느 쪽에 서 있는가. 문이 놓인 선의 좌우가 아니라, 어느 쪽 공간에 있거나 더 가까이 이어지는지로 정한다. */
+export function ownSide(w: World, d: Door, p: V3): number {
+  const plain = w.sp.side(d, p.x, p.z) || 1, r = w.sp.room(p.x, p.y, p.z), A = beyond(w, d, -1), B = beyond(w, d, 1); if (A !== B) { if (r === A) return 1; if (r === B) return -1; }
+  const at = (s: number): V3 | null => { const [x, z] = d.def.axis === "x" ? [d.def.x, d.def.z + s * 0.75] : [d.def.x - s * 0.75, d.def.z], k = w.nav.near(x, d.def.y, z, 1); return k < 0 ? null : v3(w.nav.x[k], w.nav.y[k], w.nav.z[k]); }, len = (s: number) => { const q = at(s); return (q && reach(w, p, q, d.i)?.len) ?? 1e9; }, a = len(1), b = len(-1); return a === b ? plain : a < b ? 1 : -1;
+}
+/** 문 앞에 붙는 자리: 우리가 선 쪽의 같은 공간에서만, 문 앞에서 보이는 데로 고른다. 자리가 모자라면 모자란 채로 준다. */
+export function stackSlots(w: World, d: Door, side: number, n: number): V3[] {
+  const o: V3[] = [], ax = d.def.axis === "x", here = beyond(w, d, -side), front = ax ? v3(d.def.x, d.def.y + 1, d.def.z + side * 0.45) : v3(d.def.x - side * 0.45, d.def.y + 1, d.def.z);
+  const ok = (p: V3, gap: number) => Math.abs(p.y - d.def.y) < 0.5 && w.sp.side(d, p.x, p.z) === side && w.sp.room(p.x, p.y, p.z) === here && o.every((q) => dist2(p, q) >= gap) && w.sp.clear(front, v3(p.x, p.y + 1, p.z));
   for (let i = 0; i < 12 && o.length < n; i++) {
-    const s = i % 2 ? -1 : 1, along = s * (0.8 + Math.floor(i / 2) * 0.62), off = side * 0.5, [x, z] = d.def.axis === "x" ? [d.def.x + along, d.def.z + off] : [d.def.x - off, d.def.z + along];
-    const k = w.nav.near(x, d.def.y, z, 1); if (k < 0) continue;
-    const p = v3(w.nav.x[k], w.nav.y[k], w.nav.z[k]); if (Math.abs(p.y - d.def.y) > 0.5 || w.sp.side(d, p.x, p.z) !== side || o.some((q) => dist2(p, q) < 0.5) || dist2(p, { x, z }) > 0.35) continue;
-    o.push(p);
+    const s = i % 2 ? -1 : 1, along = s * (0.8 + Math.floor(i / 2) * 0.62), off = side * 0.5, [x, z] = ax ? [d.def.x + along, d.def.z + off] : [d.def.x - off, d.def.z + along];
+    const k = w.nav.near(x, d.def.y, z, 1); if (k < 0) continue; const p = v3(w.nav.x[k], w.nav.y[k], w.nav.z[k]); if (dist2(p, { x, z }) <= 0.35 && ok(p, 0.5)) o.push(p);
   }
-  // 자리가 모자라면 문에서 가까운 아무 데나
-  for (let i = 0; i < 80 && o.length < n; i++) { const a = i * 0.7, r = 1.1 + i * 0.03, k = w.nav.near(d.def.x + Math.cos(a) * r, d.def.y, d.def.z + Math.sin(a) * r, 1); if (k < 0) continue; const p = v3(w.nav.x[k], w.nav.y[k], w.nav.z[k]); if (w.sp.side(d, p.x, p.z) === side && dist2(p, d.def) > 0.75 && o.every((q) => dist2(p, q) > 0.5) && w.sp.clear(v3(p.x, p.y + 1, p.z), v3(d.def.x + (p.x - d.def.x) * 0.3, d.def.y + 1, d.def.z + (p.z - d.def.z) * 0.3))) o.push(p); }
+  // 모자라면 문 정면을 비켜 가까운 데부터, 그래도 모자라면 좁혀 선다
+  for (const [gap, off] of [[0.55, 0.42], [0.42, 0]] as const) { if (o.length >= n) break; const l: { p: V3; s: number }[] = []; for (let i = 0; i < w.nav.x.length; i++) { const p = v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]), D = dist2(p, d.def), lat = Math.abs(ax ? p.x - d.def.x : p.z - d.def.z); if (D > 4 || D < 0.6 || lat < off || !ok(p, 0)) continue; l.push({ p, s: D - lat * 0.4 }); } l.sort((a, b) => a.s - b.s); for (const q of l) { if (o.length >= n) break; if (o.every((r) => dist2(q.p, r) >= gap)) o.push(q.p); } }
   return o;
 }
 /** 방의 구석들: 문에서 떨어지고 서로도 떨어진 자리. 앞의 둘은 들어서자마자의 양쪽 구석이다. */
@@ -73,7 +84,7 @@ export function stepSquad(w: World): void {
   for (const g of w.squad.groups) {
     const l = g.ids.map((i) => w.actors[i]).filter((a) => a.hp > 0), d = g.door; g.t += DT; if (!l.length) { g.stage = "done"; continue; }
     const next = (s: Breach["stage"]) => { g.stage = s; g.t = 0; }, lead = l[0], open = Math.abs(d.to) > 0.5 || d.broken;
-    if (g.stage === "stack") { const at = l.every((a) => a.order?.k === "stack" && dist2(a, a.order.p) < 0.5); if ((at && g.t > 0.4) || g.t > 9) { next("ready"); if (g.hold) w.say(lead, "ready", true); } }
+    if (g.stage === "stack") { const at = l.every((a) => a.order?.k === "stack" && dist2(a, a.order.p) < 0.5); if ((at && g.t > 0.4) || (g.t > 9 && l.some((a) => dist2(a, d.def) < 2.2 && Math.abs(a.y - d.def.y) < 1 && w.sp.room(a.x, a.y, a.z) === beyond(w, d, -g.side))) || g.t > 40) { next("ready"); if (g.hold) w.say(lead, "ready", true); } }
     else if (g.stage === "ready") { if (!g.hold) { next("act"); w.say(lead, open ? "enter" : g.how === "ram" ? "ram" : "open", true); } }
     else if (g.stage === "act") {
       if (!open && g.how === "ram" && lead.order?.k === "stack") {
@@ -112,7 +123,8 @@ export function calmAt(w: World, p: Actor): boolean {
 function tend(w: World): void {
   const S = w.squad, idle = w.cops().filter((a) => a !== w.me && (a.order?.k === "follow" || a.order?.k === "hold") && a.reload <= 0 && a.pain <= 0 && (S.mem.get(a.id)?.target ?? -1) < 0); if (!idle.length) return;
   const at = (b: Actor) => w.actors.some((c) => c.order?.k === "cuff" && c.order.id === b.id) || (w.hold.k === "cuff" && w.hold.id === b.id), l = w.actors.filter((b) => w.canCuff(b) && !at(b) && (b.side === "sus" || (b.civ?.k ?? "freeze") === "freeze") && dist3(b, w.me) < 11 && calmAt(w, b)).sort((p, q) => (p.side === "sus" ? 0 : 1) - (q.side === "sus" ? 0 : 1));
-  const near = (a: Actor, b: Actor) => Math.abs(a.y - b.y) < 1 && dist2(a, b) < 8 && (w.roomOf(a) === w.roomOf(b) || w.sp.clear(w.eye(a), w.chest(b))); let free = [...idle], room = Math.max(1, idle.length - 1);
+  // 이미 들어가 본 방이고, 열린 길로 가깝게 이어질 때만 나선다. 창 너머로 보인다고 뛰어들지 않는다
+  const near = (a: Actor, b: Actor) => { if (Math.abs(a.y - b.y) >= 1 || dist2(a, b) >= 8 || (w.roomOf(b) >= 0 && !S.seen.has(w.roomOf(b)))) return false; const r = reach(w, a, b); return !!r && r.len < 10 && [...r.rooms].every((q) => q < 0 || S.seen.has(q)); }; let free = [...idle], room = Math.max(1, idle.length - 1);
   for (const b of l) {
     if (room <= 0) break; const c = free.filter((a) => near(a, b)).sort((p, q) => dist2(p, b) - dist2(q, b)); if (!c.length) continue; const a = c[0]; a.order = { k: "cuff", id: b.id, back: a.order!, t: 0 }; w.say(a, b.side === "sus" ? "bind" : "care", true); free = free.filter((q) => q !== a); room--;
     const g = b.side === "sus" ? c.find((q) => q !== a) : null, m = g && S.mem.get(g.id); if (g && m) { m.watch = yawTo(g.x, g.z, b.x, b.z); m.watchT = w.t + 4; } // 묶는 동안 다른 한 명이 겨누고 지켜본다
@@ -153,7 +165,7 @@ export function stepOfficer(w: World, a: Actor): void {
   const g = w.gunOf(a); if (!busy && g && g.load < 9 && g.id !== "r870") w.startReload(a); else if (!busy && g?.id === "r870" && g.load < 3) w.startReload(a);
   switch (o.k) {
     case "mend": { // 앉아서 붕대를 감는다. 적이 보이면 위에서 싸움이 먼저 돌아간다
-      w.halt(a); a.aiming = false; a.crouch = damp(a.crouch, 1, 6, DT); a.pitch = damp(a.pitch, -0.6, 4, DT); if (T || !calmAt(w, a)) { a.order = o.back; return; } o.t += DT; if (o.t > 3) { a.kits--; a.bleed = a.leak = 0; a.legs *= 0.4; a.arms *= 0.4; a.hp = Math.min(100, a.hp + 30); a.order = o.back; } return;
+      w.halt(a); a.aiming = false; a.crouch = damp(a.crouch, 1, 6, DT); a.pitch = damp(a.pitch, -0.2, 4, DT); if (T || !calmAt(w, a)) { a.order = o.back; return; } o.t += DT; if (o.t > 3) { a.kits--; a.bleed = a.leak = 0; a.legs *= 0.4; a.arms *= 0.4; a.hp = Math.min(100, a.hp + 30); a.order = o.back; } return;
     }
     case "follow": {
       const mates = w.actors.filter((b) => b.side === "cop" && b !== w.me && b.hp > 0 && b.order?.k === "follow"), i = mates.indexOf(a), me = w.me;

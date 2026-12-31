@@ -13,7 +13,7 @@ import type { Act } from "./render/view";
 import { GUNS, type GunId } from "./sim/arms";
 import { clamp, dist3, fwd, rayBox, v3, wrap, yawTo } from "./sim/math";
 import { clean, hidden } from "./sim/parts";
-import { beyond, command, picked, type Cmd } from "./sim/squad";
+import { beyond, command, ownSide, picked, type Cmd } from "./sim/squad";
 import { tension } from "./sim/hostage";
 import { DRINKS } from "./art/model/drinks";
 import { DT, IDLE, stat, World, type Input } from "./sim/world";
@@ -93,7 +93,7 @@ function aimed(): Aim | null {
 const ready = (door: number) => w.squad.groups.find((g) => g.door.i === door && (g.stage === "ready" || g.stage === "stack") && g.hold);
 function order(c: Cmd, label: string, at?: { x: number; y: number; z: number }): void { if (command(w, c)) { snd.small("order"); if (at) hud.mark(at, label); } else snd.small("empty", { gain: 0.4 }); }
 const doorAt = (i: number) => { const d = w.sp.doors[i].def; return { x: d.x, y: d.y + 1.3, z: d.z }; };
-const room = (i: number) => { const d = w.sp.doors[i], r = beyond(w, d, w.sp.side(d, w.me.x, w.me.z)); return w.roomName(r); };
+const room = (i: number) => { const d = w.sp.doors[i], r = beyond(w, d, ownSide(w, d, w.me)); return w.roomName(r); };
 function quick(a: Aim | null): { label: string; run: () => void } | null {
   if (!a) return null; if (a.k === "cuff") { const b = w.actors[a.id]; return { label: b.side === "sus" ? "체포해" : "민간인을 보호해", run: () => order({ k: "cuff", id: a.id }, "체포", w.chest(b)) }; }
   if (a.k === "snipe") return { label: "틈이 나면 쏴", run: () => order({ k: "snipe", id: a.id }, "저격", w.eye(w.actors[a.id])) };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { KIT } from "../src/sim/arms";
-import { command } from "../src/sim/squad";
-import { v3 } from "../src/sim/math";
+import { KIT, type Kit } from "../src/sim/arms";
+import { mend } from "../src/ui/settings";
+import { command, ownSide } from "../src/sim/squad";
 import { wears } from "../src/render/wear";
 import { IDLE, World } from "../src/sim/world";
 
@@ -26,4 +26,14 @@ describe("입은 것", () => {
   });
   it("본부에서 갈아입으면 몸에 반영된다", () => { const w = new World("hq", { ...KIT }, 1); w.equip({ ...KIT, vest: "none", helmet: false }); expect([w.me.vest, w.me.helm]).toEqual(["none", false]); w.equip({ ...KIT, vest: "soft", helmet: true }); expect([w.me.vest, w.me.helm]).toEqual(["soft", true]); });
 });
-void v3;
+describe("저장된 장비", () => {
+  it("모르는 값은 처음 것으로 되돌린다", () => { const k = mend({ main: "zzz", ammo: "9jhp", sideAmmo: "x", vest: "gold", helmet: true, bangs: "x", mates: 99, parts: {}, aux: "?" } as unknown as Kit); expect([k.main, k.vest, k.bangs, k.mates, k.aux, k.sideAmmo]).toEqual([KIT.main, KIT.vest, KIT.bangs, KIT.mates, KIT.aux, KIT.sideAmmo]); });
+});
+describe("문과 창", () => {
+  const cops = (w: World) => w.actors.filter((a) => a.side === "cop"), clean = (s = 1) => { const w = new World("house", { ...KIT }, s); w.god = true; for (const q of w.actors) if (q.side !== "cop") { q.hp = 0; q.pose = "dead"; } return w; };
+  it("창 너머로 보이는 민간인에게 멋대로 달려가지 않는다", () => { for (let s = 1; s <= 6; s++) { const w = clean(s), c = w.actors.find((a) => a.side === "civ")!; cops(w).forEach((q, i) => Object.assign(q, { x: 13 + (i % 3) * 0.7, y: 0, z: 13.8 + (i > 2 ? 0.7 : 0) })); w.trail.length = 0; Object.assign(c, { x: 13.6, y: 0, z: 10.4, pose: "cower", hp: 100 }); run(w, 10); expect(cops(w).every((a) => w.roomOf(a) < 0)).toBe(true); expect(c.safe).toBe(false); } });
+  it("모든 문의 양쪽에서, 붙는 자리는 내가 선 쪽의 같은 공간이다", () => {
+    const names = new World("house", KIT, 1).sp.doors; let n = 0; for (const D of names) for (const sd of [1, -1]) { const w = clean(), d = w.sp.doors[D.i], ax = d.def.axis === "x", k = w.nav.near(d.def.x + (ax ? 0 : -sd * 1), d.def.y, d.def.z + (ax ? sd * 1 : 0), 1); if (k < 0) continue; const here = w.sp.room(w.nav.x[k], w.nav.y[k], w.nav.z[k]); cops(w).forEach((q) => Object.assign(q, { x: w.nav.x[k], y: w.nav.y[k], z: w.nav.z[k] })); expect(ownSide(w, d, w.me)).toBe(sd); command(w, { k: "stack", door: d.i }); const l = cops(w).filter((a) => a.order?.k === "stack").map((a) => (a.order as { p: { x: number; y: number; z: number } }).p); expect(l.length, d.def.name).toBeGreaterThan(0); for (const p of l) expect(w.sp.room(p.x, p.y, p.z), d.def.name).toBe(here); n += l.length; } expect(n).toBeGreaterThan(80);
+  });
+  it("출발점에서 어느 바깥문에 붙으라 해도 집 밖으로 돌아가 붙는다", () => { for (const nm of ["현관문", "차고 옆문", "뒷문"]) { const w = clean(), d = w.sp.doors.find((q) => q.def.name === nm)!; run(w, 1); command(w, { k: "stack", door: d.i }); const rooms = new Set<number>(); run(w, 22, () => cops(w).forEach((a) => rooms.add(w.roomOf(a)))); expect([...rooms], nm).toEqual([-1]); expect(w.squad.groups[0]?.stage, nm).toBe("ready"); } });
+});
