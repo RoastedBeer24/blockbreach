@@ -127,7 +127,7 @@ export class Level {
   }
   private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private big = new THREE.Box3();
   update(cam: THREE.PerspectiveCamera, power: number): void {
-    for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-d.to * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else D.pivot.rotation.set(0, d.base + d.open * SWING, 0); }
+    for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-(d.fallTo || d.to) * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else D.pivot.rotation.set(0, d.base + d.open * SWING, 0); }
     this.sp.glass.forEach((g, i) => { const u = (this.panes[i].material as THREE.ShaderMaterial).uniforms; u.uBroken.value = g.broken ? 1 : 0; g.hits.forEach((h, k) => (u.uHits.value as THREE.Vector3[])[k]?.set(h.u, h.v, 1)); });
     if (this.glow) this.glow.uniforms.uTint.value.w = 1; shared.uPower.value = power;
     // 지금 있는 방에서 열린 구멍을 따라 퍼져 나간다
@@ -136,7 +136,7 @@ export class Level {
     const inside = this.map.def.mass.slice(0, this.map.def.mass.length).some(({ b }) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < b.y1), q: number[] = [];
     if (here < 0 && inside) { for (const l of this.links) if (this.big.copy(l.box).expandByScalar(0.35).containsPoint(p)) { q.push(l.a, l.b); } } else q.push(here);
     for (const r of q) s.add(r);
-    while (q.length) { const r = q.pop()!; if (r === -1 && (inside || here >= 0)) continue; for (const l of this.links) { if (l.a !== r && l.b !== r) continue; const o = l.a === r ? l.b : l.a; if (s.has(o)) continue; if (l.door >= 0 && Math.abs(this.sp.doors[l.door].open) < 0.004) continue; if (!this.fr.intersectsBox(l.box) && !this.big.copy(l.box).expandByScalar(0.6).containsPoint(p)) continue; s.add(o); q.push(o); } }
+    while (q.length) { const r = q.pop()!; if (r === -1 && (inside || here >= 0)) continue; for (const l of this.links) { if (l.a !== r && l.b !== r) continue; const o = l.a === r ? l.b : l.a; if (s.has(o)) continue; if (l.door >= 0 && Math.abs(this.sp.doors[l.door].open) < 0.004 && !this.sp.doors[l.door].holed) continue; if (!this.fr.intersectsBox(l.box) && !this.big.copy(l.box).expandByScalar(0.6).containsPoint(p)) continue; s.add(o); q.push(o); } }
     for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); for (const m of c.meshes) m.visible = v; }
     this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });
   }

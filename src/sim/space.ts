@@ -6,7 +6,7 @@ import { DOORS } from "./arms";
 import { box, clamp, rayBox, type Box, type V3 } from "./math";
 
 export const SWING = 1.75;
-export interface Door { /** 이때까지는 AI가 열지 않는다 */ rest?: number; i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
+export interface Door { /** 이때까지는 AI가 열지 않는다 */ rest?: number; i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 구멍이 나서 너머가 보인다 */ holed?: boolean; /** 경첩 셋의 남은 힘 */ hinge: number[]; /** 떨어질 때 넘어가는 쪽 */ fallTo: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
 export const CELL_U = 6, CELL_V = 13;
 export interface Hit { t: number; out: number; x: number; y: number; z: number; n: V3; stuff: Stuff; solid?: Solid; door?: Door; glass?: number }
 const N: V3[] = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];
@@ -26,7 +26,7 @@ export class Space {
     s.forEach((b, i) => { for (let x = Math.floor(b.x0); x <= Math.floor(b.x1); x++) for (let z = Math.floor(b.z0); z <= Math.floor(b.z1); z++) { const k = this.key(x, z), l = this.bins.get(k); if (l) l.push(i); else this.bins.set(k, [i]); } });
     this.doors = map.def.doors.map((def, i) => {
       const w = def.w ?? DOOR_W, h = def.h ?? DOOR_H;
-      return { i, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, hp: 100, area: carveDoor(def), tried: false, cells: new Float32Array(CELL_U * CELL_V).fill(DOORS[def.model].panel), lock: DOORS[def.model].lock, fallen: false };
+      return { i, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, hp: 100, area: carveDoor(def), tried: false, cells: new Float32Array(CELL_U * CELL_V).fill(DOORS[def.model].panel), lock: DOORS[def.model].lock, hinge: [1, 1, 1].map(() => (def.model === "door_steel" ? 26 : def.model === "door_front" || def.model === "door_back" ? 20 : 13)), fallTo: 0, fallen: false };
     });
     this.glass = map.glass.map((b) => ({ b, broken: false, hits: [] }));
   }
@@ -45,6 +45,8 @@ export class Space {
   }
   /** 문짝 위의 자리: 경첩에서 u, 바닥에서 v (미터). */
   onDoor(d: Door, p: V3): { u: number; v: number } { const [u] = this.local(d, p.x, p.z); return { u, v: p.y - d.def.y }; }
+  /** 빛살이 문짝의 판을 지나는 자리 (구멍이 났어도). */
+  onLeaf(d: Door, o: V3, r: V3, max: number): V3 | null { if (d.broken) return null; const [x, z] = this.local(d, o.x, o.z), a = d.base + d.open * SWING, c = Math.cos(a), s = Math.sin(a), h = rayBox(x, o.y - d.def.y, z, r.x * c - r.z * s, r.y, r.x * s + r.z * c, box(0.01, 0.01, -0.024, d.w - 0.01, d.h - 0.01, 0.024), max); return h && h[2] >= 0 ? { x: o.x + r.x * h[0], y: o.y + r.y * h[0], z: o.z + r.z * h[0] } : null; }
   cell(d: Door, u: number, v: number): number { return u < 0 || v < 0 || u >= d.w || v >= d.h ? -1 : Math.floor((v / d.h) * CELL_V) * CELL_U + Math.floor((u / d.w) * CELL_U); }
   /** 문짝이 뻗은 끝. s는 연 정도 (-1..1). */
   leaf(d: Door, s = d.open): { x: number; z: number } { const a = d.base + s * SWING; return { x: d.hx + Math.cos(a) * d.w, z: d.hz - Math.sin(a) * d.w }; }

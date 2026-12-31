@@ -122,5 +122,7 @@ export const houseMap: MapDef = {
     { x: 16.4, z: 7.4, y: 0, room: "living" }, { x: 17.1, z: 5.3, y: 0, room: "kitchen" }, { x: 5.4, z: 2.2, y: 0, room: "study" }, { x: 16.3, z: 7.0, y: F2, room: "master" }, { x: 12.2, z: 5.4, y: F2, room: "bed2" }, { x: 15.7, z: 1.0, y: F2, room: "bath" }, { x: 2.6, z: 2.2, y: F2, room: "kid" }, { x: 7.4, z: 10.4, y: F2, room: "closet" }, { x: 2.2, z: 10.1, y: F2, room: "play" },
   ],
   sky: 0.32,
+  // 첫 임무이자 튜토리얼이다. 적이 적고 굼뜨다
+  tune: { sus: [3, 5], heavy: 0.4, vest: 0.5, hostage: 0.35, ease: 1 },
   uses: [{ k: "power", label: "차단기", x: 5.9, y: 1.5, z: 8.9, r: 0.55 }, { k: "van", label: "본부로 복귀", x: 6.6, y: 1.2, z: 18.6, r: 2.9 }],
 };

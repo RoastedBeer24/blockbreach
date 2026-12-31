@@ -27,6 +27,8 @@ export interface MapDef {
   sus: Spot[];
   civ: Spot[];
   sky: number;
+  /** 임무의 세기: 용의자 수, 소총수가 나올 확률, 그가 방탄조끼를 입을 확률, 인질극 확률, 쉬움 0..1 */
+  tune?: { sus: [number, number]; heavy: number; vest: number; hostage: number; ease: number };
   /** 걸거나 눕혀 둔 총과 장비. rot은 도 (YXZ). */
   show?: { m: string; x: number; y: number; z: number; rot: [number, number, number] }[];
   /** 다가가서 쓰는 자리. */
