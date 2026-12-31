@@ -7,7 +7,7 @@ import { blowOf, BLOWS, GUNS, type GunId } from "../sim/arms";
 import { clamp, damp } from "../sim/math";
 import type { Actor, World } from "../sim/world";
 import { CURL, layHand, mixCurl, wrist, type Curl, type Hold } from "./hands";
-import { waterMaterial } from "./canteen";
+import { cupWater } from "./canteen";
 import { modelMaterial, viewTurn } from "./material";
 import { geometry, loadModel, textureOf, type Model } from "./models";
 
@@ -49,7 +49,7 @@ const RIG: Record<string, Rig> = (() => {
 })();
 for (const r of Object.values(RIG)) if (r.wet && !r.dry) r.dry = r.wet;
 /** 총을 내리고 손으로 하는 일. */
-export interface Act { k: "toss" | "cuff" | "bandage" | "scope" | "wedge" | "kick" | "door" | "drink" | "card" | "none"; t: number; /** 든 것 */ item?: string; left?: number; /** 0..1 따는 중 */ pop?: number }
+export interface Act { k: "toss" | "cuff" | "bandage" | "scope" | "wedge" | "kick" | "door" | "drink" | "card" | "reach" | "none"; t: number; /** 손을 뻗을 곳 (세계의 행렬) */ at?: THREE.Matrix4; /** 든 것 */ item?: string; left?: number; /** 0..1 따는 중 */ pop?: number }
 const TOOL: Partial<Record<Act["k"], string>> = { toss: "flashbang", cuff: "cuffs", bandage: "cat", scope: "scope", wedge: "wedge", kick: "boot", card: "card" };
 const HEIGHT: Record<string, [number, number]> = Object.fromEntries([["cup", [7.6, 3]], ...DRINKS.map((d) => [`drink_${d.id}`, [SIZE[d.kind].h, SIZE[d.kind].r]])]) as Record<string, [number, number]>;
 
@@ -65,7 +65,7 @@ export class ViewModel {
   }
   private async part(name: string): Promise<Part> { const model = await loadModel(name), mat = modelMaterial(textureOf(model), model.bones.length, { view: true, rim: 0.04 }), mesh = new THREE.Mesh(geometry(model), mat); mesh.frustumCulled = false; mesh.visible = false; this.scene.add(mesh); return { model, mat, mesh, mats: mat.uniforms.uB.value as THREE.Matrix4[] }; }
   async load(): Promise<void> { this.hands = await this.part("hands"); for (const g of Object.keys(RIG)) this.guns.set(g, await this.part(g)); for (const g of [...Object.values(TOOL), "cup", ...DRINKS.map((d) => `drink_${d.id}`)]) this.tools.set(g, await this.part(g)); this.pool.renderOrder = 8; this.pool.visible = false; this.scene.add(this.pool); }
-  private pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), waterMaterial({ color: [0.52, 0.76, 0.9], alpha: 0.6 }));
+  private pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), cupWater());
   fired(t: number, id: string, ads: number): void { this.shot = t; const k = RIG[id]?.kick; if (!k) return; const q = 1 - ads * 0.45, r = Math.random() - 0.5; this.rec.vz += k.z * 44 * (1 - ads * 0.2); this.rec.vu += k.up * 34 * q; this.rec.vr += (r * 2 + 0.35) * k.roll * 30 * q; this.rec.vx += r * k.x * 60 * q; }
   /** 총을 돌려 살펴본다. */
   look(): void { if (this.inspect < 0) this.inspect = 0; }
@@ -139,12 +139,26 @@ export class ViewModel {
     if (act.k === "toss") { // 핀을 뽑고, 뒤로 당겼다가, 앞으로 뿌린다
       const pin = seg(t, 0.02, 0.2) * (1 - seg(t, 0.28, 0.36)), k = seg(t, 0.24, 0.42), f = seg(t, 0.46, 0.56), u = seg(t, 0.68, 0.95), x = 13 + 9 * k - 17 * f + 8 * u, y = -19 + 13 * k + 1 * f - 34 * u, z = -44 + 13 * k - 24 * f + 20 * u, tx = 8 + 44 * k - 96 * f; const B = at(x, y, z, tx, 0, -14 + 20 * f); put(B); if (tool) { tool.mesh.visible = t < 0.51; if (t > 0.2) this.set(tool, "pin", M.makeScale(1e-5, 1e-5, 1e-5), B); }
       HR = { m: B.clone().multiply(wrist({ at: [3.6, 0.2, 7], f: [-0.3, 0, -0.95], p: [-0.92, 0, 0.3] })), c: mixCurl({ ...CURL.hook, index: [0, 58, 62, 30], thumb: [36, 4, 60, 26, 16] }, CURL.flat, f) }; HL = cam([-7 + 11 * pin, -30 + 14 * pin + (t > 0.2 ? 3 : 0), -36], [0.8, 0.3, -0.5], [0.4, -0.2, -0.9], CURL.pinch); er = [30, -40, 6];
-    } else if (act.k === "drink") { // 오른손에 들고, 기울여 마신다. 캔은 먼저 왼손으로 딴다
-      const [h, r] = HEIGHT[act.item!] ?? [12, 3.3], left = act.left ?? 1, up = seg(t, 0, 0.3) * (1 - seg(t, 0.72, 1)), pop = act.pop ?? 0, o = Math.sin(clamp(pop) * Math.PI), sw = Math.sin(this.idle * 1.4) * 0.25, B = at(11 - 9.6 * up - 6 * o, -21 + sw + 9 * up + 4 * o - Math.abs(Math.sin(ph)) * 0.5 * mv, -42 + 11 * up + 1 * o, 6 + (44 + 40 * (1 - left)) * up, -8, 8 - 8 * up); put(B); if (tool) { this.set(tool, "open", pop > 0.5 || t > 0 || left < 1 || act.pop === undefined ? M.identity() : NONE, B); this.set(tool, "cap", act.item === "drink_gatorace" && (pop > 0.55 || t > 0 || left < 1) ? NONE : M.identity(), B); }
-      HR = { m: B.clone().multiply(wrist({ at: [r + 0.6, h * 0.46, 7.4], f: [-0.34, 0, -0.94], p: [-0.92, 0, 0.36] })), c: mixCurl({ ...CURL.hook, index: [2, 42, 48, 26], middle: [0, 44, 50, 26], ring: [0, 46, 52, 28], pinky: [-2, 50, 54, 30], thumb: [34, 22, 34, 12, 8] }, CURL.flat, 0.1) }; er = [32, -44, 2];
-      HL = o > 0.02 ? { m: B.clone().multiply(wrist({ at: [-10.4 + 1.8 * o, h + 2.6 - 1.2 * o, 3.4], f: [0.9, -0.1, -0.42], p: [0.05, -0.98, 0.16] })), c: CURL.pinch } : cam([-24, -52, -30], [0.2, 0, -1], [0, -1, 0], CURL.flat);
-      if (act.item === "cup" && left > 0.04) { const y = 0.6 + 5.8 * left, tilt = B.clone(); this.pool.visible = true; const P0 = V(0, y * 0.01, 0).applyMatrix4(tilt); this.pool.position.copy(P0); this.pool.quaternion.setFromRotationMatrix(view.matrixWorldInverse).normalize(); this.pool.scale.setScalar((0.0226 + 0.00147 * y) * (1 - 0.35 * up)); (this.pool.material as THREE.ShaderMaterial).uniforms.uT.value += dt; (this.pool.material as THREE.ShaderMaterial).uniforms.uStir.value = 0.2 + up * 0.6; (this.pool.material as THREE.ShaderMaterial).uniforms.uLevel.value = -1; }
-    } else if (act.k === "card") { const k = seg(t, 0, 0.45) * (1 - seg(t, 0.75, 1)), B = at(17 - 5.5 * k, -34 + 27 * k, -44 - 16 * k, -8, 8, 4); put(B); HR = { m: B.clone().multiply(wrist({ at: [6.2, -5.6, 6.8], f: [-0.42, 0.6, -0.68], p: [-0.7, -0.05, -0.7] })), c: CURL.pinch }; HL = cam([-24, -52, -30], [0.2, 0, -1], [0, -1, 0], CURL.flat); er = [32, -44, 2];
+    } else if (act.k === "drink" || act.k === "reach") { // 오른손으로 집어 들고, 입에 대고 기울여 마신다. 캔은 먼저 왼손으로 딴다
+      const [h, r] = HEIGHT[act.item!] ?? [12, 3.3], cup = act.item === "cup", left = act.left ?? 1, rc = act.k === "reach", s = rc ? 0 : t, up = seg(s, 0, 0.32) * (1 - seg(s, 0.74, 1)), pop = act.pop ?? 1, o = rc || pop <= 0 || pop >= 1 ? 0 : Math.sin(clamp(pop) * Math.PI) ** 0.5, sw = Math.sin(this.idle * 1.4) * 0.2, walk = Math.abs(Math.sin(ph)) * 0.6 * mv;
+      const rest = cup ? at(8.5, -15.2 + sw - walk, -31, 24, -6, 2) : at(10.5 - 5 * o, -19.5 + sw - walk + 1.5 * o, -36 - 9 * o, 8 + 8 * o, -10, 5);
+      // 입에 댄 자리: 주둥이가 입술에 닿고, 남은 양이 적을수록 바닥이 더 들린다
+      const tip = cup ? 40 + 62 * (1 - left) : 72 + 62 * (1 - left), f1 = tip * RAD, lip = V(1.4, -10.6, -14), low0 = r * 0.72, mouth = at(lip.x, lip.y - h * Math.cos(f1) + low0 * Math.sin(f1), lip.z - h * Math.sin(f1) - low0 * Math.cos(f1), tip, 0, 0);
+      const blend = (x: THREE.Matrix4, y: THREE.Matrix4, k: number) => mix({ m: x, c: CURL.flat }, { m: y, c: CURL.flat }, k).m; let B = blend(rest, mouth, up);
+      const q = r + 1.35, hold = (y: number) => ({ at: [q * 0.92 + 2.16, y, -q * 0.36 + 5.5], f: [-0.36, 0, -0.92], p: [-0.92, 0, 0.36] }), grip: Curl = r > 3.1 ? { index: [3, 34, 44, 30], middle: [0, 34, 46, 32], ring: [0, 36, 48, 34], pinky: [-3, 38, 50, 36], thumb: [30, 18, 30, 26, 22] } : { index: [3, 42, 52, 36], middle: [0, 42, 54, 38], ring: [0, 44, 56, 40], pinky: [-3, 46, 58, 42], thumb: [30, 18, 30, 34, 28] };
+      let hand = { m: B.clone().multiply(wrist(hold(h * 0.44))), c: grip }; if (tool) tool.mesh.visible = true;
+      if (rc && act.at) { // 손을 뻗어 감싸 쥐고 당겨 온다
+        const W = act.at.clone().premultiply(view.matrixWorldInverse), k = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((view as THREE.PerspectiveCamera).fov * Math.PI) / 360), P0 = V(), Q0 = new THREE.Quaternion(), S0 = V(); W.decompose(P0, Q0, S0); P0.z /= k; const T0 = new THREE.Matrix4().compose(P0, Q0, V(1, 1, 1)), go = seg(t, 0, 0.42), back = seg(t, 0.55, 1); B = blend(T0, rest, back); const there = { m: B.clone().multiply(wrist(hold(h * 0.44))), c: mixCurl(CURL.flat, grip, seg(t, 0.38, 0.52)) }, from = cam([20, -36, -30], [-0.2, 0.3, -0.93], [-0.9, 0, 0.2], CURL.flat); hand = go < 1 ? mix(from, there, go) : there; if (tool) tool.mesh.visible = t > 0.5;
+      }
+      put(B); if (tool) { const opened = rc ? cup : pop > 0.55; this.set(tool, "open", opened && act.item !== "drink_gatorace" ? M.identity() : NONE, B); this.set(tool, "cap", act.item === "drink_gatorace" && opened ? NONE : M.identity(), B); }
+      HR = hand; er = [30, -46, 0]; HL = o > 0 ? { m: B.clone().multiply(wrist({ at: [-9.6, h + 3.4 - 1.2 * Math.sin(clamp(pop) * Math.PI * 2), 5.2], f: [0.8, -0.36, -0.48], p: [0.32, -0.62, 0.72] })), c: CURL.pinch } : cam([-24, -52, -30], [0.2, 0, -1], [0, -1, 0], CURL.flat);
+      if (cup && left > 0.02 && tool?.mesh.visible) { // 수면: 세계의 위쪽에 수직인 판. 기울면 낮은 쪽 가장자리까지만 찬다
+        const U = V(0, 1, 0).transformDirection(view.matrixWorldInverse), O = V().setFromMatrixPosition(B), Y = V(0, 1, 0).transformDirection(B), uy = Math.max(0.12, U.dot(Y)), lvl = 0.6 + 6 * left, side = Math.sqrt(Math.max(0, 1 - uy * uy)), d = Math.min((lvl / 100) * uy, 0.074 * uy - 0.033 * side), P1 = O.addScaledVector(Y, Math.max(0.004, d / uy)); this.pool.visible = true; this.pool.position.copy(P1); this.pool.quaternion.setFromUnitVectors(V(0, 1, 0), U); this.pool.scale.setScalar(0.09);
+        const w2 = (this.pool.material as THREE.ShaderMaterial).uniforms; w2.uT.value += dt; w2.uStir.value = clamp(0.15 + mv * 0.5 + up * 0.7); (w2.uInv.value as THREE.Matrix4).copy(B).invert();
+      }
+    } else if (act.k === "card") { // 카드를 단말기에 댄다
+      const k = seg(t, 0, 0.42) * (1 - seg(t, 0.74, 1)), rest = at(17, -36, -44, -8, 8, 4); let B = rest; if (act.at) { const W = act.at.clone().premultiply(view.matrixWorldInverse), z = Math.tan((this.cam.fov * Math.PI) / 360) / Math.tan(((view as THREE.PerspectiveCamera).fov * Math.PI) / 360), P0 = V().setFromMatrixPosition(W); B = mix({ m: rest, c: CURL.flat }, { m: at(P0.x * 100 + 1.5, P0.y * 100 - 2.2, (P0.z / z) * 100 + 2.2, 0, 0, 0), c: CURL.flat }, k).m; } put(B);
+      HR = { m: B.clone().multiply(wrist({ at: [8.6, -4.4, 6.4], f: [-0.62, 0.5, -0.6], p: [-0.5, 0.25, -0.82] })), c: CURL.pinch }; HL = cam([-24, -52, -30], [0.2, 0, -1], [0, -1, 0], CURL.flat); er = [32, -44, 2];
     } else if (act.k === "cuff") { const q = Math.sin(t * Math.PI * 4) * 0.5 + 0.5, side = t < 0.5 ? 1 : -1, B = at(1 + side * 5, -14 - q * 2, -48 - q * 6, -12, side * 14, 20 * side); put(B); if (tool) this.set(tool, "far", M.makeTranslation(0, 0, 0), B); HR = { m: B.clone().multiply(wrist({ at: [6.4, -1, 1.4], f: [-0.5, 0.1, -0.86], p: [-0.86, -0.1, -0.5] })), c: CURL.pinch }; HL = { m: B.clone().multiply(wrist({ at: [-8.4, -3, -6], f: [0.7, 0.2, -0.7], p: [0.7, 0.1, 0.7] })), c: mixCurl(CURL.pinch, CURL.hook, q) }; }
     else if (act.k === "bandage") { // 왼팔에 지혈대를 감고 막대를 돌린다
       const inn = seg(t, 0, 0.14) * (1 - seg(t, 0.93, 1)), W = cam([2 - 4 * (1 - inn), -15 - 26 * (1 - inn), -58], [0.86, 0.32, -0.4], [-0.2, -0.5, -0.85], CURL.fist); HL = W; el = [-38, -30, -54]; const E = V(-0.38, -0.3, -0.54), P0 = V().setFromMatrixPosition(W.m), D = E.clone().sub(P0).normalize(), X = V().crossVectors(V(0, 1, 0), D).normalize(), Y = V().crossVectors(D, X), B = new THREE.Matrix4().makeBasis(X, Y, D).setPosition(P0.addScaledVector(D, 0.13)); B.scale(V(1.22, 1.22, 1)); put(B); const tw = seg(t, 0.36, 0.9) * Math.PI * 5; if (tool) this.set(tool, "rod", new THREE.Matrix4().makeTranslation(0, 0.056, 0).multiply(new THREE.Matrix4().makeRotationY(tw)).multiply(M.makeTranslation(0, -0.056, 0)), B); const o = Math.sin(tw) * 2.2, u = Math.cos(tw) * 2.2, up = seg(t, 0.2, 0.34) * (1 - seg(t, 0.92, 1)); HR = { m: B.clone().multiply(wrist({ at: [4 + o * 0.7, 13.6 + 16 * (1 - up), 1.6 + u], f: [-0.35 + o * 0.06, -0.86, -0.3], p: [-0.5, 0.2, -0.8] })), c: CURL.pinch }; er = [44, -22, -50];

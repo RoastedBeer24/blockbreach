@@ -68,7 +68,7 @@ export function builder() {
   };
   /** Aimpoint Micro T-2. y는 조준축, z는 가운데. base는 레일의 윗면. */
   const t2 = (y: number, z: number, base: number) => {
-    const a = M.alu, d = M.aluDark; ring("body", "z", 0, y, 1.18, 1.62, z - 3.1, z + 3.1, a); ring("body", "z", 0, y, 1.12, 1.82, z - 3.5, z - 2.7, d); ring("body", "z", 0, y, 1.12, 1.76, z + 2.8, z + 3.4, d);
+    const a = M.alu, d = M.aluDark; ring("body", "z", 0, y, 1.27, 1.6, z - 3.1, z + 3.1, a); ring("body", "z", 0, y, 1.22, 1.72, z - 3.5, z - 2.7, d); ring("body", "z", 0, y, 1.22, 1.7, z + 2.8, z + 3.4, d);
     add("body", [-1.35, y - 2.05, z - 2.1], [1.35, y - 1.5, z + 2.1], a); add("body", [-1.05, base + 0.55, z - 1.9], [1.05, y - 2.0, z + 1.7], mat(G.alu, { v: 0.42, g: 0.3 }, (t, p) => (Math.abs(t.nx) > 0.5 && p.side > 0.7 && p.v > 0.4 && p.top > 0.3 ? -0.5 : 0))); add("body", [-1.3, base - 0.55, z - 2.3], [1.3, base + 0.6, z + 2.1], a);
     tube("body", "y", 0, z - 0.4, 0.74, y + 1.55, y + 2.3, d); add("body", [-0.1, y + 2.28, z - 0.95], [0.1, y + 2.34, z + 0.15], M.hole); tube("body", "x", y, z + 0.1, 1.02, 1.55, 2.65, d); tube("body", "x", y, z + 0.1, 0.8, 2.62, 2.85, a); add("body", [2.83, y - 0.12, z - 0.5], [2.9, y + 0.12, z + 0.7], M.hole);
     tube("body", "x", base + 0.05, z - 1.3, 0.34, 1.3, 1.95, M.steel); tube("body", "x", base + 0.05, z + 1.1, 0.34, 1.3, 1.95, M.steel); add("body", [-1.72, y - 0.5, z - 0.5], [-1.6, y + 0.4, z + 1.8], mat(G.alu, { v: 0.4 }, engrave([{ s: "T-2", side: -1, z: z - 0.2, y: y + 0.3, k: 0.13 }])));

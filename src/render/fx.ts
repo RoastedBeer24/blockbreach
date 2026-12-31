@@ -60,8 +60,8 @@ export class FxLayer {
   onCase: ((p: V3) => void) | null = null;
   private M = new THREE.Matrix4(); private Qt = new THREE.Quaternion();
   constructor() {
-    const mk = (root: THREE.Group, n: number, view: boolean) => Array.from({ length: n }, (): Live => { const mat = spriteMaterial(view), m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.visible = false; m.renderOrder = 10; root.add(m); return { m, mat, s: null as unknown as Sheet, t: 0, roll: 0, on: false }; });
-    this.pool = mk(this.root, 64, false); this.vpool = mk(this.viewRoot, 4, true);
+    const mk = (root: THREE.Group, n: number) => Array.from({ length: n }, (): Live => { const mat = spriteMaterial(), m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.visible = false; m.renderOrder = 10; root.add(m); return { m, mat, s: null as unknown as Sheet, t: 0, roll: 0, on: false }; });
+    this.pool = mk(this.root, 64); this.vpool = mk(this.viewRoot, 4);
     // 총알 자국: 벽에서 살짝 띄운 판. 가운데가 검고 둘레가 깨져 있다
     const px = new Uint8Array(12 * 12 * 4); for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const d = Math.hypot(x - 5.5, y - 5.5) + ((x * 7 + y * 13) % 5) * 0.28, o = (y * 12 + x) * 4, c = d < 2.4 ? 14 : d < 3.6 ? 52 : 150; px.set([c, c, c * 0.95, d < 3.6 ? 255 : d < 5 ? 150 : 0], o); }
     const tx = new THREE.DataTexture(px, 12, 12, THREE.RGBAFormat); tx.magFilter = THREE.NearestFilter; tx.needsUpdate = true;
