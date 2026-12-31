@@ -197,7 +197,7 @@ function post(w: World, a: Actor, m: { sector?: number; secT?: number; watch?: n
 }
 /** 사선에 우리 편이나 민간인이 있는가. */
 function lined(w: World, a: Actor, T: Actor): boolean {
-  const L = dist2(a, T), d = fwd(yawTo(a.x, a.z, T.x, T.z));
-  return w.actors.some((b) => { if (b === a || b === T || b.hp <= 0 || (b.side === "sus" && !b.safe)) return false; const x = b.x - a.x, z = b.z - a.z, t = x * d.x + z * d.z; return t > 0.2 && t < L && Math.abs(x * d.z - z * d.x) < 0.33 && Math.abs(b.y - a.y) < 1.4; });
+  const L = dist2(a, T), d = fwd(yawTo(a.x, a.z, T.x, T.z)), c = w.chest(T);
+  return w.actors.some((b) => { if (b === a || b === T || b.hp <= 0 || (b.side === "sus" && !b.safe)) return false; const x = b.x - a.x, z = b.z - a.z, t = x * d.x + z * d.z; const off = Math.abs(x * d.z - z * d.x); if (t <= 0.2 || Math.abs(b.y - a.y) >= 1.4) return false; if (t < L) return off < 0.33; return b.side === "civ" && t < L + 4 && off < 0.3 + (t - L) * 0.04 && w.sp.clear(c, w.chest(b)); }); // 표적을 지나간 총알이 닿을 민간인도 본다
 }
 void clamp;

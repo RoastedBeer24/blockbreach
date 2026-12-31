@@ -26,7 +26,7 @@ export function buildShell(map: MapDef): Shell {
   const X = uniq(boxes.flatMap((b) => [b.x0, b.x1])), Y = uniq(boxes.flatMap((b) => [b.y0, b.y1])), Z = uniq(boxes.flatMap((b) => [b.z0, b.z1]));
   const nx = X.length - 1, ny = Y.length - 1, nz = Z.length - 1, at = (i: number, j: number, k: number) => (j * nz + k) * nx + i;
   const cell = new Int16Array(nx * ny * nz), tint = new Int16Array(nx * ny * nz);
-  const mats: { mat: string | null; stuff: Stuff; walk: boolean }[] = [];
+  const mats: { mat: string | null; stuff: Stuff; walk: boolean; /** 문턱: 밟는 바닥만 다른 재질 */ sill?: string }[] = [];
   const idx = (l: number[], v: number) => { let a = 0, b = l.length - 1; while (a < b) { const m = (a + b) >> 1; if (l[m] < v - 1e-5) a = m + 1; else b = m; } return a; };
   const fill = (b: Box, v: number, t = 0) => {
     const i0 = idx(X, b.x0), i1 = idx(X, b.x1), j0 = idx(Y, b.y0), j1 = idx(Y, b.y1), k0 = idx(Z, b.z0), k1 = idx(Z, b.z1);
@@ -37,9 +37,8 @@ export function buildShell(map: MapDef): Shell {
   for (const m of map.mass) fill(m.b, mat(m.mat, m.stuff, true));
   // 안쪽 벽(바깥 덩어리의 속)은 석고, 바깥 껍데기는 덩어리의 재질. 벽의 두께로 가린다
   rooms.forEach((r) => fill(r.b, -(r.i + 1)));
-  const TRIM = 1;
   map.carve.forEach((c) => { const m = mat(c.mat, "wood", true); fill(c.b, -200, m); });
-  doors.forEach((b) => fill(b, -200, TRIM ? mat("trim", "wood", true) : 0));
+  doors.forEach((b) => { const t = mat("trim", "wood", true); mats[t - 1].sill = map.id === "hq" ? "concrete" : "stair"; fill(b, -200, t); });
   wins.forEach((b) => fill(b, -200, mat("trim", "wood", true)));
   for (const e of map.extras) if (!e.ghost) fill(e.b, mat(e.mat, e.stuff, e.walk ?? false));
   const isExtra = new Set<number>();
@@ -69,7 +68,7 @@ export function buildShell(map: MapDef): Shell {
             const m = mats[v - 1], room = o === -200 || o === 0 ? -1 : -o - 1;
             let name = m.mat ?? "", base = 0;
             if (isExtra.has(v) || isGround(v)) base = isExtra.has(v) ? 0 : 0;
-            else if (o === -200) name = mats[tintAt(q) - 1].mat!;
+            else if (o === -200) { const t = mats[tintAt(q) - 1]; name = axis === 1 && sign > 0 && t.sill ? t.sill : t.mat!; }
             else if (room >= 0) {
               const r = map.rooms[room];
               name = axis === 1 ? (sign > 0 ? r.floor : r.ceil) : r.wall; base = r.y;

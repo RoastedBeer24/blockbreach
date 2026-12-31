@@ -5,7 +5,7 @@ import type { PropDef } from "../maps/types";
 import { clamp, damp } from "../sim/math";
 import { Bottle } from "./bottle";
 import { modelMaterial } from "./material";
-import { geometry, loadModel, textureOf } from "./models";
+import { discard, geometry, loadModel, textureOf } from "./models";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ease = (k: number) => k * k * (3 - 2 * k);
 /** 물. uLevel 위의 점은 수면으로 눌러 내리고, 저으면(uStir) 출렁인다. 방울은 옆면을 따라 오른다. */
@@ -100,5 +100,5 @@ export class Canteen {
     if (this.phase === "fall" && this.falling) { const f = this.falling, g = 3.12 * u + kind.r * 0.01; f.v -= 9.8 * dt; f.m.position.y += f.v * dt; f.m.position.z = damp(f.m.position.z, 5.66 * u, 9, dt); if (f.m.position.y < g) { f.m.position.y = g; if (f.v < -0.7) { this.onSound("thunk", this.V0.clone().add(V(0, 0.3, 0))); f.v *= -0.2; } else { this.phase = "ready"; this.vt = 0; } } const low = f.m.position.y < 6.6 * u; f.m.rotation.z = damp(f.m.rotation.z, low ? Math.PI / 2 : 0.12, low ? 13 : 4, dt); f.m.rotation.y = damp(f.m.rotation.y, 0, 5, dt); if (low) f.m.position.x = damp(f.m.position.x, -1.4 * u + kind.h * 0.005, 6, dt); }
     this.flap.rotation.x = damp(this.flap.rotation.x, this.phase === "ready" ? -1.1 : 0, 8, dt);
   }
-  dispose(): void { this.root.removeFromParent(); }
+  dispose(): void { discard(this.root); }
 }

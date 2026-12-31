@@ -21,6 +21,8 @@ const put = (m: string, x: number, z: number, turn = 0, y = 0) => P.push({ m, x,
 const lamp = (x: number, z: number, y = 0) => put("ceiling_lamp", x, z, 0, y + H);
 // ---- 거실 (9.4..17.7, 6.2..11.7)
 put("tv", 17.42, 9, 3); put("sofa", 13.6, 9, 1); put("coffee_table", 15.35, 9, 1); put("rug", 15.3, 9, 1); put("armchair", 15.4, 7, 0); put("bookshelf", 12.4, 6.42, 0); put("bookshelf", 11.35, 6.42, 0); put("plant", 17.3, 11.3); put("floor_lamp", 17.25, 6.65); put("curtain", 13.5, 11.64, 2, 0.75); put("picture_c", 9.44, 7.3, 1, 1.6); put("low_shelf", 11, 11.45, 2);
+// 방 가운데의 가구: 비어 보이지 않게, 그리고 몸을 숨길 자리가 되게
+put("low_shelf", 12.56, 9, 3); put("armchair", 15.4, 11, 2); put("coffee_table", 13.6, 8.72, 0, F2); put("laundry", 15.9, 9.9, 1, F2); put("toys", 2.6, 6.9, 0, F2);
 // ---- 부엌과 식당 (9.4..17.7, 0.3..6)
 put("counter", 13.9, 0.62); put("counter_sink", 14.92, 0.62); put("counter", 15.94, 0.62); put("stove", 16.85, 0.62); put("fridge", 17.3, 1.9, 3); put("upper_cabinet", 13.9, 0.5, 0, 1.55); put("upper_cabinet", 15.94, 0.5, 0, 1.55); put("hood", 16.86, 0.5, 0, 1.7);
 put("dining_table", 14.4, 3.9); put("chair", 13.7, 2.95); put("chair", 15.1, 2.95); put("chair", 13.7, 4.85, 2); put("chair", 15.1, 4.85, 2); put("rug_small", 11.9, 1.3); put("plant", 9.7, 0.65); put("picture_b", 17.66, 4, 3, 1.6); put("trash_can", 13.05, 0.62);

@@ -35,3 +35,12 @@ export function pixels(img: HTMLImageElement): ImageData { const c = document.cr
 const tex = new Map<string, THREE.DataTexture>();
 export function textureOf(m: Model): THREE.DataTexture { let t = tex.get(m.name); if (!t) { const d = pixels(m.img); tex.set(m.name, (t = crispTexture(d.width, d.height, d.data))); } return t; }
 export async function readPixels(url: string): Promise<ImageData> { const i = new Image(); await new Promise<void>((ok, no) => { i.onload = () => ok(); i.onerror = no; i.src = url; }); return pixels(i); }
+/** 다시 쓰지 않을 것들의 도형, 재질, 그림을 그래픽 메모리에서 지운다. 모델의 그림(textureOf)은 다음에도 쓰므로 남긴다. */
+export function discard(...roots: (THREE.Object3D | null | undefined)[]): void {
+  const keep = new Set<unknown>(tex.values()), drop = (v: unknown) => { if (v instanceof THREE.Texture && !keep.has(v)) v.dispose(); };
+  for (const r of roots) r?.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.material) return; if (!(o instanceof THREE.Sprite)) m.geometry?.dispose();
+    for (const q of Array.isArray(m.material) ? m.material : [m.material]) { if (o instanceof THREE.Sprite) { q.dispose(); continue; } const u = (q as THREE.ShaderMaterial).uniforms; if (u) for (const [k, x] of Object.entries(u)) if (k !== "tVol") drop(x.value); q.dispose(); }
+  });
+  for (const r of roots) r?.removeFromParent();
+}

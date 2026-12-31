@@ -1,4 +1,5 @@
 // 게임의 규칙. 화면도 시계도 모른다. 같은 입력과 씨앗이면 같은 결과가 나온다 (나중에 여럿이 접속할 때를 위해).
+import { bodyAt, canHaul, HAUL_SPEED, stepHaul, type Haul } from "./haul";
 import { builtMap, type Built } from "../maps";
 import type { Spot } from "../maps/types";
 import { AMMO, blowOf, BLOWS, DOORS, GUNS, HARD, HOLLOW, KIT, VESTS, ZONE, type AmmoId, type Blow, type GunId, type Kit, type VestId, type Zone } from "./arms";
@@ -26,7 +27,7 @@ export interface Actor {
   hp: number; bleed: number; vest: VestId; plate: number; helmet: number; pose: Pose; stun: number; blind: number; hit: number; hitDir: number;
   guns: (GunState | null)[]; slot: number; swap: number; cool: number; reload: number; dry: boolean; ads: number; /** 어깨에 붙이고 가늠자 없이 겨눈 정도 */ pt: number; kickP: number; kickY: number; bloom: number; lastShot: number; torch: boolean; /** 켜 둔 레이저: 보이는 것, 적외선 */ laser: "" | "vis" | "ir"; /** 야간투시경을 내려 썼다 */ nv: boolean; run: boolean; aiming: boolean;
   threat: number; warned: number; cuffer: number; busy: number; safe: boolean; dist: number; talkT: number; deadT: number; fall: number; hands: number; /** 앉은 자리 */ seat: Seat | null; /** 쓰러진 몸 */ rag: Rag | null; /** 아파하는 남은 시간과 자리와 세기 0..1 */ pain: number; painZone: Zone; painK: number; painT: number; /** 이번 한 방에 받은 힘과 피해 */ jolt: number; bite: number; /** 휘두르기 시작한 뒤의 시간. 음수면 쉬는 중 */ swing: number; /** 총 대신 든 것 */ tool: string; /** 붙잡고 있는 사람 */ grab: number; /** 나를 붙잡은 사람 */ held: number;
-  /** 뛰어올라 땅에서 떨어져 있다 */ air?: boolean; climb: Climb | null; /** 다친 다리와 팔 (0..1). 다리는 걸음을, 팔은 조준을 늦춘다 */ legs: number; arms: number; /** 흘리는 피 */ leak: number; /** 키 (1이 기준) */ size: number; /** 문가에서 비켜 앉을 자리 */ aside?: V3; /** 저항하지 못하는데 맞았다 */ wronged?: boolean;
+  /** 뛰어올라 땅에서 떨어져 있다 */ air?: boolean; climb: Climb | null; /** 다친 다리와 팔 (0..1). 다리는 걸음을, 팔은 조준을 늦춘다 */ legs: number; arms: number; /** 흘리는 피 */ leak: number; /** 키 (1이 기준) */ size: number; /** 문가에서 비켜 앉을 자리 */ aside?: V3; /** 저항하지 못하는데 맞았다 */ wronged?: boolean; /** 저항을 그만둔 때 */ quitT?: number; /** 우리 편의 한 방에 이미 맞은 때 (산탄은 한 방에 여러 알) */ shotT?: number;
   /** 민간인: 하려는 일과 갈 곳 */ civ?: { k: "freeze" | "bolt" | "run"; to: V3 | null; t: number; told: boolean; brave: number }; brain?: Brain; order?: Order; nav: { path: Step[]; i: number; gx: number; gy: number; gz: number; t: number; stuck: number; fail: boolean; /** 얼마나 나아갔는지 재는 자리와 때 */ ax: number; az: number; at: number };
   eye?: { x: number; y: number; z: number };
 }
@@ -57,7 +58,7 @@ const SIZE: Record<string, number> = { officer: 0.98, officer_b: 1, officer_c: 0
 export class World {
   readonly map: Built; readonly sp: Space; readonly nav: Nav; readonly rng: Rng;
   t = 0; actors: Actor[] = []; me: Actor; ev: Ev[] = []; bangs: Bang[] = []; power = true; squad: Squad; stats: Stats = { shots: 0, hits: 0, kills: 0, bad: 0, arrests: 0, downs: 0, civSafe: 0, civHurt: 0, civDead: 0, mates: 0, time: 0, bangs: 0, friendly: 0, freed: 0 };
-  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; bangsLeft: number; kits = 2; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { return !this.gunOf(this.me)?.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pathT = -1; god = false;
+  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; bangsLeft: number; kits = 2; /** 어깨에 멘 사람 */ haul: Haul | null = null; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { return !this.gunOf(this.me)?.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pathT = -1; god = false;
   targets: { x: number; z: number; up: number; hit: number }[] = [];
   hold = { k: "", id: -1, t: 0, need: 1 }; /** 계단의 자리들 */ private steps: V3[] = []; /** 임무의 쉬움 0..1: 용의자가 늦게 알아채고 덜 맞힌다 */ ease = 0;
 
@@ -147,7 +148,7 @@ export class World {
       if (d.locked) { this.ev.push({ t: "door", door: d.i, how: "locked", p }); this.noise(p, 3, by); return false; }
       if (d.wedged) { this.ev.push({ t: "door", door: d.i, how: "locked", p }); return false; }
       // 밀어서 여는 것이 먼저다. 저쪽에 가구나 쓰러진 사람이 걸리면 당겨서 연다
-      const free = (q: number) => this.sp.swings(d, q) && !this.actors.some((a) => a !== by && (a.pose !== "stand" || a.hp <= 0) && Math.abs(a.y - d.def.y) < 1 && this.sp.side(d, a.x, a.z) === -q && dist2(a, d.def) < 0.95), want = how === "pull" ? -side : side, s = Math.abs(d.open) > 0.05 ? Math.sign(d.open) : free(want) || !free(-want) ? want : -want;
+      const free = (q: number) => this.sp.swings(d, q) && !this.actors.some((a) => a !== by && a.id !== this.haul?.id && (a.pose !== "stand" || a.hp <= 0) && Math.abs(a.y - d.def.y) < 1 && this.sp.side(d, a.x, a.z) === -q && dist2(a, d.def) < 0.95), want = how === "pull" ? -side : side, s = Math.abs(d.open) > 0.05 ? Math.sign(d.open) : free(want) || !free(-want) ? want : -want;
       d.to = s * (how === "peek" ? 0.2 : 1); d.speed = how === "peek" ? 0.7 : 2.4;
       this.ev.push({ t: "door", door: d.i, how: how === "pull" ? "open" : how, p }); this.noise(p, how === "peek" ? 1.6 : 4.5, by);
       return true;
@@ -164,7 +165,7 @@ export class World {
     for (const d of this.sp.doors) {
       if (d.broken || Math.abs(d.open) < 0.02) continue; const moving = d.open !== d.to;
       for (const a of this.actors) {
-        if (a.climb || Math.abs(a.y - d.def.y) > 1 || Math.abs(a.x - d.def.x) > 1.6 || Math.abs(a.z - d.def.z) > 1.6) continue; const lie = a.hp <= 0, q = this.sp.toLeaf(d, a.x, a.z), R = 0.23; if (q.l >= R || q.k < 0.12) continue;
+        if (a.climb || a.id === this.haul?.id || Math.abs(a.y - d.def.y) > 1 || Math.abs(a.x - d.def.x) > 1.6 || Math.abs(a.z - d.def.z) > 1.6) continue; const lie = a.hp <= 0, q = this.sp.toLeaf(d, a.x, a.z), R = 0.23; if (q.l >= R || q.k < 0.12) continue;
         if (lie) continue;
          const l = q.l || 0.01, nx = (a.x - q.x) / l, nz = (a.z - q.z) / l, x = a.x, z = a.z; this.sp.walk(a, nx * (R - q.l) * 0.6, nz * (R - q.l) * 0.6, a === this.me ? 0.22 : 0.17, 1.6, 0); if (moving && d.speed < 6 && Math.hypot(a.x - x, a.z - z) < 0.002) d.open -= Math.sign(d.to - d.open) * d.speed * DT;
       }
@@ -344,20 +345,22 @@ export class World {
     if (b === this.me && this.god) dmg = 0;
     if (blunt) dmg = Math.min(dmg, Math.max(0, b.hp - 5)); // 때려서 죽이지는 않는다
     const was = b.pose, hostile = this.t - b.threat < 3.5 || this.t - b.warned < 6;
-    const helpless = b.side === "sus" && (was === "hands" || was === "kneel" || was === "cuffed" || was === "down");
+    const helpless = b.side === "sus" && (was === "hands" || was === "kneel" || was === "cuffed" || was === "down") && this.t - (b.quitT ?? -9) > 0.45, again = b.shotT === this.t; // 막 그만둔 사람에게 이미 날아간 총알은 탓하지 않는다
+    if (was === "down" && this.t === b.deadT && ammo === "buck") return; // 같은 한 방의 나머지 알갱이
     b.hp -= dmg; b.bite += dmg; b.hit = 1; b.hitDir = Math.atan2(-d.x, -d.z); if (dmg > 14 && b.side === "cop") b.bleed = Math.min(3, b.bleed + 0.8);
     this.ev.push({ t: "body", id: b.id, p, d, armor, zone, front, dmg }); if (dmg > 9) b.leak = Math.min(1, b.leak + dmg / 90); if (zone === "leg") b.legs = Math.min(1, b.legs + dmg / 45); if (zone === "arm") b.arms = Math.min(1, b.arms + dmg / 40);
     if (b === this.me) { this.ev.push({ t: "hurt", dir: wrap(Math.atan2(d.x, d.z) - b.yaw), dmg, armor }); b.kickP += 0.03; b.kickY += (this.rng.next() - 0.5) * 0.05; }
     if (b.brain) { b.brain.press += dmg / 90; if (b.pose !== "stand" && was !== "down") { b.brain.fake = false; } hearSuspect(this, b, a, 99, a); }
-    if (b.side === "civ" && a.side === "cop") { this.stats.civHurt++; this.ev.push({ t: "ui", k: "note", text: A.pen || ammo === "buck" ? "민간인이 총에 맞았다" : "민간인을 다치게 했다" }); }
+    if (a.side === "cop") b.shotT = this.t;
+    if (b.side === "civ" && a.side === "cop" && !again) { this.stats.civHurt++; this.ev.push({ t: "ui", k: "note", text: A.pen || ammo === "buck" ? "민간인이 총에 맞았다" : "민간인을 다치게 했다" }); }
     if (a.side === "cop" && !b.wronged && (helpless || (b.side === "sus" && !hostile && b.hp <= 0))) { b.wronged = true; this.stats.bad++; this.ev.push({ t: "ui", k: "note", text: helpless ? A.pen ? "저항하지 못하는 용의자를 쏘았다" : "저항하지 못하는 용의자를 쳤다" : "경고 없이 공격했다" }); }
-    if (a === this.me && b.side === "cop" && b !== a) { this.stats.friendly++; this.ev.push({ t: "ui", k: "note", text: "동료를 쏘았다" }); }
+    if (a === this.me && b.side === "cop" && b !== a && !again) { this.stats.friendly++; this.ev.push({ t: "ui", k: "note", text: "동료를 쏘았다" }); }
     if (b.hp <= 0) this.drop(b, zone, d);
   }
   private drop(b: Actor, zone: Zone, d: V3): void {
-    const g = this.gunOf(b), first = b.pose !== "down"; if (b.side === "sus" && b.pose === "cuffed") this.stats.arrests--; if (b.side === "sus" && !first) { this.stats.downs--; this.stats.kills++; } b.climb = null;
+    const g = this.gunOf(b), first = b.pose !== "down", was = b.pose; if (b.side === "sus" && b.pose === "cuffed") this.stats.arrests--; if (b.side === "sus" && !first) { this.stats.downs--; this.stats.kills++; } b.climb = null;
     const low = b.pose === "kneel" || b.pose === "cuffed" || b.pose === "cower"; b.pose = b === this.me || zone === "head" || b.hp < -35 || !first || this.rng.chance(0.5) ? "dead" : "down";
-    b.hp = 0; b.deadT = this.t; b.pain = 0; b.fall = Math.abs(wrap(Math.atan2(-d.x, -d.z) - b.yaw)) > 1.6 ? 0 : 1; b.aiming = false; b.stun = 0; if (b !== this.me && !b.rag) b.rag = makeRag(this.sp, b, low ? 1 : 0);
+    const tied = b.pose === "dead" ? !!b.rag?.tied : b.rag?.tied || was === "cuffed"; if (first) b.quitT = this.t; b.hp = 0; b.deadT = this.t; b.pain = 0; b.fall = Math.abs(wrap(Math.atan2(-d.x, -d.z) - b.yaw)) > 1.6 ? 0 : 1; b.aiming = false; b.stun = 0; if (b !== this.me && !b.rag) b.rag = makeRag(this.sp, b, low ? 1 : 0); if (b.rag && tied) b.rag.tied = true;
     if (g && b !== this.me && first) { this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(b, 0.5), yaw: b.yaw + 0.7 }); b.guns = [null, null, null]; }
     if (b.side === "sus" && first) { if (b.pose === "dead") this.stats.kills++; else this.stats.downs++; b.safe = true; for (const o of this.actors) if (o.brain && this.able(o) && this.sees(o, b, 3.2)) o.brain.press += 0.22; }
     if (b.side === "civ" && first) { if (!b.safe) { /* 아직 구하지 못했다 */ } this.stats.civDead++; }
@@ -402,7 +405,7 @@ export class World {
   yieldTo(a: Actor): void {
     const g = this.gunOf(a);
     if (g) this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(a, 0.5, 0), yaw: a.yaw + 1 });
-    a.guns = [null, null, null]; a.pose = "hands"; a.aiming = false; a.hands = 0; a.nav.path = []; a.vx = a.vz = 0; this.say(a, "yield", true);
+    a.guns = [null, null, null]; a.pose = "hands"; a.quitT = this.t; a.aiming = false; a.hands = 0; a.nav.path = []; a.vx = a.vz = 0; this.say(a, "yield", true);
   }
   canCuff(b: Actor): boolean { return b.hp > 0 && !b.safe && b.held < 0 && (b.side === "civ" || (b.side === "sus" && (b.pose === "hands" || b.pose === "kneel" || b.stun > 0.4))); }
   cuff(b: Actor, by: Actor): void {
@@ -425,9 +428,12 @@ export class World {
     a.seat = { x: u.x, y: u.y, z: u.z, yaw, go: 0, k: 0, up: false, x0: a.x, y0: a.y, z0: a.z, fx, fz, len: Math.max(0.35, Math.hypot(fx - a.x, fz - a.z) / 1.5) }; a.reload = 0;
   }
   /** 지금 바라보며 할 수 있는 일. */
-  focus(): { k: "door" | "cuff" | "use" | "none"; id: number; label: string } {
-    const m = this.me, e = this.eye(m), d = fwd(m.yaw, m.pitch); let best = { k: "none" as "door" | "cuff" | "use" | "none", id: -1, label: "" }, bs = 1e9;
+  focus(): { k: "door" | "cuff" | "use" | "haul" | "none"; id: number; label: string } {
+    const m = this.me, e = this.eye(m), d = fwd(m.yaw, m.pitch); let best = { k: "none" as "door" | "cuff" | "use" | "haul" | "none", id: -1, label: "" }, bs = 1e9;
     for (const b of this.actors) if (b !== m && this.canCuff(b)) { const c = this.chest(b), L = dist3(e, c); if (L > 2.1) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L; if (q > 0.72 && L - q < bs) (bs = L - q), (best = { k: "cuff", id: b.id, label: b.side === "sus" ? "수갑 채우기" : "안심시키기" }); }
+    if (best.k !== "none") return best;
+    // 묶였거나 쓰러진 사람: 바로 쳐다볼 때만. 문 앞에 누워 있어도 문을 여닫을 수 있어야 한다
+    let hs = 0.9; for (const b of this.actors) if (canHaul(this, b)) for (const c of bodyAt(b)) { const L = dist3(e, c); if (L > 2.2) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L + (m.pitch < -0.45 && Math.hypot(c.x - m.x, c.z - m.z) < 1.1 ? 0.2 : 0); /* 발밑의 몸은 내려다보기만 해도 잡힌다 */ if (q > hs) (hs = q), (best = { k: "haul", id: b.id, label: "들어 옮기기" }); }
     if (best.k !== "none") return best;
     for (const q of this.sp.doors) { const w = v3(q.def.x, q.def.y + 1.1, q.def.z), L = dist3(e, w); if (L > 2.3 || q.broken) continue; const l = Math.hypot(w.x - e.x, w.z - e.z) || 1, dot = ((w.x - e.x) * d.x + (w.z - e.z) * d.z) / (l * Math.max(0.2, Math.hypot(d.x, d.z))); if (dot > 0.62 && L < bs) (bs = L), (best = { k: "door", id: q.i, label: Math.abs(q.to) > 0.5 ? "문 닫기" : q.locked && q.tried ? "잠겨 있다" : "문 열기" }); }
     if (m.seat) return best; let top = 0;
@@ -467,14 +473,14 @@ export class World {
     this.t += DT; for (const a of this.actors) { a.px = a.x; a.py = a.y; a.pz = a.z; }
     if (this.phase === "play") this.stats.time = this.t;
     for (const d of this.sp.doors) if (!d.to && Math.abs(d.open) > 0.05 && Math.abs(d.open) < 0.8 && this.inFrame(d)) { d.to = Math.sign(d.open); d.speed = 2.4; } // 문짝이 몸에 걸리면 도로 열린다
-    this.sp.step(DT); this.shove(); this.stepMe(i); if (this.mission) stepSquad(this);
+    this.sp.step(DT); this.shove(); this.stepMe(this.haul ? { ...i, run: false, jump: false, ads: false, fire: false, lean: 0 } : i); stepHaul(this, DT); if (this.mission) stepSquad(this);
     for (const a of this.actors) {
       this.stepGun(a);
       a.hit = Math.max(0, a.hit - DT * 4); a.stun = Math.max(0, a.stun - DT); a.blind = Math.max(0, a.blind - DT); a.busy = Math.max(0, a.busy - DT);
       if (a.pose === "hands") { a.hands += DT; if (a.hands > 2.2) a.pose = "kneel"; }
       if (a.bleed > 0 && a.hp > 0) { a.hp -= a.bleed * 0.55 * DT; if (a.hp <= 0) this.drop(a, "belly", v3(0, 0, 1)); if (a !== this.me) a.bleed = Math.max(0, a.bleed - DT * 0.12); }
-      if (a === this.me) continue;
-      if (a.hp <= 0) { a.vx = a.vz = 0; if (a.rag) { if (a.pose === "down" && this.t - a.deadT < 40 && this.t > a.painT) { a.painT = this.t + this.rng.range(1.4, 4.5); if (a.rag.t > 1.2) { const i = this.rng.pick([5, 6, 9, 10, 4]) * 3; shoveRag(a.rag, v3(a.rag.p[i], a.rag.p[i + 1], a.rag.p[i + 2]), v3(this.rng.range(-1, 1), 0.4, this.rng.range(-1, 1)), 0.7); } if (this.rng.chance(0.5)) this.ev.push({ t: "say", id: a.id, text: this.rng.pick(LINES.groan), loud: false }); } if (!a.rag.asleep) { stepRag(this.sp, a.rag, DT); const c = middle(a.rag); a.x = c.x; a.z = c.z; const g = this.sp.ground(c.x, c.y - 0.1, c.z, 0.05); a.y = g > -5 ? g : c.y - 0.1; } } continue; }
+      if (a === this.me || a.id === this.haul?.id) continue;
+      if (a.hp <= 0 || a.rag) { a.vx = a.vz = 0; if (a.rag) { if (a.pose === "down" && this.t - a.deadT < 40 && this.t > a.painT) { a.painT = this.t + this.rng.range(1.4, 4.5); if (a.rag.t > 1.2) { const i = this.rng.pick([5, 6, 9, 10, 4]) * 3; shoveRag(a.rag, v3(a.rag.p[i], a.rag.p[i + 1], a.rag.p[i + 2]), v3(this.rng.range(-1, 1), 0.4, this.rng.range(-1, 1)), 0.7); } if (this.rng.chance(0.5)) this.ev.push({ t: "say", id: a.id, text: this.rng.pick(LINES.groan), loud: false }); } if (!a.rag.asleep) { stepRag(this.sp, a.rag, DT); const c = middle(a.rag); a.x = c.x; a.z = c.z; const g = this.sp.ground(c.x, c.y - 0.1, c.z, 0.05); a.y = g > -5 ? g : c.y - 0.1; } } continue; }
       if (a.pain > 0) { a.pain = Math.max(0, a.pain - DT); a.vx = damp(a.vx, 0, 5, DT); a.vz = damp(a.vz, 0, 5, DT); a.aiming = false; a.run = false; a.reload = 0; if (a.pose === "stand") a.crouch = damp(a.crouch, a.painZone === "leg" || a.painK > 0.7 ? 1 : a.painZone === "belly" ? 0.6 : 0.25, 9, DT); this.move(a); if (a.grab >= 0) carry(this, a); continue; }
       if (a.climb) { this.stepClimb(a); continue; }
       if (a.safe && a.side !== "cop" && this.yieldWay(a)) { this.move(a); continue; }
@@ -505,7 +511,7 @@ if (hop && !a.air && !this.hold.k) { const l = this.vault(i.yaw); if (l === "hig
     // 벽에 대고는 기울이지 못한다
     if (a.lean) { const e = v3(a.x, a.y + this.eyeH(a), a.z), s = Math.sign(a.lean), h = this.sp.ray(e, v3(Math.cos(a.yaw) * s, 0, -Math.sin(a.yaw) * s), 0.6); if (h) a.lean = s * Math.min(Math.abs(a.lean), Math.max(0, (h.t - 0.2) / 0.36)); }
     const safe = this.safe, wantAds = i.ads && !safe && !a.run && a.swap <= 0 && a.swing < 0 && g?.id !== "strongarm" && (a.reload <= 0 || !!G.single); a.ads = near(a.ads, wantAds && !i.point ? 1 : 0, DT / G.adsTime); a.pt = near(a.pt, wantAds && i.point ? 1 : 0, DT / (G.adsTime * 0.7)); a.aiming = a.ads > 0.5 || a.pt > 0.5; { const L = this.laserOf(a); if (a.laser && (!L || (a.laser === "ir" && L !== "both"))) a.laser = ""; }
-    const hurt = (a.hp < 35 ? 0.86 : 1) * (1 - a.legs * 0.38), sp = (a.run ? 4.5 : lerp(2.55, 1.35, Math.max(a.crouch, a.ads * 0.72, a.pt * 0.3))) * this.speedK * hurt * (a.stun > 0 ? 0.5 : 1) * (this.hold.k ? 0 : 1);
+    const hurt = (a.hp < 35 ? 0.86 : 1) * (1 - a.legs * 0.38), sp = (a.run ? 4.5 : lerp(2.55, 1.35, Math.max(a.crouch, a.ads * 0.72, a.pt * 0.3))) * (this.haul ? HAUL_SPEED : 1) * this.speedK * hurt * (a.stun > 0 ? 0.5 : 1) * (this.hold.k ? 0 : 1);
     const l = Math.hypot(i.mx, i.mz) || 1, c = Math.cos(a.yaw), s = Math.sin(a.yaw), mx = (i.mx / l) * Math.min(1, l), mz = (i.mz / l) * Math.min(1, l);
     // 무게가 실린 걸음: 떼는 데보다 서는 데가 빠르고, 뛸 때와 짐이 무거울 때는 방향이 늦게 바뀐다. 공중에서는 거의 바꾸지 못한다
     const tx = (mx * c + mz * s) * sp, tz = (-mx * s + mz * c) * sp, go = Math.hypot(tx, tz) > 0.1, grip = a.air ? 0.8 : (go ? (a.run ? 6.5 : 10) : a.run || Math.hypot(a.vx, a.vz) > 3 ? 8 : 13) * (0.55 + this.speedK * 0.5); a.vx = damp(a.vx, tx, grip, DT); a.vz = damp(a.vz, tz, grip, DT);
@@ -599,7 +605,7 @@ if (hop && !a.air && !this.hold.k) { const l = this.vault(i.yaw); if (l === "hig
   }
   /** 서로 파고들지 않게 민다. 팀원은 나에게 길을 비켜 준다. */
   private crowd(): void {
-    const l = this.actors.filter((a) => a.hp > 0 && !a.climb);
+    const l = this.actors.filter((a) => a.hp > 0 && !a.climb && a.id !== this.haul?.id);
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
       const a = l[i], b = l[j], x = b.x - a.x, z = b.z - a.z, d = Math.hypot(x, z), R = a.pose !== "stand" || b.pose !== "stand" ? 0.26 : 0.46;
       if (a.grab === b.id || b.grab === a.id) continue; if (d >= R || Math.abs(a.y - b.y) > 1.2) continue;

@@ -14,7 +14,7 @@ const S: [number, number, number, 0 | 1 | 2][] = [[0, 1], [2, 3], [0, 2], [1, 3]
 S.push([4, 2, gap(4, 2) * 0.9, 1], [4, 3, gap(4, 3) * 0.9, 1], [0, 7, 0.24, 1], [1, 8, 0.24, 1], [2, 11, 0.3, 1], [3, 12, 0.3, 1], [9, 10, 0.15, 1], [11, 12, 0.13, 1], [9, 0, 0.36, 1], [10, 1, 0.36, 1], [9, 10, 0.72, 2], [7, 2, 0.13, 1], [8, 3, 0.13, 1]);
 /** 막대의 가운데도 벽을 뚫지 않게 본다. */
 const MID: [number, number, number][] = [[0, 3, 0.1], [1, 2, 0.1], [2, 9, 0.07], [3, 10, 0.07], [9, 11, 0.055], [10, 12, 0.055], [0, 5, 0.05], [1, 6, 0.05], [5, 7, 0.045], [6, 8, 0.045]];
-export interface Rag { p: Float64Array; q: Float64Array; size: number; still: number; t: number; asleep: boolean; /** 넘어가는 쪽 */ dx: number; dz: number }
+export interface Rag { p: Float64Array; q: Float64Array; size: number; still: number; t: number; asleep: boolean; /** 넘어가는 쪽 */ dx: number; dz: number; /** 손이 등 뒤로 묶였다 */ tied?: boolean; /** 붙들린 관절과 그 자리 */ pin?: { i: number; x: number; y: number; z: number }[] }
 
 export function makeRag(sp: Space, a: { x: number; y: number; z: number; yaw: number; vx: number; vz: number; size: number; crouch: number; pose: string }, low: number): Rag {
   const c = Math.cos(a.yaw), s = Math.sin(a.yaw), p = new Float64Array(COUNT * 3), q = new Float64Array(COUNT * 3), kneel = low > 0.5, mx = a.x, my = a.y + (kneel ? 0.6 : 1) * a.size, mz = a.z;
@@ -62,19 +62,25 @@ export function stepRag(sp: Space, r: Rag, DT: number): void {
     }
     for (let n = 0; n < 7; n++) {
       for (const [a, b, L0, kind] of S) { const i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], l = Math.hypot(x, y, z) || 1e-4, L = L0 * size; if (kind === 1 && l >= L) continue; if (kind === 2 && l <= L) continue; const f = ((l - L) / l) * 0.5; p[i] += x * f; p[i + 1] += y * f; p[i + 2] += z * f; p[j] -= x * f; p[j + 1] -= y * f; p[j + 2] -= z * f; }
-      bend(p, 2, 9, 11, 1); bend(p, 3, 10, 12, 1); bend(p, 0, 5, 7, -1); bend(p, 1, 6, 8, -1);
+      if (r.tied) tie(p, size); bend(p, 2, 9, 11, 1); bend(p, 3, 10, 12, 1); bend(p, 0, 5, 7, -1); bend(p, 1, 6, 8, -1);
       for (const [a, b, R] of MID) { const i = a * 3, j = b * 3; A.x = (p[i] + p[j]) / 2; A.y = (p[i + 1] + p[j + 1]) / 2; A.z = (p[i + 2] + p[j + 2]) / 2; const x = A.x, y = A.y, z = A.z; B.x = (q[i] + q[j]) / 2; B.y = (q[i + 1] + q[j + 1]) / 2; B.z = (q[i + 2] + q[j + 2]) / 2; if (push(sp, A, R * size, B)) { p[i] += A.x - x; p[i + 1] += A.y - y; p[i + 2] += A.z - z; p[j] += A.x - x; p[j + 1] += A.y - y; p[j + 2] += A.z - z; } }
       for (let i = 0; i < COUNT; i++) {
         const j = i * 3; A.x = p[j]; A.y = p[j + 1]; A.z = p[j + 2]; B.x = q[j]; B.y = q[j + 1]; B.z = q[j + 2]; if (!push(sp, A, RAD[i] * size, B)) continue;
         // 닿은 자리는 미끄러짐을 잡는다
         p[j] = A.x; p[j + 1] = A.y; p[j + 2] = A.z; if (n === 6) { const f = 0.45; q[j] += (p[j] - q[j]) * f; q[j + 1] += (p[j + 1] - q[j + 1]) * 0.6; q[j + 2] += (p[j + 2] - q[j + 2]) * f; }
       }
+      if (r.pin) for (const { i, x, y, z } of r.pin) { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; }
     }
     for (let j = 0; j < COUNT * 3; j++) moved = Math.max(moved, Math.abs(p[j] - q[j]));
   }
   // 몸통에서 벽이나 문 너머로 나간 팔다리는 도로 당긴다
   const c = middle(r); for (let i = 4; i < COUNT; i++) { const j = i * 3, x = p[j] - c.x, y = p[j + 1] - c.y, z = p[j + 2] - c.z, l = Math.hypot(x, y, z); if (l < 0.1) continue; const h = sp.ray(c, { x: x / l, y: y / l, z: z / l }, l); if (!h || Math.abs(h.n.y) > 0.5) continue; const k = Math.max(0.05, h.t - RAD[i] * size) / l; p[j] = q[j] = c.x + x * k; p[j + 1] = q[j + 1] = c.y + y * k; p[j + 2] = q[j + 2] = c.z + z * k; }
   r.still = moved < 0.0006 && !lean ? r.still + DT : 0; if (r.still > 0.35 || r.t > 5) { r.asleep = true; q.set(p); }
+}
+/** 묶인 두 손목은 엉덩이 뒤에 모인다. */
+function tie(p: Float64Array, size: number): void {
+  const rx = p[0] - p[3] + p[6] - p[9], ry = p[1] - p[4] + p[7] - p[10], rz = p[2] - p[5] + p[8] - p[11], ux = p[0] + p[3] - p[6] - p[9], uy = p[1] + p[4] - p[7] - p[10], uz = p[2] + p[5] - p[8] - p[11]; let bx = ry * uz - rz * uy, by = rz * ux - rx * uz, bz = rx * uy - ry * ux; const l = Math.hypot(bx, by, bz) || 1, R = Math.hypot(rx, ry, rz) || 1, U = Math.hypot(ux, uy, uz) || 1; bx /= l; by /= l; bz /= l; // 뒤쪽 = 오른쪽 × 위
+  for (const [i, sd] of [[7, 0.055], [8, -0.055]] as const) { const j = i * 3, k = 0.5; p[j] += ((p[6] + p[9]) / 2 + bx * 0.2 * size + (rx / R) * sd + (ux / U) * 0.1 * size - p[j]) * k; p[j + 1] += ((p[7] + p[10]) / 2 + by * 0.2 * size + (ry / R) * sd + (uy / U) * 0.1 * size - p[j + 1]) * k; p[j + 2] += ((p[8] + p[11]) / 2 + bz * 0.2 * size + (rz / R) * sd + (uz / U) * 0.1 * size - p[j + 2]) * k; }
 }
 /** 무릎은 앞으로, 팔꿈치는 뒤로만 굽는다. */
 function bend(p: Float64Array, a: number, m: number, b: number, dir: 1 | -1): void {

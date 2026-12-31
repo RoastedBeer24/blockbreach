@@ -93,7 +93,7 @@ export class Space {
     const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z);
     return l < 0.05 || !this.ray(a, { x: x / l, y: y / l, z: z / l }, l - 0.03);
   }
-  private blocked(x: number, y: number, z: number, r: number, h: number): boolean {
+  blocked(x: number, y: number, z: number, r: number, h: number): boolean {
     let hit = false;
     this.around(x - r, z - r, x + r, z + r, (s) => { if (!hit && s.x1 > x - r && s.x0 < x + r && s.z1 > z - r && s.z0 < z + r && s.y1 > y + 0.42 && s.y0 < y + h) hit = true; });
     return hit || this.doorway(x, y, z, r);

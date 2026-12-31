@@ -10,7 +10,7 @@ import { hidden, STOCK } from "../sim/parts";
 import { CELL_U, CELL_V, SWING, type Space } from "../sim/space";
 import { charts, VOLS } from "./lightmap";
 import { glassMaterial, modelMaterial, setVolume, shared, shellMaterial } from "./material";
-import { crispTexture, geometry, loadModel, pixels, readPixels, textureOf, type Model } from "./models";
+import { crispTexture, discard, geometry, loadModel, pixels, readPixels, textureOf, type Model } from "./models";
 
 const baked = import.meta.glob("../assets/*.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
 const rgba = (d: ImageData) => new Uint8Array(d.data.buffer);
@@ -47,7 +47,7 @@ export class Level {
   private shell(mat: THREE.ShaderMaterial): void {
     const Q = this.map.shell.quads, C = charts(Q), [W, H] = C.size, by = new Map<number, number[]>();
     // 문틀과 창틀은 안팎에서 모두 보이므로 늘 그린다 (-2)
-    Q.forEach((q, i) => { const r = q.room >= 0 ? q.room : q.mat === "trim" || q.mat === "rail" ? -2 : -1; const l = by.get(r); if (l) l.push(i); else by.set(r, [i]); });
+    Q.forEach((q, i) => { const r = q.room >= 0 ? q.room : q.mat === "trim" || q.mat === "rail" || (q.mat === "stair" || (q.mat === "concrete" && this.map.def.id === "hq")) ? -2 : -1; const l = by.get(r); if (l) l.push(i); else by.set(r, [i]); });
     for (const [room, list] of by) {
       const pos: number[] = [], nor: number[] = [], uv: number[] = [], lm: number[] = [], lay: number[] = [], idx: number[] = [];
       for (const i of list) {
@@ -142,5 +142,5 @@ export class Level {
     for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); for (const m of c.meshes) m.visible = v; }
     this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });
   }
-  dispose(): void { this.root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+  dispose(): void { discard(this.root); }
 }
