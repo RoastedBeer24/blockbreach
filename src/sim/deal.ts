@@ -32,6 +32,8 @@ export function castDeal(w: World): void {
   const who = R.shuffle(["civ_woman", "civ_woman_b", "civ_man", "civ_man_b", "civ_elder"]), clerk = R.pick(D.civ.filter((s) => s.room === "lobby" || s.room === "office")), civ: Spot[] = [clerk, ...stay.map((g) => R.pick(D.civ.filter((s) => s.room === `r${g.no}` || s.room === `b${g.no}`)))], m = R.int(4, 6);
   if (m > 4) civ.push(R.pick(D.civ.filter((s) => s.room === `r${stay[0].no}` && !civ.includes(s)))); if (m > 5) civ.push(R.pick(D.civ.filter((s) => s.room === "laundry")));
   civ.forEach((s, i) => { const a = w.add({ side: "civ", model: i ? who[(i - 1) % who.length] : R.pick(["civ_man_b", "civ_woman_b"]), name: i ? "투숙객" : "야간 직원", x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) }); a.pose = i && R.chance(0.35) ? "cower" : "stand"; a.torch = false; });
+  // 때로는 투숙객 하나가 일당의 방에 붙들려 있다: 권총을 든 하나가 인질로 삼으려 든다
+  if (R.chance(T.hostage)) { const l = w.actors.filter((a) => a.brain && ["glock17", "m10"].includes(a.guns[0]!.id) && gang.some((g) => g.room === w.roomOf(a))), c = w.actors.filter((a) => a.side === "civ" && a.name === "투숙객").pop(); if (l.length && c) { const a = R.pick(l), s = D.civ.find((q) => q.room === D.rooms[w.roomOf(a)].id && !w.actors.some((o) => dist3(o, q) < 0.8)); if (s) { Object.assign(c, { x: s.x, y: s.y, z: s.z, px: s.x, py: s.y, pz: s.z, pose: "cower" }); const b = a.brain!; b.taker = true; b.rover = false; b.nerve = R.range(0.3, 0.75); } } }
   // 증거: 총기 상자 둘과 장부. 저마다 다른 방의 침대 위에 있다
   R.shuffle([...gang]).slice(0, 3).forEach((g, i) => { const p = onBed(g), y = w.sp.ground(p.x, g.y + 0.5, p.z, 0.05); deal.proofs.push({ k: i < 2 ? "crate" : "ledger", ...p, y: y > g.y ? y : g.y + 0.55, room: g.room, state: "there", by: -1 }); });
 }

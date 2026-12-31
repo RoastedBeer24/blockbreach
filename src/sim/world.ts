@@ -139,7 +139,8 @@ export class World {
   able(a: Actor): boolean { return a.pose === "stand" && a.hp > 0 && a.stun <= 0; }
   armed(a: Actor): boolean { return !!this.gunOf(a); }
   roomOf(a: { x: number; y: number; z: number }): number { return this.sp.room(a.x, a.y, a.z); }
-  roomName(r: number): string { return r < 0 ? "바깥" : this.map.def.rooms[r].name; }
+  /** 여러 층에 걸친 방(계단실)은 y를 주면 층까지 적는다. */
+  roomName(r: number, y?: number): string { const F = this.map.def.floors, q = this.map.def.rooms[r]; return r < 0 ? "바깥" : F && y !== undefined && q.h > 5 ? `${q.name} ${Math.max(1, F.filter((f) => f < y + 0.6).length)}층` : q.name; }
   inFov(a: Actor, x: number, z: number, half: number): boolean { return Math.abs(wrap(yawTo(a.x, a.z, x, z) - a.yaw)) < half; }
   sees(a: Actor, b: Actor, half = 1.1, far = 22): boolean {
     if (a.blind > 0.4 || dist2(a, b) > far || !this.inFov(a, b.x, b.z, half)) return false;
@@ -178,6 +179,7 @@ export class World {
     if (how === "close") { if (d.broken) return false; if (this.inFrame(d)) { if (by === this.me) this.ev.push({ t: "ui", k: "note", text: "문틀에 사람이 있어 닫을 수 없다" }); return false; } d.to = 0; d.speed = 2.6; this.ev.push({ t: "door", door: d.i, how: "close", p }); this.noise(p, 3.5, by); return true; }
     if (how === "open" || how === "peek" || how === "pull") {
       d.tried = true;
+      if (d.locked && by && side === d.inner) { d.locked = false; this.ev.push({ t: "door", door: d.i, how: "picked", p }); } // 안쪽에서는 손으로 잠금을 푼다
       if (d.locked) { this.ev.push({ t: "door", door: d.i, how: "locked", p }); this.noise(p, 3, by); return false; }
       if (d.wedged) { this.ev.push({ t: "door", door: d.i, how: "locked", p }); return false; }
       // 밀어서 여는 것이 먼저다. 저쪽에 가구나 쓰러진 사람이 걸리면 당겨서 연다
@@ -504,7 +506,7 @@ export class World {
     // 묶였거나 쓰러진 사람: 바로 쳐다볼 때만. 문 앞에 누워 있어도 문을 여닫을 수 있어야 한다
     let hs = 0.9; for (const b of this.actors) if (canHaul(this, b)) for (const c of bodyAt(b)) { const L = dist3(e, c); if (L > 2.2) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L + (m.pitch < -0.45 && Math.hypot(c.x - m.x, c.z - m.z) < 1.1 ? 0.2 : 0); /* 발밑의 몸은 내려다보기만 해도 잡힌다 */ if (q > hs) (hs = q), (best = { k: "haul", id: b.id, label: "들어 옮기기" }); }
     if (best.k !== "none") return best;
-    for (const q of this.sp.doors) { const w = v3(q.def.x, q.def.y + 1.1, q.def.z), L = dist3(e, w); if (L > 2.3 || q.broken) continue; const l = Math.hypot(w.x - e.x, w.z - e.z) || 1, dot = ((w.x - e.x) * d.x + (w.z - e.z) * d.z) / (l * Math.max(0.2, Math.hypot(d.x, d.z))); if (dot > 0.62 && L < bs) (bs = L), (best = { k: "door", id: q.i, label: Math.abs(q.to) > 0.5 ? "문 닫기" : q.locked && q.tried ? "잠겨 있다" : "문 열기" }); }
+    for (const q of this.sp.doors) { const w = v3(q.def.x, q.def.y + 1.1, q.def.z), L = dist3(e, w); if (L > 2.3 || q.broken) continue; const l = Math.hypot(w.x - e.x, w.z - e.z) || 1, dot = ((w.x - e.x) * d.x + (w.z - e.z) * d.z) / (l * Math.max(0.2, Math.hypot(d.x, d.z))); if (dot > 0.62 && L < bs) (bs = L), (best = { k: "door", id: q.i, label: Math.abs(q.to) > 0.5 ? "문 닫기" : q.locked && this.sp.side(q, m.x, m.z) === q.inner ? "잠금 풀고 문 열기" : q.locked && q.tried ? "잠겨 있다" : "문 열기" }); }
     if (m.seat) return best; let top = 0;
     this.map.def.uses.forEach((u, i) => { if ((u.k === "bin" && !this.carrying) || (u.k === "book" && this.deal?.known)) return; const w = v3(u.x, u.y, u.z), L = dist3(e, w); if (L > u.r + 1.3) return; const dot = ((w.x - e.x) * d.x + (w.y - e.y) * d.y + (w.z - e.z) * d.z) / L; const q = dot - (u.r > 1 ? 0.12 : 0); if (dot < (u.r > 1 ? 0.55 : 0.8) || q <= top || L > bs + 0.2) return; top = q; // 넓은 자리(탁자, 차)는 또렷이 보는 작은 것에 양보한다
       best = { k: "use", id: i, label: u.k === "light" ? (this.dark ? "불 켜기" : "불 끄기") : u.k === "power" ? (this.power ? "전기 내리기" : "전기 올리기") : u.label }; });
@@ -697,7 +699,7 @@ export class World {
         const cop = a.side === "cop", own = a.side === "sus" ? this.deal?.keys : null;
         // 열린 문짝에 걸려 있으면 밀어 닫고, 다시 열고 지난다
         if (n.stuck > 0.9) for (const D of this.sp.doors) if (!D.broken && !D.wedged && Math.abs(D.to) > 0.5 && Math.abs(D.def.y - a.y) < 1 && this.sp.toLeaf(D, a.x, a.z).l < 0.34 && !this.inFrame(D)) { D.to = 0; D.speed = 2.2; D.rest = this.t + 0.7; a.busy = 0.7; }
-        const p = this.nav.path(a, to, (d) => { const q = this.sp.doors[d]; return Math.abs(q.to) > 0.5 || q.broken ? 0 : q.wedged || (q.locked && !own?.has(d)) ? -1 : cop ? 5 : 1.5; }, undefined, cop);
+        const p = this.nav.path(a, to, (d, side) => { const q = this.sp.doors[d]; return Math.abs(q.to) > 0.5 || q.broken ? 0 : q.wedged || (q.locked && side !== q.inner && !own?.has(d)) ? -1 : cop ? 5 : 1.5; }, undefined, cop);
         n.path = p ?? []; n.fail = !p; n.i = 0; n.gx = to.x; n.gy = to.y; n.gz = to.z; n.t = this.t; n.stuck = 0;
       }
     }
