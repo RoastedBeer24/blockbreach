@@ -17,8 +17,8 @@ export interface Actor {
   id: number; side: "cop" | "sus" | "civ"; model: string; name: string; team: 0 | 1 | 2;
   x: number; y: number; z: number; vy: number; px: number; py: number; pz: number; vx: number; vz: number; yaw: number; pitch: number; lean: number; crouch: number;
   hp: number; bleed: number; vest: VestId; plate: number; helmet: number; pose: Pose; stun: number; blind: number; hit: number; hitDir: number;
-  guns: (GunState | null)[]; slot: number; swap: number; cool: number; reload: number; ads: number; kickP: number; kickY: number; bloom: number; lastShot: number; torch: boolean; run: boolean; aiming: boolean;
-  threat: number; warned: number; cuffer: number; busy: number; safe: boolean; dist: number; talkT: number; deadT: number; fall: number; hands: number;
+  guns: (GunState | null)[]; slot: number; swap: number; cool: number; reload: number; dry: boolean; ads: number; kickP: number; kickY: number; bloom: number; lastShot: number; torch: boolean; run: boolean; aiming: boolean;
+  threat: number; warned: number; cuffer: number; busy: number; safe: boolean; dist: number; talkT: number; deadT: number; fall: number; hands: number; /** 총 대신 든 것 */ tool: string;
   brain?: Brain; order?: Order; nav: { path: Step[]; i: number; gx: number; gy: number; gz: number; t: number; stuck: number; fail: boolean };
   eye?: { x: number; y: number; z: number };
 }
@@ -43,7 +43,7 @@ export const MATES = [
 export class World {
   readonly map: Built; readonly sp: Space; readonly nav: Nav; readonly rng: Rng;
   t = 0; actors: Actor[] = []; me: Actor; ev: Ev[] = []; bangs: Bang[] = []; power = true; squad: Squad; stats: Stats = { shots: 0, hits: 0, kills: 0, bad: 0, arrests: 0, downs: 0, civSafe: 0, civHurt: 0, civDead: 0, mates: 0, time: 0, bangs: 0 };
-  phase: "play" | "clear" | "fail" = "play"; bangsLeft: number; kits = 2; semi = false; mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private shoutT = -9; private pathT = -1; god = false;
+  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; bangsLeft: number; kits = 2; semi = false; mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private shoutT = -9; private pathT = -1; god = false;
   targets: { x: number; z: number; up: number; hit: number }[] = [];
   hold = { k: "", id: -1, t: 0, need: 1 };
 
@@ -76,7 +76,7 @@ export class World {
     for (let i = 0; i < m; i++) { const s = pick(cs, 1), a = this.add({ side: "civ", model: who[i], name: "민간인", x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) }); a.pose = R.chance(0.6) ? "cower" : "stand"; a.torch = false; }
   }
   add(o: { side: Actor["side"]; model: string; name: string; x: number; y: number; z: number; yaw: number }): Actor {
-    const a: Actor = { id: this.actors.length, team: 0, vy: 0, px: o.x, py: o.y, pz: o.z, vx: 0, vz: 0, pitch: 0, lean: 0, crouch: 0, hp: 100, bleed: 0, vest: "none", plate: 0, helmet: 0, pose: "stand", stun: 0, blind: 0, hit: 0, hitDir: 0, guns: [null, null, null], slot: 0, swap: 0, cool: 0, reload: 0, ads: 0, kickP: 0, kickY: 0, bloom: 0, lastShot: -9, torch: o.side === "cop", run: false, aiming: false, threat: -99, warned: -99, cuffer: -1, busy: 0, safe: false, dist: 0, talkT: -9, deadT: 0, fall: 0, hands: 0, nav: { path: [], i: 0, gx: 0, gy: -99, gz: 0, t: -9, stuck: 0, fail: false }, ...o };
+    const a: Actor = { id: this.actors.length, team: 0, vy: 0, px: o.x, py: o.y, pz: o.z, vx: 0, vz: 0, pitch: 0, lean: 0, crouch: 0, hp: 100, bleed: 0, vest: "none", plate: 0, helmet: 0, pose: "stand", stun: 0, blind: 0, hit: 0, hitDir: 0, guns: [null, null, null], slot: 0, swap: 0, cool: 0, reload: 0, dry: false, ads: 0, kickP: 0, kickY: 0, bloom: 0, lastShot: -9, torch: o.side === "cop", run: false, aiming: false, threat: -99, warned: -99, cuffer: -1, busy: 0, safe: false, dist: 0, talkT: -9, deadT: 0, fall: 0, hands: 0, tool: "", nav: { path: [], i: 0, gx: 0, gy: -99, gz: 0, t: -9, stuck: 0, fail: false }, ...o };
     const g = this.sp.ground(a.x, a.y, a.z, 0.2); if (g > -5) a.y = a.py = g;
     this.actors.push(a);
     return a;
@@ -308,7 +308,7 @@ export class World {
   startReload(a: Actor): boolean {
     const g = this.gunOf(a); if (!g || a.reload > 0 || a.swap > 0) return false;
     const G = GUNS[g.id]; if (g.load >= G.mag || !g.mags.some((m) => m > 0)) return false;
-    a.reload = G.reload * (a.side === "cop" ? 1 : 1.2); if (a === this.me) this.ev.push({ t: "ui", k: "reload" }); else if (a.side === "cop") this.say(a, "reload");
+    a.dry = g.load <= 0; a.reload = (a.dry ? G.dry ?? G.reload : G.reload) * (a.side === "cop" ? 1 : 1.2); if (a === this.me) this.ev.push({ t: "ui", k: "reload" }); else if (a.side === "cop") this.say(a, "reload");
     return true;
   }
   private stepGun(a: Actor): void {
@@ -351,7 +351,7 @@ export class World {
     a.yaw = i.yaw; a.pitch = i.pitch; a.run = i.run && i.mz < -0.3 && !i.crouch && a.ads < 0.5 && !this.hold.k; a.crouch = near(a.crouch, i.crouch ? 1 : 0, DT * 4.2); a.lean = near(a.lean, a.run ? 0 : i.lean, DT * 5.5);
     // 벽에 대고는 기울이지 못한다
     if (a.lean) { const e = v3(a.x, a.y + this.eyeH(a), a.z), s = Math.sign(a.lean), h = this.sp.ray(e, v3(Math.cos(a.yaw) * s, 0, -Math.sin(a.yaw) * s), 0.6); if (h) a.lean = s * Math.min(Math.abs(a.lean), Math.max(0, (h.t - 0.2) / 0.36)); }
-    const wantAds = i.ads && !a.run && a.swap <= 0 && (a.reload <= 0 || !!G.single); a.ads = near(a.ads, wantAds ? 1 : 0, DT / G.adsTime); a.aiming = a.ads > 0.5;
+    const safe = this.safe, wantAds = i.ads && !safe && !a.run && a.swap <= 0 && (a.reload <= 0 || !!G.single); a.ads = near(a.ads, wantAds ? 1 : 0, DT / G.adsTime); a.aiming = a.ads > 0.5;
     const hurt = a.hp < 35 ? 0.86 : 1, sp = (a.run ? 4.5 : lerp(2.55, 1.35, Math.max(a.crouch, a.ads * 0.72))) * this.speedK * hurt * (a.stun > 0 ? 0.5 : 1) * (this.hold.k ? 0 : 1);
     const l = Math.hypot(i.mx, i.mz) || 1, c = Math.cos(a.yaw), s = Math.sin(a.yaw), mx = (i.mx / l) * Math.min(1, l), mz = (i.mz / l) * Math.min(1, l);
     a.vx = damp(a.vx, (mx * c + mz * s) * sp, 13, DT); a.vz = damp(a.vz, (-mx * s + mz * c) * sp, 13, DT);
@@ -359,7 +359,8 @@ export class World {
     const last = this.trail[this.trail.length - 1]; if (!last || dist3(last, a) > 0.35) { this.trail.push(v3(a.x, a.y, a.z)); if (this.trail.length > 60) this.trail.shift(); }
     // 쏘기
     const edge = i.fire && !this.prevFire; this.prevFire = i.fire;
-    if (g && i.fire && !a.run && a.swap <= 0 && a.cool <= 0 && !this.hold.k && (edge || (G.auto && !this.semi))) {
+    if (safe && edge) this.refuse();
+    if (g && i.fire && !safe && !a.run && a.swap <= 0 && a.cool <= 0 && !this.hold.k && (edge || (G.auto && !this.semi))) {
       if (a.reload > 0 && G.single && g.load > 0) a.reload = 0;
       if (a.reload <= 0) {
         if (g.load <= 0) { if (edge) { this.ev.push({ t: "ui", k: "empty" }); if (!this.startReload(a)) this.ev.push({ t: "ui", k: "note", text: "탄약이 없다" }); } }
@@ -372,6 +373,12 @@ export class World {
       }
     }
   }
+  /** 총을 내려야 하는 곳인가. 본부에서는 사격장의 사로에서 표적 쪽을 볼 때만 쏠 수 있다. */
+  get safe(): boolean {
+    if (this.mission) return false; const a = this.me, r = this.roomOf(a);
+    return !(r >= 0 && this.map.def.rooms[r].id === "range" && a.z > 5.2 && a.z < 9 && Math.abs(wrap(a.yaw)) < 1.05);
+  }
+  private refuse(): void { if (this.t - this.warnT < 2.5) return; this.warnT = this.t; this.ev.push({ t: "ui", k: "note", text: "본부 안에서는 사격장 사로에서만 쏠 수 있다" }); }
   /** 누르고 있어야 하는 일 (수갑, 붕대). 다 되면 참. */
   holding(k: string, id: number, need: number): boolean {
     if (this.hold.k !== k || this.hold.id !== id) this.hold = { k, id, t: 0, need };

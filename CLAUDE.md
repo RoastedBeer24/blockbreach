@@ -25,6 +25,8 @@ npm run bake           # 맵, 등, 소품의 자리를 고친 뒤 빛을 다시 
 npm run shot -- house 이름 "x,y,z,방향,위아래,코드"   # 빌드한 게임을 찍는다 (records/shots)
 npm run play -- 10 1   # 봇이 임무를 끝까지 해 본다 (판 수, 첫 씨앗). 규칙이나 난이도를 고치면 돌린다
 npm run e2e            # 빌드한 게임을 진짜로 눌러 본다
+node tools/studio.mjs 이름 "m4a1:0.12,0.12"        # 모델을 게임 셰이더로 찍는다 (방향, 위아래, 배율)
+node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. eye는 눈의 자리, 숫자는 돌려 보기
 ```
 
 ## 구조
@@ -32,8 +34,8 @@ npm run e2e            # 빌드한 게임을 진짜로 눌러 본다
 ```
 src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사격과 피해, arms.ts 총과 방어구의 수치, space.ts 충돌과 문과 빛살, nav.ts 길 찾기, suspects.ts 용의자, squad.ts 팀원과 명령, civs.ts 민간인, talk.ts 대사, score.ts 평가
 src/maps/   맵. house.ts 2층 주택, hq.ts 본부, solid.ts 덩어리에서 방을 파내 면과 충돌을 함께 뽑는다
-src/art/    모델(model/*.ts → .bbmodel, .gltf), 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
-src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, pose.ts 사람의 동작, view.ts 1인칭 손과 총, lightmap.ts 구운 빛의 자리표
+src/art/    모델(model/*.ts → .bbmodel, .gltf), 총 guns.ts, 장비와 손 gear.ts, 총의 도구 gunkit.ts, 게임이 읽는 .pack은 pack.ts, 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
+src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, pose.ts 사람의 동작, view.ts 1인칭 손과 총(RIG에 쥐는 자리와 재장전), hands.ts 손가락, lightmap.ts 구운 빛의 자리표
 src/ui/     화면 정보 hud.ts, 창 screens.ts, 소리 sound.ts, 설정 settings.ts
 ```
 

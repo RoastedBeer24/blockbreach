@@ -18,6 +18,14 @@ put("van", 9.6, 16.2, 3); put("workbench", 3.4, 10.98); put("shelf_metal", 0.55,
 const lamps: MapDef["lamps"] = [];
 for (const [x, z, p, t] of [[2.6, 2.6, 0.75, 0], [6.4, 2.6, 0.75, 0], [4.5, 6, 0.75, 0], [11, 2.6, 0.8, 0], [15, 2.6, 0.8, 0], [13, 6, 0.7, 0], [3, 9.2, 0.7, 0], [8.8, 9.2, 0.7, 0], [14.6, 9.2, 0.7, 0], [21.1, 8.4, 0.85, 0], [21.1, 3, 0.75, 1], [21.1, -3, 0.8, 1], [21.1, -8.4, 1.0, 1], [21.1, -12.2, 1.1, 1], [4, 14.4, 1.0, 0], [13.4, 13, 1.0, 0], [13.4, 18.4, 0.9, 0], [5, 18.6, 0.9, 0]] as const) { put("tube_lamp", x, z, t, H); lamps.push({ x, y: H - 0.16, z, power: p, ch: 1 }); }
 
+const show: NonNullable<MapDef["show"]> = [];
+/** 총기대에 세워 건다. 개머리판이 아래, 왼쪽 면이 앞을 본다. */
+const hang = (m: string, x: number, butt: number) => show.push({ m, x, y: 0.37 + butt, z: 0.68, rot: [90, 90, 0] });
+["m4a1", "m4a1", "m4a1", "r870", "r870", "r870"].forEach((m, i) => hang(m, 11 - 0.78 + i * 0.32, m === "m4a1" ? 0.285 : 0.34)); ["mp5a5", "mp5a5", "mp5a5", "mp5a5", "r870", "r870"].forEach((m, i) => hang(m, 13.3 - 0.78 + i * 0.32, m === "mp5a5" ? 0.275 : 0.34));
+/** 탁자에 눕힌다. */
+const lay = (m: string, x: number, z: number, yaw: number, h = 0.02) => show.push({ m, x, y: 0.822 + h, z, rot: [0, yaw, 90] });
+lay("glock17", 13.75, 4.25, 20); lay("glock17", 13.75, 3.85, 14); lay("taser7", 13.8, 3.45, 24); lay("scope", 11.75, 4.42, 70, 0.03); lay("cuffs", 12.3, 4.5, 40, 0.01); show.push({ m: "cat", x: 12.75, y: 0.85, z: 4.5, rot: [90, 20, 0] }); for (let i = 0; i < 4; i++) show.push({ m: "flashbang", x: 11.55 + i * 0.13, y: 0.822 + 0.057, z: 3.5, rot: [0, i * 40, 0] }); show.push({ m: "ram", x: 15.2, y: 0.16, z: 0.72, rot: [0, 90, 0] });
+
 export const RANGE = { lanes: [18.8, 21.1, 23.4], far: [-2, -6, -11] };
 export const hqMap: MapDef = {
   id: "hq",
@@ -36,7 +44,7 @@ export const hqMap: MapDef = {
     { x: 4.6, z: 7.9, y: 0, axis: "x", model: "door_steel", name: "상황실", w: 0.96 }, { x: 13, z: 7.9, y: 0, axis: "x", model: "door_steel", name: "장비실" }, { x: 17.5, z: 9.2, y: 0, axis: "z", model: "door_steel", name: "사격장" }, { x: 8.2, z: 10.5, y: 0, axis: "x", model: "door_steel", name: "차고" },
   ],
   windows: [{ x: 0.15, z: 5, y: 0, axis: "z", w: 1.6, h: 1.2, sill: 1 }, { x: 0.15, z: 1.4, y: 0, axis: "z", w: 1.2, h: 1.2, sill: 1, bare: true }],
-  props: P, lamps,
+  props: P, lamps, show,
   bounds: box(-4, -0.4, -18, 29, 7, 25),
   spawn: [{ x: 4.5, y: 0, z: 6.6, yaw: 0 }, { x: 2.7, y: 0, z: 2.2, yaw: -1.2 }, { x: 14.6, y: 0, z: 5.8, yaw: 1.2 }, { x: 6, y: 0, z: 12.6, yaw: 2.6 }, { x: 10.8, y: 0, z: 8.7, yaw: 2.9 }],
   sus: [], civ: [], sky: 0.4,

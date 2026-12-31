@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import type { BoxDef, ModelDef, RGBA } from "../src/art/model/types";
 import { settle } from "./settle";
+import { packModel, unitOf } from "../src/art/model/pack";
 import { POINTS } from "../src/art/model/guns";
 import { MODELS, PROPS } from "../src/art/model/index";
 
@@ -115,8 +116,33 @@ function turn(v: number[], rot: number[]): number[] {
   return [x, y, z];
 }
 /** Blockbench가 만든 면의 꼭짓점(자리와 UV)을 읽어, 텍스처 픽셀마다 모델 공간의 자리를 구해 칠한다. */
+/** 구석의 음영. 칠할 점에서 바깥으로 빛살을 쏘아 이웃한 블록에 막히는 만큼 어둡게 한다. 크기에 견준 거리까지만 본다. */
+function occluder(def: ModelDef): (box: BoxDef, p: number[], n: number[]) => number {
+  const gun = def.name in POINTS || def.name === "hands", R = gun ? 1.7 : def.bones.length > 10 ? 2.2 : 5, RAD = Math.PI / 180;
+  const all = def.boxes.map((b) => {
+    const c = b.pivot ?? [0, 1, 2].map((k) => (b.from[k] + b.to[k]) / 2), r = b.rot;
+    const m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => (r ? turn(e, r) : e)); let lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9];
+    for (let i = 0; i < 8; i++) { const q = [0, 1, 2].map((k) => ((i >> k) & 1 ? b.to[k] : b.from[k]) - c[k]), w = r ? turn(q, r) : q; lo = lo.map((v, k) => Math.min(v, w[k] + c[k])); hi = hi.map((v, k) => Math.max(v, w[k] + c[k])); }
+    return { b, c, m, lo, hi };
+  });
+  void RAD;
+  const near = new Map<BoxDef, typeof all>(), dirs: number[][] = []; for (let i = 0; i < 40; i++) { const y = 1 - ((i + 0.5) / 40) * 2, q = Math.sqrt(1 - y * y), a = i * 2.39996; dirs.push([Math.cos(a) * q + 1e-5, y + 1e-5, Math.sin(a) * q + 1e-5]); }
+  const loose = (a: BoxDef, b: BoxDef) => a.bone === b.bone || (gun && def.name !== "hands" && (a.bone === "body" || b.bone === "body"));
+  return (box, p, n) => {
+    let l = near.get(box); if (!l) { const me = all.find((q) => q.b === box)!; l = all.filter((q) => q !== me && loose(q.b, box) && [0, 1, 2].every((k) => q.lo[k] < me.hi[k] + R && q.hi[k] > me.lo[k] - R)); near.set(box, l); }
+    if (!l.length) return 1;
+    const o = [0, 1, 2].map((k) => p[k] + n[k] * (gun ? 0.07 : 0.03)), local = l.filter((q) => [0, 1, 2].every((k) => o[k] > q.lo[k] - R && o[k] < q.hi[k] + R)); if (!local.length) return 1;
+    let sum = 0, W = 0;
+    for (const d of dirs) {
+      const c = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]; if (c < 0.08) continue; W += c; let t = R;
+      for (const q of local) { let a = 0, z = t; const v = [o[0] - q.c[0], o[1] - q.c[1], o[2] - q.c[2]]; for (let k = 0; k < 3; k++) { const e = q.m[k], O = v[0] * e[0] + v[1] * e[1] + v[2] * e[2] + q.c[k], D = d[0] * e[0] + d[1] * e[1] + d[2] * e[2], i = 1 / (Math.abs(D) < 1e-7 ? 1e-7 : D); let s0 = (q.b.from[k] - O) * i, s1 = (q.b.to[k] - O) * i; if (s0 > s1) [s0, s1] = [s1, s0]; if (s0 > a) a = s0; if (s1 < z) z = s1; if (a > z) break; } if (a <= z && z > 0) t = Math.min(t, a); }
+      sum += c * (1 - t / R);
+    }
+    return 1 - (sum / W) * (gun ? 0.82 : 0.6);
+  };
+}
 function paintTexture(def: ModelDef, size: number, rects: Map<string, Rect>, geos: CubeGeo[]): Uint8Array {
-  const img = new Uint8Array(size * size * 4);
+  const img = new Uint8Array(size * size * 4), dim = occluder(def);
   const put = (x: number, y: number, c: RGBA) => img.set([c[0], c[1], c[2], c[3]].map((v) => Math.max(0, Math.min(255, Math.round(v)))), (y * size + x) * 4);
   for (const g of geos) {
     const box = def.boxes.find((b) => b.name === g.name)!, inf = box.inflate ?? 0;
@@ -147,7 +173,7 @@ function paintTexture(def: ModelDef, size: number, rects: Map<string, Rect>, geo
           const f3 = [0, 1, 2].map((k) => (p[k] - box.from[k]) / (box.to[k] - box.from[k]));
           // 돌아간 블록이면 돌린 뒤의 자리와 방향을 넘긴다
           const w = box.rot ? turn(p.map((c, k) => c - g.origin[k]), box.rot).map((c, k) => c + g.origin[k]) : p, m = box.rot ? turn(n, box.rot) : n;
-          put(r.x + i, r.y + j, box.paint({ x: w[0], y: w[1], z: w[2], nx: m[0], ny: m[1], nz: m[2], fx: f3[0], fy: f3[1], fz: f3[2], box }));
+          const col = box.paint({ x: w[0], y: w[1], z: w[2], nx: m[0], ny: m[1], nz: m[2], fx: f3[0], fy: f3[1], fz: f3[2], box }), k = dim(box, w, m); put(r.x + i, r.y + j, [col[0] * k, col[1] * k, col[2] * k, 255 - (255 - col[3]) * Math.max(0, k * 1.6 - 0.6)]);
         }
       // 여백: 가장자리 픽셀을 한 칸 밖으로 번지게 해서 이웃 면의 색이 새어 들지 않게 한다
       const get = (x: number, y: number) => Array.from(img.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)) as RGBA;
@@ -225,20 +251,21 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
   // 모델의 크기에 맞춰 거리를 잡는다
   const lo = [0, 1, 2].map((k) => Math.min(...def.boxes.map((b) => b.from[k]))), hi = [0, 1, 2].map((k) => Math.max(...def.boxes.map((b) => b.to[k])));
   const span = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), midY = (Math.max(0, lo[1]) + hi[1]) / 2;
+  const cz = (lo[2] + hi[2]) / 2, cy = (lo[1] + hi[1]) / 2;
   const view = (ax: number, ay: number, dist = span * 3.6, ty = midY) =>
     page.evaluate(
-      ([ax, ay, dist, ty]: number[]) => {
+      ([ax, ay, dist, ty, cz, cy]: number[]) => {
         const p = (window as any).Preview.selected, c = Math.cos(ay), cam = p.camPers;
         // 멀리서 좁은 화각으로 보아 원근 왜곡을 줄인다
         cam.fov = 22;
         cam.updateProjectionMatrix();
-        cam.position.set(Math.sin(ax) * c * dist, ty + Math.sin(ay) * dist, -Math.cos(ax) * c * dist);
-        p.controls.target.set(0, ty, 0);
+        cam.position.set(Math.sin(ax) * c * dist, cy + Math.sin(ay) * dist, cz - Math.cos(ax) * c * dist);
+        p.controls.target.set(0, cy, cz);
         p.controls.update?.();
-        cam.lookAt(0, ty, 0);
+        cam.lookAt(0, cy, cz);
         p.render?.();
       },
-      [ax, ay, dist, ty],
+      [ax, ay, dist || 0, ty, dist === 0 ? cz : 0, dist === 0 ? cy : ty].map((v, i) => (i === 2 && !v ? span * 2.35 : v)),
     );
   const canvas = page.locator("#preview canvas").first();
   const snap = async (file: string) => {
@@ -246,7 +273,7 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
     await canvas.screenshot({ path: join(shotDir, file) });
   };
   const person = def.bones.length > 10;
-  await view(person ? 0.5 : name3(def) ? 1.2 : Math.PI - 0.6, 0.35);
+  await view(person ? 0.5 : name3(def) ? (process.env.SIDE === "R" ? 1.35 : -1.35) : Math.PI - 0.6, name3(def) ? 0.14 : 0.35, name3(def) ? 0 : undefined);
   await snap(`${def.name}.png`);
   // MODEL_QUICK=1이면 동작은 찍지 않는다. 생김새만 자꾸 고칠 때 빠르다
   const shown = process.env.MODEL_QUICK ? [] : def.anims;
@@ -276,6 +303,7 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
   const gltf = JSON.stringify(JSON.parse(out.gltf));
   writeFileSync(join(outDir, `${def.name}.gltf`), gltf);
   writeFileSync(join(outDir, `${def.name}.bbmodel`), out.bb);
+  writeFileSync(join(outDir, `${def.name}.pack`), packModel(gltf, def, unitOf(def.name)));
   console.log(`${def.name}: 블록 ${def.boxes.length}개, 텍스처 ${size}x${size}, gltf ${(gltf.length / 1024).toFixed(0)} KB`);
 }
 

@@ -25,7 +25,7 @@ export class Hud {
   update(w: World, st: Stage, dt: number, o: { slot: number; prompt: string; goal: string; semi: boolean }): void {
     const a = w.me, g = w.gunOf(a), $ = this.$, scope = st.scope >= 0; $.scope.hidden = !scope;
     // ---- 조준점
-    if (g) { const G = GUNS[g.id], sp = Math.hypot(a.vx, a.vz) / 2.5, r = Math.round(4 + (G.hip * (1 + sp * 0.8) * (1 - a.crouch * 0.22) + (G.spread ?? 0) * 0.7 + a.bloom) * innerHeight * 0.62), hide = a.ads > 0.35 || a.run || scope || this.wheel || a.hp <= 0 || o.slot === 3, L = Math.round(innerHeight / 135); this.put("cross", hide ? "" : [[-r - L, -1, L, 2], [r, -1, L, 2], [-1, -r - L, 2, L], [-1, r, 2, L]].map((q) => `<i style="left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;height:${q[3]}px"></i>`).join("") + `<i style="left:-1px;top:-1px;width:2px;height:2px"></i>`); }
+    if (g) { const G = GUNS[g.id], sp = Math.hypot(a.vx, a.vz) / 2.5, r = Math.round(4 + (G.hip * (1 + sp * 0.8) * (1 - a.crouch * 0.22) + (G.spread ?? 0) * 0.7 + a.bloom) * innerHeight * 0.62), hide = a.ads > 0.35 || a.run || scope || this.wheel || a.hp <= 0 || o.slot === 3 || w.safe, L = Math.round(innerHeight / 135); this.put("cross", hide ? "" : [[-r - L, -1, L, 2], [r, -1, L, 2], [-1, -r - L, 2, L], [-1, r, 2, L]].map((q) => `<i style="left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;height:${q[3]}px"></i>`).join("") + `<i style="left:-1px;top:-1px;width:2px;height:2px"></i>`); }
     this.put("prompt", scope || this.wheel ? "" : o.prompt); $.bar.hidden = !w.hold.k; if (w.hold.k) ($.bar.firstElementChild as HTMLElement).style.width = `${clamp(w.hold.t / w.hold.need) * 100}%`;
     // ---- 탄약
     if (g) {

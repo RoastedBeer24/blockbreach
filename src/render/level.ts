@@ -32,7 +32,7 @@ export class Level {
     const s = paintSurfaces(new Set(quads.map((q) => q.mat))); step(0.35); await new Promise((r) => setTimeout(r));
     const arr = new THREE.DataArrayTexture(s.data as Uint8Array<ArrayBuffer>, s.size, s.size, s.depth); arr.format = THREE.RGBAFormat; arr.wrapS = arr.wrapT = THREE.RepeatWrapping; arr.magFilter = THREE.NearestFilter; arr.minFilter = THREE.NearestMipmapLinearFilter; arr.generateMipmaps = true; arr.anisotropy = 4; arr.needsUpdate = true;
     L.shell(shellMaterial(arr, lt)); step(0.5);
-    await L.props(); step(0.8); await L.doors(); L.glass(); L.sky(); L.portals(); step(1);
+    await L.props(); step(0.8); await L.show(); await L.doors(); L.glass(); L.sky(); L.portals(); step(1);
     return L;
   }
   private chunk(room: number): Chunk { let c = this.chunks.find((q) => q.room === room); if (!c) this.chunks.push((c = { room, meshes: [] })); return c; }
@@ -77,6 +77,13 @@ export class Level {
         for (let i = 0; i < m.idx.length; i++) idx[q++] = m.idx[i] + o; o += n;
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); this.tris += ni / 3; this.put(room, new THREE.Mesh(g, lit ? glow : solid));
+    }
+  }
+  /** 걸고 눕혀 둔 총. 손에 드는 것과 같은 모델이다. */
+  private async show(): Promise<void> {
+    for (const q of this.map.def.show ?? []) {
+      const m = await loadModel(q.m), mat = modelMaterial(textureOf(m), m.bones.length, { shine: true, rim: 0.12 }), mesh = new THREE.Mesh(geometry(m), mat), R = Math.PI / 180, M = new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.rot[0] * R, q.rot[1] * R, q.rot[2] * R, "YXZ")), new THREE.Vector3(1, 1, 1));
+      m.bones.forEach((b, i) => (mat.uniforms.uB.value as THREE.Matrix4[])[i].copy(b.name === "shell" ? new THREE.Matrix4().makeScale(0, 0, 0) : M)); mesh.frustumCulled = false; this.put(this.map.shell.roomAt(q.x, q.y + 0.2, q.z), mesh);
     }
   }
   private roomOfProp(p: PropDef): number { if (p.m === "garage_door") return -2; const y = p.y ?? 0, f = this.map.shell.roomAt; for (const [dx, dy, dz] of [[0, 0.3, 0], [0, -0.3, 0], [0.4, 0.3, 0], [-0.4, 0.3, 0], [0, 0.3, 0.4], [0, 0.3, -0.4]]) { const r = f(p.x + dx, y + dy, p.z + dz); if (r >= 0) return r; } return -1; }

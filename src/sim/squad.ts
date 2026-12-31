@@ -73,9 +73,14 @@ export function stepSquad(w: World): void {
     if (g.stage === "stack") { const at = l.every((a) => a.order?.k === "stack" && dist2(a, a.order.p) < 0.5); if ((at && g.t > 0.4) || g.t > 9) { next("ready"); if (g.hold) w.say(lead, "ready", true); } }
     else if (g.stage === "ready") { if (!g.hold) { next("act"); w.say(lead, open ? "enter" : g.how === "ram" ? "ram" : "open", true); } }
     else if (g.stage === "act") {
+      if (!open && g.how === "ram" && lead.order?.k === "stack") {
+        // 파성추는 문 정면에서 친다
+        const n = g.side * 0.82, p = d.def.axis === "x" ? v3(d.def.x, d.def.y, d.def.z + n) : v3(d.def.x - n, d.def.y, d.def.z); lead.order.p = p; lead.order.yaw = yawTo(p.x, p.z, d.def.x, d.def.z);
+        if (dist2(lead, p) > 0.4 && g.tries < 240) { g.tries++; g.t = 0; }
+      }
       if (!open) {
         if (d.locked && g.how !== "ram") { w.openDoor(d, lead, "open"); g.how = g.how === "bang" ? "bang" : "ram"; g.tries++; w.say(lead, "locked", true); d.tried = true; if (g.how === "bang") { g.t = -0.6; d.locked = false; w.openDoor(d, lead, "ram"); } else g.t = -0.4; }
-        else if (g.t > (g.how === "ram" ? 0.8 : 0.35)) w.openDoor(d, lead, g.how === "ram" ? "ram" : "open");
+        else if (g.t > (g.how === "ram" ? 1.1 : 0.35)) w.openDoor(d, lead, g.how === "ram" ? "ram" : "open");
       } else if (g.how === "bang") { if (g.t > 0.3) { const T = l[1] ?? lead, c = corners(w, d, g.room, 1)[0], n = -g.side, mid = d.def.axis === "x" ? v3(d.def.x, d.def.y + 1.4, d.def.z + n * 0.5) : v3(d.def.x - n * 0.5, d.def.y + 1.4, d.def.z), to = c ?? mid, L = Math.max(1.5, dist2(mid, to)); w.say(T, "bang", true); w.bangs.push({ ...mid, vx: ((to.x - mid.x) / L) * Math.min(4.2, L * 1.3), vy: 0.6, vz: ((to.z - mid.z) / L) * Math.min(4.2, L * 1.3), fuse: 1.25, by: T.id, spin: 0 }); w.ev.push({ t: "throw", id: T.id }); next("bang"); } }
       else if (g.t > 0.15) enter(w, g, l, next);
     } else if (g.stage === "bang") { if (g.t > 1.4) enter(w, g, l, next); }
@@ -98,6 +103,7 @@ function tidy(w: World, room: number, l: Actor[]): void {
 }
 export function stepOfficer(w: World, a: Actor): void {
   const o = a.order ?? { k: "follow" };
+  a.tool = o.k === "stack" && o.g.stage === "act" && o.g.how === "ram" && o.g.ids[0] === a.id && Math.abs(o.g.door.to) < 0.5 && dist2(a, o.p) < 0.5 ? "ram" : "";
   if (o.k === "idle") { w.halt(a); a.aiming = false; a.torch = false; a.yaw = turnTo(a.yaw, dist2(a, w.me) < 2.2 ? yawTo(a.x, a.z, w.me.x, w.me.z) : o.yaw, DT * 2.5); return; }
   let m = w.squad.mem.get(a.id); if (!m) w.squad.mem.set(a.id, (m = { target: -1, react: 0, shout: -9, burst: 0, next: 0, think: a.id * 0.02, quiet: 0 }));
   m.think -= DT; m.react = Math.max(0, m.react - DT);

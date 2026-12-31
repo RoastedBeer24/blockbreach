@@ -10,7 +10,7 @@ import { Level } from "./level";
 import { modelMaterial, shared, SPOTS } from "./material";
 import { geometry, loadModel, textureOf } from "./models";
 import { Rig } from "./pose";
-import { ViewModel } from "./view";
+import { type Act, ViewModel } from "./view";
 
 interface Man { rig: Rig; mesh: THREE.Mesh; mat: THREE.ShaderMaterial; gun: string; gmesh: THREE.Mesh | null; gmat: THREE.ShaderMaterial | null; glow: THREE.Sprite }
 export class Stage {
@@ -26,13 +26,13 @@ export class Stage {
     for (const m of this.men.values()) { this.scene.remove(m.mesh, m.glow); if (m.gmesh) this.scene.remove(m.gmesh); } this.men.clear(); for (const l of this.loose) this.scene.remove(l.m); this.loose = []; for (const b of this.bangs) this.scene.remove(b); this.bangs = []; for (const q of this.targets) this.scene.remove(q.m); this.targets = [];
     if (this.level) { this.scene.remove(this.level.root); this.level.dispose(); }
     this.level = await Level.load(w.map, w.sp, (k) => step(k * 0.6)); this.scene.add(this.level.root); this.power = w.power ? 1 : 0; this.eyeSet = false;
-    for (const g of ["m4a1", "mp5a5", "r870", "glock17", "wasr10", "m500", "m10", "knife", "flashbang", "ram"]) await this.gun(g); step(0.8);
+    for (const g of ["m4a1", "mp5a5", "r870", "glock17", "wasr10", "m500", "m10", "knife", "flashbang", "ram", "cuffs"]) await this.gun(g); step(0.8);
     for (const a of w.actors) if (a !== w.me) await this.man(a);
     for (const q of w.targets) { const m = await loadModel("target"), g = new THREE.Group(), mesh = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0)); g.position.set(q.x, 0, q.z); g.add(mesh); this.scene.add(g); this.targets.push({ m: g }); }
     step(1); this.resize();
   }
   private async gun(id: string) { let q = this.gunGeo.get(id); if (!q) { const m = await loadModel(id); this.gunGeo.set(id, (q = { g: geometry(m), t: textureOf(m), n: m.bones.length })); } return q; }
-  private gunMesh(id: string): { m: THREE.Mesh; mat: THREE.ShaderMaterial } { const q = this.gunGeo.get(id)!, mat = modelMaterial(q.t, q.n), m = new THREE.Mesh(q.g, mat); m.frustumCulled = false; return { m, mat }; }
+  private gunMesh(id: string): { m: THREE.Mesh; mat: THREE.ShaderMaterial } { const q = this.gunGeo.get(id)!, mat = modelMaterial(q.t, q.n, { shine: true, rim: 0.15 }), m = new THREE.Mesh(q.g, mat); m.frustumCulled = false; return { m, mat }; }
   private async man(a: Actor): Promise<void> {
     const m = await loadModel(a.model), mat = modelMaterial(textureOf(m), JOINTS.length, { rim: a.side === "cop" ? 0.28 : 0.4 }), mesh = new THREE.Mesh(geometry(m), mat); mesh.frustumCulled = false; this.scene.add(mesh);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.scale.setScalar(0.3); glow.visible = false; this.scene.add(glow); this.men.set(a.id, { rig: new Rig(), mesh, mat, gun: "", gmesh: null, gmat: null, glow });
@@ -44,7 +44,7 @@ export class Stage {
     const me = w.me;
     if (e.t === "shot") {
       const a = w.actors[e.id], G = GUNS[e.gun], mine = a === me, M = new THREE.Vector3(); const lit = w.sp.clear(v3(this.cam.position.x, this.cam.position.y, this.cam.position.z), e.from);
-      if (mine) { M.copy(this.view.muzzle).applyMatrix4(this.cam.matrixWorld); if (e.gun === "taser7") this.fx.spawn("zap", this.view.muzzle, 0.25, { view: true }); else { this.fx.spawn(e.gun === "r870" ? "muzzle_big" : `muzzle${Math.floor(Math.random() * 3)}`, this.view.muzzle.clone().add(new THREE.Vector3(0, 0, -0.02)), me.ads > 0.6 ? 0.13 : 0.26, { view: true, roll: Math.random() * 6 }); this.shake = Math.min(1, this.shake + G.kick * 9); } this.view.fired(w.t, G.kick); }
+      if (mine) { M.copy(this.view.muzzle).applyMatrix4(this.cam.matrixWorld); if (e.gun === "taser7") this.fx.spawn("zap", this.view.muzzle, 0.25, { view: true }); else { this.fx.spawn(e.gun === "r870" ? "muzzle_big" : `muzzle${Math.floor(Math.random() * 3)}`, this.view.muzzle.clone().add(new THREE.Vector3(0, 0, -0.02)), me.ads > 0.6 ? 0.13 : 0.26, { view: true, roll: Math.random() * 6 }); this.shake = Math.min(1, this.shake + G.kick * 9); } this.view.fired(w.t, e.gun, me.ads); }
       else { const m = this.men.get(a.id), p = POINTS[e.gun]; if (m && p) M.set(p.muzzle[0] * 0.01, p.muzzle[1] * 0.01, p.muzzle[2] * 0.01).applyMatrix4(m.rig.gun); else M.set(e.from.x, e.from.y, e.from.z); if (lit && e.gun !== "knife") this.fx.spawn(G.spread ? "muzzle_big" : `muzzle${Math.floor(Math.random() * 3)}`, M, 0.55, { roll: Math.random() * 6 }); }
       if (e.gun !== "taser7" && e.gun !== "knife") { if (lit) this.fx.flash(v3(M.x, M.y, M.z), 0xffb060, mine ? 7 : 5.5, mine ? 1.7 : 2.2, 0.075); if (mine || w.rng) this.fx.tracer(v3(M.x, M.y, M.z), e.to); }
       if (mine && G.cls !== "비살상") { const r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), p = this.view.eject.clone().applyMatrix4(this.cam.matrixWorld); this.fx.shell(p, r.multiplyScalar(1.5 + Math.random()).add(new THREE.Vector3(0, 1.3 + Math.random() * 0.6, 0)), !!G.spread); }
@@ -57,7 +57,7 @@ export class Stage {
     else if (e.t === "hurt") this.shake = Math.min(1.2, this.shake + 0.5);
     else if (e.t === "target") this.fx.spawn("wood", e.p, 0.5);
   }
-  frame(w: World, k: number, dt: number, look: { x: number; y: number }, toss: number, t: number): void {
+  frame(w: World, k: number, dt: number, look: { x: number; y: number }, act: Act, t: number): void {
     const a = w.me, x = lerp(a.px, a.x, k), z = lerp(a.pz, a.z, k), y0 = lerp(a.py, a.y, k); if (!this.eyeSet || Math.abs(y0 - this.eyeY) > 1) { this.eyeY = y0; this.eyeSet = true; } this.eyeY = damp(this.eyeY, y0, 16, dt);
     // ---- 카메라
     const c = this.cam, s = a.lean * 0.36, dead = a.hp <= 0, sp = Math.hypot(a.vx, a.vz), bob = Math.sin(a.dist * (a.run ? 7 : 8.8)) * 0.012 * clamp(sp / 2.5) * (1 - a.ads * 0.7), h = dead ? Math.max(0.3, 1.5 - (w.t - a.deadT) * 2.4) : w.eyeH(a); this.shake = damp(this.shake, 0, 7, dt); const j = () => (Math.random() - 0.5) * this.shake * 0.02;
@@ -74,7 +74,7 @@ export class Stage {
     this.bangs.forEach((m, i) => { const b = w.bangs[i]; m.visible = !!b; if (b) { const M = new THREE.Matrix4().compose(new THREE.Vector3(b.x, b.y, b.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(b.spin, b.spin * 0.6, 0)), new THREE.Vector3(1, 1, 1)); for (const q of (m.userData.mat as THREE.ShaderMaterial).uniforms.uB.value as THREE.Matrix4[]) q.copy(M); } });
     this.targets.forEach((q, i) => { q.m.rotation.x = -(1 - w.targets[i].up) * 1.45; });
     this.fx.update(dt, c, w.sp);
-    if (dead || this.scope >= 0) this.view.hide(); else this.view.update(w, a, dt, look, toss, false, c);
+    if (dead || this.scope >= 0) this.view.hide(); else this.view.update(w, a, dt, look, act, w.safe, c);
     this.gl.clear(); this.gl.render(this.scene, c); this.gl.clearDepth(); if (this.scope < 0) this.gl.render(this.view.scene, this.view.cam);
   }
   private lights(w: World, _dt: number): void {
@@ -87,13 +87,20 @@ export class Stage {
   }
   private actors(w: World, k: number, dt: number, t: number): void {
     for (const a of w.actors) {
-      const m = this.men.get(a.id); if (!m) continue; const g = w.gunOf(a), id = g && a.pose === "stand" ? g.id : "", x = lerp(a.px, a.x, k), y = lerp(a.py, a.y, k), z = lerp(a.pz, a.z, k);
+      const m = this.men.get(a.id); if (!m) continue; const g = w.gunOf(a), id = a.tool && a.hp > 0 ? a.tool : a.pose === "cuffed" ? "cuffs" : g && a.pose === "stand" ? g.id : "", x = lerp(a.px, a.x, k), y = lerp(a.py, a.y, k), z = lerp(a.pz, a.z, k);
       const r = this.level.seen, rm = w.roomOf(a), vis = rm >= 0 ? r.has(rm) : true; m.mesh.visible = vis;
       if (m.gun !== id) { if (m.gmesh) { this.scene.remove(m.gmesh); m.gmesh = null; } m.gun = id; if (id && this.gunGeo.has(id)) { const q = this.gunMesh(id); m.gmesh = q.m; m.gmat = q.mat; this.scene.add(q.m); } }
-      m.rig.update(a, x, y, z, t, dt, m.gun || null); (m.mat.uniforms.uB.value as THREE.Matrix4[]).forEach((q, i) => q.copy(m.rig.mats[i]));
-      if (m.gmesh && m.gmat) { m.gmesh.visible = vis && m.rig.gunOn; for (const q of m.gmat.uniforms.uB.value as THREE.Matrix4[]) q.copy(m.rig.gun); }
+      m.rig.update(a, x, y, z, t, dt, m.gun === "cuffs" ? null : m.gun || null); (m.mat.uniforms.uB.value as THREE.Matrix4[]).forEach((q, i) => q.copy(m.rig.mats[i]));
+      if (m.gmesh && m.gmat) { m.gmesh.visible = vis && (m.rig.gunOn || id === "cuffs"); if (id === "cuffs") m.rig.wrists(m.rig.gun); for (const q of m.gmat.uniforms.uB.value as THREE.Matrix4[]) q.copy(m.rig.gun); }
     }
     this.step++;
+  }
+  /** 촬영대: 모델 하나를 밝은 바탕에 세워 본다 (시험용). yaw 0은 왼쪽 면. */
+  async studio(name: string, yaw: number, pitch: number, zoom = 1, move: Record<string, [number, number, number]> = {}, at: [number, number, number] = [0, 0, 0]): Promise<void> {
+    const m = await loadModel(name), mat = modelMaterial(textureOf(m), m.bones.length, { shine: true, rim: 0.2 }), mesh = new THREE.Mesh(geometry(m), mat), sc = new THREE.Scene(), O = new THREE.Vector3(12.5, 1.7, 5.4); mesh.frustumCulled = false; sc.add(mesh);
+    const g = mesh.geometry; g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()).add(new THREE.Vector3(...at)), size = g.boundingBox!.getSize(new THREE.Vector3()); m.bones.forEach((b, i) => { const d = move[b.name] ?? [0, 0, 0]; (mat.uniforms.uB.value as THREE.Matrix4[])[i].makeTranslation(O.x - c.x + d[0] * 0.01, O.y - c.y + d[1] * 0.01, O.z - c.z + d[2] * 0.01); });
+    const cam = new THREE.PerspectiveCamera(18, innerWidth / innerHeight, 0.02, 20), L = (Math.max(size.z, size.x, size.y * 1.7) / 2 / Math.tan((9 * Math.PI) / 180) / (innerWidth / innerHeight)) * 1.12 / zoom; cam.position.set(O.x - Math.cos(yaw) * Math.cos(pitch) * L, O.y + Math.sin(pitch) * L, O.z - Math.sin(yaw) * Math.cos(pitch) * L); cam.lookAt(O); cam.updateMatrixWorld(true);
+    this.gl.setClearColor(0x8c939c); this.gl.clear(); const e = shared.uExpo.value; shared.uExpo.value = 1.7; this.gl.render(sc, cam); shared.uExpo.value = e; this.gl.setClearColor(0x05070c);
   }
   headOf(id: number): THREE.Vector3 | null { return this.men.get(id)?.rig.head ?? null; }
   shown(id: number): boolean { return !!this.men.get(id)?.mesh.visible; }

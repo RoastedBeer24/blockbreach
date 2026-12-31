@@ -28,6 +28,8 @@ export class Rig {
     d.copy(b).multiplyScalar(cos).addScaledVector(c, sin); q.setFromUnitVectors(DOWN, d); this.b[`arm${side}`].quaternion.copy(q);
     const elbow = d.multiplyScalar(ARM), f = c.copy(b).multiplyScalar(L).sub(elbow).normalize(); r.copy(q).invert(); f.applyQuaternion(r); this.b[`fore${side}`].quaternion.setFromUnitVectors(DOWN, f);
   }
+  /** 수갑이 걸리는 자리: 등 뒤의 두 손목 사이. */
+  wrists(out: THREE.Matrix4): void { const r = this.b.handR, l = this.b.handL, p = V().setFromMatrixPosition(r.matrixWorld), q = V().setFromMatrixPosition(l.matrixWorld), z = q.clone().sub(p).normalize().negate(), y = V(0, 1, 0), x = V().crossVectors(y, z).normalize(); y.crossVectors(z, x); out.makeBasis(x, y, z).setPosition(p.lerp(q, 0.5).addScaledVector(z, 0.055)); out.scale(V(1.15, 1.15, 1.15)); }
   update(a: Actor, x: number, y: number, z: number, t: number, dt: number, gun: string | null): void {
     const s = this.s, b = this.b, D = (k: "crouch" | "kneel" | "hands" | "cuff" | "cower" | "ready" | "run" | "amp" | "stun", to: number, r = 9) => (s[k] = s.first ? to : damp(s[k], to, r, dt)), dead = a.pose === "dead" || a.pose === "down";
     const sp = Math.hypot(a.vx, a.vz), P = gun ? POINTS[gun] : null;
@@ -53,7 +55,7 @@ export class Rig {
     if (P && !dead) {
       // 쥔 자리: 겨눌 때는 눈앞, 아니면 가슴 아래로 늘어뜨린다
       const long = !P.pistol, r = s.ready, hold = long ? V(0.075, 0.44 + r * 0.075, -0.17 - r * 0.03) : V(0.03 + (1 - r) * 0.05, 0.2 + r * 0.33, -0.27 - r * 0.13), tilt = (1 - r) * (long ? -0.55 : -0.7) - s.run * 0.25, rl = a.reload > 0 ? Math.sin(t * 7) * 0.05 : 0;
-      const kick = clamp(1 - (t - 0) * 0, 0, 1) * a.kickP * 0.6, e = new THREE.Euler(tilt + pitch * 0.62 + s.crouch * 0.1 + s.run * 0.05 + kick * 0.5 + 0.06 + rl, (1 - r) * (long ? 0.62 : 0.3), (1 - r) * 0.12, "YXZ"), q = Q().setFromEuler(e); hold.z += a.kickP * 0.9; hold.y += pitch * 0.12;
+      if (gun === "ram") { const sw = Math.max(0, Math.sin((t % 1.1) / 1.1 * Math.PI * 2 - 0.6)); hold.set(0.12, 0.02, 0.06 - sw * 0.42 + 0.1); } const kick = a.kickP * 0.6, e = new THREE.Euler((gun === "ram" ? -0.05 : tilt) + pitch * 0.62 + s.crouch * 0.1 + s.run * 0.05 + kick * 0.5 + 0.06 + rl, gun === "ram" ? 0 : (1 - r) * (long ? 0.62 : 0.3), gun === "ram" ? 0 : (1 - r) * 0.12, "YXZ"), q = Q().setFromEuler(e); hold.z += a.kickP * 0.9; hold.y += pitch * 0.12;
       this.tmp.m.compose(hold, q, V(1, 1, 1)); this.arm("R", T.set(0.01, -0.02, 0.045).applyMatrix4(this.tmp.m), ER);
       const l = P.left[1] < -30 ? V(-0.22, 0.05, -0.18) : a.reload > 0 && P.mag ? V(P.mag[0] * 0.01, P.mag[1] * 0.01 - 0.1 + Math.sin(t * 7) * 0.08, P.mag[2] * 0.01).applyMatrix4(this.tmp.m) : V(P.left[0] * 0.01 - 0.01, P.left[1] * 0.01 - 0.03, P.left[2] * 0.01 + (long ? 0.03 : 0)).applyMatrix4(this.tmp.m); this.arm("L", l, EL);
       this.gun.copy(this.tmp.m);

@@ -7,7 +7,7 @@ import { paintPlan } from "./hud";
 import { keep, kit, settings } from "./settings";
 
 export const thumbs: Record<string, string> = {};
-const KEYS: [string, string][] = [["W A S D", "이동"], ["Shift", "달리기"], ["C", "앉기"], ["Q / E", "기울여 내다보기"], ["왼쪽 단추", "쏘기"], ["오른쪽 단추", "조준"], ["R", "재장전"], ["B", "단발 / 연발"], ["1 2 3 4", "주무기, 권총, 테이저, 섬광탄"], ["G", "섬광탄 바로 던지기"], ["F", "문 열기, 수갑, 쓰기"], ["F 길게", "살짝 열기, 발로 차기, 문틈 카메라, 쐐기"], ["V", "투항하라고 외치기"], ["Space", "바라본 곳에 팀 명령"], ["Space 길게", "다른 명령 고르기"], ["Tab", "명령 받을 사람 바꾸기"], ["X", "돌입 신호, 아니면 따라오라"], ["L", "손전등"], ["H 길게", "붕대"], ["M", "평면도"]];
+const KEYS: [string, string][] = [["W A S D", "이동"], ["Shift", "달리기"], ["C", "앉기"], ["Q / E", "기울여 내다보기"], ["왼쪽 단추", "쏘기"], ["오른쪽 단추", "조준"], ["R", "재장전"], ["B", "단발 / 연발"], ["1 2 3 4", "주무기, 권총, 테이저, 섬광탄"], ["G", "섬광탄 바로 던지기"], ["F", "문 열기, 수갑, 쓰기"], ["F 길게", "살짝 열기, 발로 차기, 문틈 카메라, 쐐기"], ["V", "투항하라고 외치기"], ["Space", "바라본 곳에 팀 명령"], ["Space 길게", "다른 명령 고르기"], ["Tab", "명령 받을 사람 바꾸기"], ["X", "돌입 신호, 아니면 따라오라"], ["L", "손전등"], ["H 길게", "붕대"], ["M", "평면도"], ["I", "총 살펴보기"]];
 export class Screens {
   readonly el = document.getElementById("screen")!; open = ""; private back: (() => void) | null = null;
   constructor(private api: { resume(): void; mission(): void; hq(): void; sound(k: string): void; changed(): void }) {}
