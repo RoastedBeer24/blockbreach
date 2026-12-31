@@ -19,15 +19,17 @@
 ```
 npm run dev            # 개발 서버
 npm run build          # 타입 검사 + 빌드. 결과는 dist/index.html 한 파일이고, 두 번 누르면 열린다
-npm test               # 맵의 겹침, 길, 뛰어넘기, 관통과 문, 맞는 상자, 인질극, 근접 공격, 쓰러진 몸, 들어 옮기기, 장전, 부품, 파지와 AI 버릇, 스스로 하는 팀원과 입은 것, 자동 화질, 가스, 비살상, 진입 도구, 새 총, 모텔과 레펠, 아무 입력 시험
+npm test               # 맵의 겹침, 길, 뛰어넘기, 관통과 문, 맞는 상자, 인질극, 근접 공격, 쓰러진 몸, 들어 옮기기, 장전, 부품, 파지와 AI 버릇, 스스로 하는 팀원과 입은 것, 자동 화질, 가스, 비살상, 진입 도구, 새 총, 모텔과 레펠, 맡기는 일과 함정, 단서, 함께하기, 아무 입력 시험
 npm run model -- m4a1  # Blockbench로 모델을 조립해 뽑는다 (이름이 없으면 전부). 소품의 충돌 상자도 함께 나온다
 npm run grasp          # 총 모델이나 쥐는 자리를 고친 뒤 손가락을 다시 셈한다 (render/grasps.json)
 npm run bake           # 맵, 등, 소품의 자리를 고친 뒤 빛을 다시 굽는다 (이름을 주면 그 맵만)
 npm run shot -- house 이름 "x,y,z,방향,위아래,코드"   # 빌드한 게임을 찍는다 (records/shots)
 npm run play -- 10 1   # 봇이 임무를 끝까지 해 본다 (판 수, 첫 씨앗). 규칙이나 난이도를 고치면 돌린다
-npx tsx tools/raid.ts 10 1 front  # 모텔을 하는 봇 (판 수, 첫 씨앗, front 또는 roof)
+npx tsx tools/raid.ts 10 1 front  # 모텔을 하는 봇 (판 수, 첫 씨앗, front 또는 roof). 둘 다 앞에 LEVEL=easy|normal|hard를 붙일 수 있다
 npm run sound          # 소리의 크기를 잰다. 소리를 고친 뒤 -- fit을 붙이면 곱할 값(MIX)을 셈해 준다
 npm run e2e            # 빌드한 게임을 진짜로 눌러 본다. 소리 크기의 차례와 아래의 stress도 본다
+npm run lan            # 두 창을 진짜로 이어 함께하기를 눌러 본다 (빌드한 뒤, 1분)
+node tools/photos.mjs  # 브리핑의 현장 사진과 얼굴을 다시 찍는다 (빌드한 뒤. 맵이나 사람 모델을 크게 고쳤을 때)
 npm run stress         # 두 맵에서 아무 키나 눌러 보고, 장비 창을 마구 누르고, 문의 방법 창과 진입 도구와 깜박이는 면을 본다 (1분). 모텔은 `node tools/stress.mjs 3000 motel`
 node tools/studio.mjs 이름 "m4a1:0.12,0.12"        # 모델을 게임 셰이더로 찍는다 (방향, 위아래, 배율)
 node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. eye는 눈의 자리, 숫자는 돌려 보기
@@ -36,12 +38,14 @@ node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. ey
 ## 구조
 
 ```
-src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사격과 피해, arms.ts 총과 방어구의 수치, parts.ts 총의 부품, space.ts 충돌과 문과 빛살과 뛰어넘기(leap), nav.ts 길 찾기, suspects.ts 용의자, hostage.ts 인질극, ragdoll.ts 쓰러진 몸, haul.ts 들어 옮기기, gas.ts 최루 가스, tools.ts 방패와 문 여는 도구와 로봇, squad.ts 팀원과 명령, civs.ts 민간인, deal.ts 모텔 총기 거래(숙박부, 증거, 일당의 새 행동), rope.ts 레펠, talk.ts 대사, score.ts 평가
+src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사격과 피해, arms.ts 총과 방어구의 수치, parts.ts 총의 부품, space.ts 충돌과 문과 빛살과 뛰어넘기(leap), nav.ts 길 찾기, suspects.ts 용의자, hostage.ts 인질극, ragdoll.ts 쓰러진 몸, haul.ts 들어 옮기기, gas.ts 최루 가스, tools.ts 방패와 문 여는 도구와 로봇, squad.ts 팀원과 명령, civs.ts 민간인, deal.ts 모텔 총기 거래(숙박부, 증거, 일당의 새 행동), rope.ts 레펠, habits.ts 난이도와 평소의 버릇과 엄폐, duty.ts 팀원에게 맡기는 일과 함정과 숨기, clues.ts 단서, talk.ts 대사, score.ts 평가
 src/maps/   맵. house.ts 2층 주택, motel.ts 3층 모텔과 옥상, hq.ts 본부, missions.ts 임무의 글과 시작 자리, solid.ts 덩어리에서 방을 파내 면과 충돌을 함께 뽑는다
-src/art/    모델(model/*.ts → .bbmodel, .gltf. people.ts 사람, home.ts 가구, small.ts 작은 소품, city.ts 문과 차, stuff.ts 칠, drinks.ts 마실 것, motel.ts 모텔의 소품), 총 guns.ts와 arsenal.ts, 장비와 손 gear.ts, 진입 도구 entry.ts, 총의 도구 gunkit.ts, 게임이 읽는 .pack은 pack.ts, 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
-src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, fx.ts 탄피와 파편과 연기, pose.ts 사람의 동작, view.ts 1인칭 손과 총, rig.ts 쥐는 자리와 재장전, grasp.ts 손가락 셈, night.ts 투시경, wet.ts 흘린 물, wear.ts 입은 방어구와 주머니, plate.ts 방패, rope.ts 레펠 줄, gas.ts 가스, hands.ts 손가락, canteen.ts 정수기와 자판기, fit.ts 부품을 단 총의 자리들, bottle.ts 페트병, lightmap.ts 구운 빛의 자리표, pace.ts 자동 화질, bench.ts 장비 창의 3D 작업대
-src/ui/     화면 정보 hud.ts, 창 screens.ts, 장비 창 armory.ts, 소리 sound.ts, 설정 settings.ts
+src/art/    모델(model/*.ts → .bbmodel, .gltf. people.ts 사람, home.ts 가구, small.ts 작은 소품, city.ts 문과 차, stuff.ts 칠, drinks.ts 마실 것, motel.ts 모텔의 소품, clues.ts 단서), 총 guns.ts와 arsenal.ts, 장비와 손 gear.ts, 진입 도구 entry.ts, 총의 도구 gunkit.ts, 게임이 읽는 .pack은 pack.ts, 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
+src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, fx.ts 탄피와 파편과 연기, pose.ts 사람의 동작, view.ts 1인칭 손과 총, rig.ts 쥐는 자리와 재장전, grasp.ts 손가락 셈, night.ts 투시경, wet.ts 흘린 물, wear.ts 입은 방어구와 주머니, plate.ts 방패, rope.ts 레펠 줄, gas.ts 가스, hands.ts 손가락, canteen.ts 정수기와 자판기, fit.ts 부품을 단 총의 자리들, bottle.ts 페트병, lightmap.ts 구운 빛의 자리표, pace.ts 자동 화질, grade.ts 화질의 단계와 항목, shade.ts 손전등 그림자, bench.ts 장비 창의 3D 작업대
+src/net/    함께하기. wire.ts 통로와 초대 코드, codec.ts 세계를 글로, host.ts 방장, guest.ts 손님
+src/ui/     화면 정보 hud.ts, 창 screens.ts, 장비 창 armory.ts, 소리 sound.ts, 설정 settings.ts, 조작 키 keys.ts, 함께하기 창 party.ts
 ```
 
 - 벽과 바닥은 방을 파내어 만든다. 벽을 상자로 덧대지 않는다 (겹친 면이 깜박인다). 더할 것은 `extras`에 적는다.
 - 소품을 옮기면 `npm test`가 벽, 다른 소품, 문 앞과 겹치는지 알려 준다. 그다음 `npm run bake`.
+- 세계를 바꾸는 함수를 새로 만들면 맨 앞에서 `w.link`를 보고 방장에게 부탁하게 하고, `net/host.ts`의 `DO`에 적는다. 사람이 조종하는 몸은 `a === w.me`가 아니라 `a.man`으로 가린다.
