@@ -26,7 +26,8 @@ npm run bake           # 맵, 등, 소품의 자리를 고친 뒤 빛을 다시 
 npm run shot -- house 이름 "x,y,z,방향,위아래,코드"   # 빌드한 게임을 찍는다 (records/shots)
 npm run play -- 10 1   # 봇이 임무를 끝까지 해 본다 (판 수, 첫 씨앗). 규칙이나 난이도를 고치면 돌린다
 npm run sound          # 소리의 크기를 잰다. 소리를 고친 뒤 -- fit을 붙이면 곱할 값(MIX)을 셈해 준다
-npm run e2e            # 빌드한 게임을 진짜로 눌러 본다. 소리 크기의 차례도 본다
+npm run e2e            # 빌드한 게임을 진짜로 눌러 본다. 소리 크기의 차례와 아래의 stress도 본다
+npm run stress         # 두 맵에서 아무 키나 눌러 보고, 문의 방법 창과 깜박이는 면을 본다 (1분)
 node tools/studio.mjs 이름 "m4a1:0.12,0.12"        # 모델을 게임 셰이더로 찍는다 (방향, 위아래, 배율)
 node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. eye는 눈의 자리, 숫자는 돌려 보기
 ```

@@ -3,7 +3,7 @@ import { KIT, type Kit } from "../src/sim/arms";
 import { seize } from "../src/sim/hostage";
 import { LINES, RANK, span, type Line } from "../src/sim/talk";
 import { mend } from "../src/ui/settings";
-import { command, ownSide } from "../src/sim/squad";
+import { command, lined, ownSide } from "../src/sim/squad";
 import { wears } from "../src/render/wear";
 import { IDLE, World } from "../src/sim/world";
 
@@ -52,4 +52,12 @@ describe("인질극의 시간", () => {
   const set = (s: number, x: number) => { const w = new World("house", { ...KIT, mates: 0 }, s), l = w.actors.filter((a) => a.side === "sus"), a = l[0], c = w.actors.find((q) => q.side === "civ")!; l.slice(1).forEach((q) => { q.hp = 0; q.pose = "dead"; }); w.god = true; a.guns = [{ id: "glock17", ammo: "9fmj", load: 17, chamber: true, mags: [] }, null, null]; Object.assign(a, { x: 15, y: 0, z: 10.4 }); Object.assign(c, { x: 15, y: 0, z: 10.4, hp: 100 }); Object.assign(w.me, { x, y: 0, z: 10.4 }); seize(w, a, c); return { w, a, c }; };
   it("결판이 나기 전에 미리 말로 알린다", () => { for (let s = 1; s <= 6; s++) { const { w, a } = set(s, 11.6); let told = -1; for (let i = 0; i < 60 * 140 && a.grab >= 0; i++) { w.step({ ...IDLE, yaw: -Math.PI / 2 }); if (told < 0 && w.ev.some((e) => e.t === "say" && (LINES.hurry as readonly string[]).includes(e.text))) told = w.t; w.ev.length = 0; } if (w.t > 60) { expect(told).toBeGreaterThan(0); expect(w.t - told).toBeGreaterThan(8); } } });
   it("총을 내리고 물러서 있으면 인질이 덜 숨진다", () => { const run2 = (x: number) => { let dead = 0; for (let s = 1; s <= 30; s++) { const { w, a, c } = set(s, x); for (let i = 0; i < 60 * 150 && a.grab >= 0; i++) { w.step({ ...IDLE, yaw: -Math.PI / 2 }); w.ev.length = 0; } for (let i = 0; i < 30; i++) w.step(IDLE); if (c.hp <= 0) dead++; } return dead; }; const near = run2(12.2), far = run2(10); expect(far).toBeLessThan(near); expect(far).toBeLessThan(8); });
+});
+describe("팀원의 사선", () => {
+  it("항복한 적이 사이에 있으면 쏘지 않고, 맞서는 적과 쓰러진 적은 막지 않는다", () => {
+    const w = new World("house", { ...KIT }, 1), c = w.actors.find((q) => q.side === "cop" && q !== w.me)!, [b, x] = w.actors.filter((q) => q.side === "sus"); for (const q of w.actors) if (q !== c && q !== b && q !== x) Object.assign(q, { x: 30, z: 26 });
+    Object.assign(c, { x: 11, y: 0, z: 10 }); Object.assign(b, { x: 11, y: 0, z: 8.5 }); Object.assign(x, { x: 11, y: 0, z: 7, pose: "stand" }); const at = (o: object) => { Object.assign(b, o); return lined(w, c, x); };
+    expect(at({ pose: "stand" })).toBe(undefined); expect(at({ pose: "hands" })).toBe(b); expect(at({ pose: "kneel" })).toBe(b); expect(at({ pose: "kneel", x: 13 })).toBe(undefined); expect(at({ x: 11, pose: "down", hp: 0 })).toBe(undefined);
+    expect(at({ hp: 100, pose: "kneel", x: 11.25, z: 10 })).toBe(b); /* 바로 옆에서 묶던 사람 */ Object.assign(x, { y: 3, z: 5 }); expect(at({ x: 11, y: 2, z: 6.5 })).toBe(b); /* 계단 위 */ expect(at({ y: 0, z: 6.5 })).toBe(undefined); // 머리 위로 지나간다
+  });
 });

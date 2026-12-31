@@ -1,0 +1,39 @@
+// 거칠게 다뤄 본다: 아무 키나 누르기와 깜박이는 면 찾기. npm run e2e가 부르고, 따로도 돌린다.
+//   npm run stress           두 가지를 두 맵에서 (1분쯤)
+import { createRequire } from "node:module";
+const open = async (b, map, seed, size) => { const p = await b.newPage({ viewport: size }); p.errs = []; p.on("pageerror", (e) => p.errs.push(String(e.stack).slice(0, 300))); await p.goto(`file://${process.cwd()}/dist/index.html?test&map=${map}&seed=${seed}`); await p.waitForFunction(() => window.bb && !window.bb.busy, null, { timeout: 90000 }); return p; };
+/** 씨앗에 따라 정해진 차례로 아무 키나 누른다. 오류와 말이 안 되는 상태를 돌려준다. */
+export async function mash(b, map, seed, ticks) {
+  const p = await open(b, map, seed, { width: 160, height: 100 }), r = await p.evaluate(({ map, seed, ticks }) => {
+    let s = seed * 9301 + 7, i = 0, stuck = 0; const R = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648, bad = {}, add = (k) => (bad[k] = (bad[k] ?? 0) + 1), held = new Set(), K = "KeyW KeyA KeyS KeyD ShiftLeft Space KeyC KeyQ KeyE KeyR KeyB Digit1 Digit2 Digit3 Digit4 Digit5 KeyG KeyF KeyF KeyF KeyF KeyZ F5 KeyV KeyT Tab KeyX KeyL KeyJ KeyN KeyO KeyH KeyM KeyI Enter".split(" "); bb.w.god = true;
+    for (; i < ticks; i++) try {
+      if (R() < 0.12) { const k = K[(R() * K.length) | 0]; if (held.has(k)) { held.delete(k); bb.keys.delete(k); bb.up(k); } else if (!bb.screens.open) { held.add(k); bb.keys.add(k); bb.down(k); } }
+      if (R() < 0.03) window.dispatchEvent(new MouseEvent(R() < 0.5 ? "mousedown" : "mouseup", { button: (R() * 3) | 0 })); if (R() < 0.02) window.dispatchEvent(new WheelEvent("wheel", { deltaY: R() < 0.5 ? 100 : -100 })); if (R() < 0.5) { bb.inp.yaw += (R() - 0.5) * 0.5; bb.inp.pitch = Math.max(-1.4, Math.min(1.4, bb.inp.pitch + (R() - 0.5) * 0.3)); }
+      const w = bb.w, a = w.me, N = w.nav, D = w.sp.doors; if (i % 300 === 299 && !a.seat && !w.haul && !a.climb) { const q = D[(R() * D.length) | 0].def, n = R() < 0.6 ? N.near(q.x + (R() - 0.5) * 2, q.y, q.z + (R() - 0.5) * 2, 2) : (R() * N.x.length) | 0; if (n >= 0) Object.assign(a, { x: N.x[n], y: N.y[n], z: N.z[n] }); } // 문 앞에 자주 세운다
+      if (bb.screens.open && R() < 0.05) bb.screens.close(); bb.tick(); if (i % 60 === 0) bb.draw(1 / 60);
+      if (!Number.isFinite(a.x + a.y + a.z)) add("좌표가 깨짐"); if (a.y < -0.6) add("바닥 밑"); stuck = w.sp.blocked(a.x, a.y, a.z, 0.12, 1.2) && !a.climb && !a.seat ? stuck + 1 : 0; if (stuck > 20) add("벽 속"); // 옮겨 놓은 직후에 비켜나는 몇 틱은 뺀다
+      if (w.haul && bb.carry) add("메고 마심"); if (a.reload > 0 && w.hold.k) add("손이 바쁜데 장전"); const g = a.guns[a.slot]; if (g && (g.load < 0 || g.mags.some((m) => m < 0))) add("탄이 음수");
+    } catch (e) { add(String(e.stack).split("\n").slice(0, 2).join(" ").slice(0, 160)); }
+    return bad;
+  }, { map, seed, ticks }); const o = [...Object.entries(r).map(([k, n]) => `${k} ×${n}`), ...p.errs]; await p.close(); return o;
+}
+/** 문 앞에서 F를 누른 채 다른 데를 본다. 처음 문의 창이 떠야 하고, 멀어지면 뜨지 않아야 한다. */
+export async function wheel(b) {
+  const p = await open(b, "house", 3, { width: 160, height: 100 }), r = await p.evaluate(() => {
+    const w = bb.w, a = w.me, go = (s) => { for (let i = 0; i < s * 60; i++) bb.tick(); }; w.god = true; w.actors.forEach((q) => { if (q !== a) { q.x = 30; q.z = 26; q.order = { k: "idle", yaw: 0 }; } });
+    return [8.6, 14].map((x) => { bb.hud.wheel = null; Object.assign(a, { x: 8.3, y: 0, z: 3.2 }); bb.inp.yaw = -Math.PI / 2; bb.inp.pitch = 0; go(0.1); const at = w.focus().k; bb.keys.add("KeyF"); bb.down("KeyF"); go(0.1); bb.inp.yaw = Math.PI / 2; a.x = x; let e = ""; try { go(0.5); } catch (q) { e = String(q).slice(0, 80); } const t = e || (bb.hud.wheel?.title ?? "없음"); bb.hud.wheel = null; bb.keys.delete("KeyF"); bb.up("KeyF"); return `${at}:${t}`; });
+  }); await p.close(); return r;
+}
+/** 카메라를 0.1밀리미터씩 옮기며, 8×8점 칸의 5분의 2 넘게 크게 바뀌는 자리를 찾는다. 두 면이 겹치면 이렇게 보인다. */
+export async function flicker(b, map, views) {
+  const p = await open(b, map, 3, { width: 640, height: 400 }), r = await p.evaluate(({ map, views }) => {
+    const st = bb.stage, w = bb.w, a = w.me, gl = st.gl.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, out = [], C = Math.ceil(W / 8); w.god = true; bb.hud.el.style.display = "none"; if (map === "house") w.actors.forEach((q) => { if (q !== a) { q.x = 30; q.z = 26; q.order = { k: "idle", yaw: 0 }; } }); st.view.scene.visible = false; a.torch = false;
+    const see = (name, X, Y, Z, yaw, pitch) => { const put = (k, dt) => { Object.assign(a, { x: X + k * 1e-4, z: Z + k * 7e-5, y: Y, px: X + k * 1e-4, pz: Z + k * 7e-5, py: Y, vx: 0, vz: 0, yaw, pitch }); st.frame(w, 1, dt, { x: 0, y: 0 }, bb.shown(), 5); }; st.eyeSet = false; for (let i = 0; i < 4; i++) put(0, 0.001); let lo, hi; const px = new Uint8Array(W * H * 4); for (let k = 0; k < 6; k++) { put(k, 0); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!lo) (lo = px.slice()), (hi = px.slice()); else for (let i = 0; i < px.length; i++) { if (px[i] < lo[i]) lo[i] = px[i]; if (px[i] > hi[i]) hi[i] = px[i]; } }
+      const cell = new Uint8Array(C * Math.ceil(H / 8)); for (let i = 0; i < W * H; i++) { const o = i * 4; if (Math.max(hi[o] - lo[o], hi[o + 1] - lo[o + 1], hi[o + 2] - lo[o + 2]) > 34) cell[((i / W / 8) | 0) * C + ((i % W) >> 3)]++; } const n = cell.filter((v) => v >= 26).length; if (n) out.push(`${name} (${X.toFixed(1)}, ${Z.toFixed(1)}) 방향 ${yaw.toFixed(1)}: ${n}칸`); };
+    w.map.def.rooms.forEach((q, r) => { const l = w.nav.inRoom(r); if (l.length) for (let v = 0; v < views; v++) { const n = l[((l.length * (v + 0.5)) / views) | 0]; see(q.name, w.nav.x[n], w.nav.y[n], w.nav.z[n], v * (6.283 / views) + r * 0.3, -0.2); } }); if (map === "house") see("차고", 0.9, 0, 9.1, 0, -0.2); return out;
+  }, { map, views }); await p.close(); return r;
+}
+if (process.argv[1]?.endsWith("stress.mjs")) {
+  const { chromium } = createRequire(import.meta.url)("playwright"), b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), n = +(process.argv[2] ?? 6000);
+  const [a, c, d, e] = await Promise.all([mash(b, "house", 11, n), mash(b, "hq", 13, n), flicker(b, "house", 4), flicker(b, "hq", 4)]); console.log("문 창:", (await wheel(b)).join(" | ")); console.log("아무 키, 주택:", a.join(" | ") || "이상 없음"); console.log("아무 키, 본부:", c.join(" | ") || "이상 없음"); console.log("깜박임, 주택:", d.join(" | ") || "없음"); console.log("깜박임, 본부:", e.join(" | ") || "없음"); await b.close();
+}

@@ -155,7 +155,9 @@ export function stepOfficer(w: World, a: Actor): void {
     if (w.t - m.shout > 1.7 && T.stun <= 0) { m.shout = w.t; w.shout(a); }
     // 겨누거나 쏘는 놈만 쏜다. 경고한 뒤에도 무기를 든 채면 쏜다
     const free = m.react <= 0 && T.stun <= 0 && (hot || (w.t - T.warned < 9 && w.t - m.shout > 1.3 && T.aiming)) && off < 0.09;
-    if (free && !lined(w, a, T)) { if (m.burst <= 0) { m.burst = w.rng.int(2, 3); m.next = w.t + w.rng.range(0.12, 0.35); } if (w.t >= m.next && w.pull(a, w.chest(T), 0.017 + dist3(a, T) * 0.0009)) { m.burst--; if (a.guns[a.slot]?.id === "r870") m.burst = 0; } }
+    const wall = free ? lined(w, a, T) : undefined;
+    if (wall && wall.side !== "cop" && dist2(a, wall) < 0.8) { const k = 1.6 / Math.max(0.05, dist2(a, wall)); a.vx = damp(a.vx, (a.x - wall.x) * k, 10, DT); a.vz = damp(a.vz, (a.z - wall.z) * k, 10, DT); return; } // 묶던 사람에게서 비켜서서 쏜다
+    if (free && !wall) { if (m.burst <= 0) { m.burst = w.rng.int(2, 3); m.next = w.t + w.rng.range(0.12, 0.35); } if (w.t >= m.next && w.pull(a, w.chest(T), 0.017 + dist3(a, T) * 0.0009)) { m.burst--; if (a.guns[a.slot]?.id === "r870") m.burst = 0; } }
     if (!mv) { // 서서 맞지 않는다: 가까운 엄폐물로 비키며 쏘고, 몸을 낮춰도 보이면 앉는다
       if (o.k !== "cuff" && w.t > (m.covT ?? 0)) { m.covT = w.t + (hot ? 1.6 : 3); m.cov = hot || a.hp < 70 ? shelter(w, a, T) : null; } const e = v3(a.x, a.y + 1.02 * a.size, a.z), low = w.sp.clear(e, w.chest(T)); a.crouch = damp(a.crouch, (hot || a.reload > 0) && (low || a.reload > 0) ? 1 : 0, 6, DT);
       if (m.cov) { if (w.go(a, m.cov, 2.5, 0.2, false) || a.nav.fail) m.cov = null; } else w.halt(a); if (a.reload > 0) relieve(w, a, m.target); return; }
@@ -228,9 +230,14 @@ function post(w: World, a: Actor, m: { sector?: number; secT?: number; watch?: n
   for (const d of w.sp.doors) { if (Math.abs(d.def.y - a.y) > 1) continue; const k = dist2(a, d.def); if (k > 8 || k < 0.6) continue; const p = v3(d.def.x + (a.x - d.def.x) * 0.1, d.def.y + 1.3, d.def.z + (a.z - d.def.z) * 0.1); if (w.sp.clear(e, p)) l.push({ y: yawTo(a.x, a.z, d.def.x, d.def.z), s: (w.squad.seen.has(beyond(w, d, w.sp.side(d, a.x, a.z))) ? 2.5 : 0) + (Math.abs(d.to) > 0.3 || d.broken ? 0 : 1) + k * 0.35 }); }
   l.sort((p, q) => p.s - q.s); const taken = [w.me.yaw, ...w.actors.filter((b) => b.side === "cop" && b !== a && b !== w.me && b.hp > 0 && b.order?.k === "follow" && dist2(a, b) < 5).map((b) => w.squad.mem.get(b.id)?.sector ?? 99)]; const pick = l.find((q) => taken.every((t) => t > 90 || Math.abs(wrap(t - q.y)) > 0.6)); void n; m.sector = pick ? pick.y : plain; return m.sector;
 }
-/** 사선에 우리 편이나 민간인이 있는가. */
-function lined(w: World, a: Actor, T: Actor): boolean {
-  const L = dist2(a, T), d = fwd(yawTo(a.x, a.z, T.x, T.z)), c = w.chest(T);
-  return w.actors.some((b) => { if (b === a || b === T || b.hp <= 0 || (b.side === "sus" && !b.safe)) return false; const x = b.x - a.x, z = b.z - a.z, t = x * d.x + z * d.z; const off = Math.abs(x * d.z - z * d.x); if (t <= 0.2 || Math.abs(b.y - a.y) >= 1.4) return false; if (t < L) return off < 0.33; return b.side === "civ" && t < L + 4 && off < 0.3 + (t - L) * 0.04 && w.sp.clear(c, w.chest(b)); }); // 표적을 지나간 총알이 닿을 민간인도 본다
+/** 사선을 막는 우리 편, 민간인, 항복한 적. 눈에서 가슴까지를 높이까지 따져 본다 (계단에서는 위아래로 비스듬하다). 표적을 지나간 총알이 닿을 사람도 본다. */
+export function lined(w: World, a: Actor, T: Actor): Actor | undefined {
+  const L = Math.max(0.1, dist2(a, T)), d = fwd(yawTo(a.x, a.z, T.x, T.z)), e = w.eye(a), c = w.chest(T), wide = w.gunOf(a)?.id === "r870" ? 0.035 : 0.02;
+  return w.actors.find((b) => {
+    if (b === a || b === T || b.hp <= 0 || (b.side === "sus" && !b.safe && b.pose === "stand")) return false; // 손을 들거나 무릎 꿇은 이도 비켜 준다
+    const x = b.x - a.x, z = b.z - a.z, t = x * d.x + z * d.z, off = Math.abs(x * d.z - z * d.x); if (b.side !== "cop" && Math.hypot(x, z) < 0.5 && Math.abs(b.y - a.y) < 1) return t > -0.3; // 묶느라 붙어 있으면 총구가 그 몸을 지난다
+    const h = e.y + ((c.y - e.y) * t) / L; if (h < b.y - 0.15 || h > b.y + w.eyeH(b) + (b.pose === "hands" ? 0.6 : 0.3) /* 든 손까지 */) return false;
+    if (t <= 0.2) return false; if (t < L) return off < 0.36 + t * wide; return b.side !== "cop" && t < L + 4 && off < 0.3 + (t - L) * 0.04 && w.sp.clear(c, w.chest(b));
+  });
 }
 void clamp;

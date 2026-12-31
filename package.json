@@ -13,6 +13,7 @@
     "shot": "node tools/shot.mjs",
     "play": "tsx tools/play.ts",
     "sound": "node tools/loud.mjs",
+    "stress": "node tools/stress.mjs",
     "e2e": "node tools/e2e.mjs"
   },
   "dependencies": {
