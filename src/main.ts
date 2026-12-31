@@ -5,6 +5,9 @@ import { loadFx } from "./render/fx";
 import { modelMaterial, shared } from "./render/material";
 import { geometry, loadModel, textureOf } from "./render/models";
 import { Stage } from "./render/stage";
+import { Rig } from "./render/pose";
+import { dress, goggle } from "./render/wear";
+import { JOINTS } from "./art/model/people";
 import type { Sip } from "./render/canteen";
 import type { Act } from "./render/view";
 import { GUNS, type GunId } from "./sim/arms";
@@ -25,7 +28,7 @@ const stage = new Stage(canvas), hud = new Hud(), snd = new Sound();
 /** 지향 사격을 켜 두었는가 */ let pointing = false;
 let w: World, inp: Input = { ...IDLE }, busy = true, locked = false, free = TEST, slot = 0, toss = -1, tossed = false, back = 0, endT = 0, crouch = false, look = { x: 0, y: 0 }, started = false, tips = 0;
 const keys = new Set<string>(); let press: { code: string; t: number; done: boolean } | null = null;
-const screens = new Screens({ resume: () => resume(), mission: () => void start("house"), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; stage.blood = settings.blood; snd.setVolume(settings.volume); quality(); }, snap: (g) => snap(g) });
+const screens = new Screens({ resume: () => resume(), mission: () => void start("house"), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; stage.blood = settings.blood; snd.setVolume(settings.volume); quality(); }, snap: (g) => snap(g), body: snapBody });
 
 // ---- 화질: 느리면 그리는 크기를 줄인다
 let act: Act = { k: "none", t: 0 }, actLen = 1, actEnd: (() => void) | null = null;
@@ -46,12 +49,23 @@ async function start(id: string): Promise<void> {
 /** 장비 창에 쓸 총의 사진. 고른 부품이 그대로 보인다. */
 const FRAME: [GunId, number, number, number][] = [["mp5a5", -8, 1.5, 0], ["m4a1", -14, 1.72, 0], ["r870", -18, 2.05, 0], ["glock17", -8, 0.8, -1]];
 const booth = { sc: new THREE.Scene(), cam: new THREE.PerspectiveCamera(20, 2.3, 0.1, 10), rt: null as THREE.WebGLRenderTarget | null, m: new Map<string, { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; names: string[] }>() };
-async function shots(): Promise<void> { for (const [g] of FRAME) { const m = await loadModel(g), mat = modelMaterial(textureOf(m), m.bones.length, { rim: 2.2 }), mesh = new THREE.Mesh(geometry(m), mat); mesh.frustumCulled = false; booth.m.set(g, { mesh, mat, names: m.bones.map((b) => b.name) }); snap(g); } }
+async function shots(): Promise<void> { for (const [g] of FRAME) { const m = await loadModel(g), mat = modelMaterial(textureOf(m), m.bones.length, { rim: 2.2 }), mesh = new THREE.Mesh(geometry(m), mat); mesh.frustumCulled = false; booth.m.set(g, { mesh, mat, names: m.bones.map((b) => b.name) }); snap(g); } await makeDoll(); }
 function snap(g: GunId): void {
   const q = booth.m.get(g), F = FRAME.find((f) => f[0] === g); if (!q || !F) return; const W = 760, H = 330, [, z, d, y] = F, { sc, cam } = booth, rt = (booth.rt ??= new THREE.WebGLRenderTarget(W, H, { samples: 4 })), px = new Uint8Array(W * H * 4), c = document.createElement("canvas"); c.width = W; c.height = H;
   const off = hidden(g, clean(g, kit.parts[g])), M = new THREE.Matrix4().makeTranslation(4.5, 1.9, 6); (q.mat.uniforms.uB.value as THREE.Matrix4[]).forEach((b, i) => (off.has(q.names[i]) || q.names[i] === "shell" ? b.makeScale(0, 0, 0) : b.copy(M)));
   const at = new THREE.Vector3(4.5, 1.9 + y * 0.01, 6 + z * 0.01), nv = shared.uNv.value.x; shared.uNv.value.x = 0; sc.add(q.mesh); cam.position.copy(at).add(new THREE.Vector3(-d * 0.97, d * 0.16, -d * 0.2)); cam.lookAt(at); stage.gl.setRenderTarget(rt); stage.gl.setClearColor(0x000000, 0); stage.gl.clear(); stage.gl.render(sc, cam); stage.gl.readRenderTargetPixels(rt, 0, 0, W, H, px); sc.remove(q.mesh); stage.gl.setRenderTarget(null); stage.gl.setClearColor(0x05070c, 1); shared.uNv.value.x = nv;
   const im = new ImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = ((H - 1 - y) * W + x) * 4, o = (y * W + x) * 4; for (let k = 0; k < 3; k++) im.data[o + k] = Math.min(255, 14 + px[a + k] * 1.5); im.data[o + 3] = px[a + 3]; } c.getContext("2d")!.putImageData(im, 0, 0); thumbs[g] = c.toDataURL();
+}
+/** 입은 모습: 고른 방어구와 총으로 앞과 뒤를 찍는다. */
+let doll: { rig: Rig; mesh: THREE.Mesh; mat: THREE.ShaderMaterial; nv: THREE.Mesh; nvm: THREE.ShaderMaterial; rt: THREE.WebGLRenderTarget } | null = null;
+async function makeDoll(): Promise<void> { const m = await loadModel("officer"), v = await loadModel("pvs31"), mat = modelMaterial(textureOf(m), m.bones.length, { rim: 0.35, shine: true }), nvm = modelMaterial(textureOf(v), v.bones.length, { rim: 0.35 }), mesh = new THREE.Mesh(geometry(m), mat), nv = new THREE.Mesh(geometry(v), nvm); mesh.frustumCulled = nv.frustumCulled = false; doll = { rig: new Rig(), mesh, mat, nv, nvm, rt: new THREE.WebGLRenderTarget(330, 680, { samples: 4 }) }; }
+function snapBody(): void {
+  const d = doll; if (!d || !w) return; const W = 330, H = 680, { sc, cam } = booth, c = document.createElement("canvas"), px = new Uint8Array(W * H * 4), X = 4.5, Z = 6, a = { ...w.me, x: X, y: 0.6, z: Z, yaw: 0, pitch: 0, pose: "stand" as const, hp: 100, vx: 0, vz: 0, lean: 0, crouch: 0, seat: null, climb: null, rag: null, reload: 0, swap: 0, swing: -1, pain: 0, stun: 0, aiming: false, run: false, ads: 0, pt: 0, kickP: 0, hit: 0, dist: 0 }; c.width = W * 2; c.height = H; const x = c.getContext("2d")!;
+  for (let i = 0; i < 40; i++) d.rig.update(a, X, 0.6, Z, 1, 0.05, null); dress(d.mat.uniforms.uB.value as THREE.Matrix4[], d.rig.mats, { vest: kit.vest, helmet: kit.helmet, main: kit.main, bangs: kit.bangs });
+  goggle(d.nvm.uniforms.uB.value as THREE.Matrix4[], d.rig.mats[JOINTS.findIndex((j) => j.name === "head")], 0); d.nv.visible = kit.helmet && kit.aux === "nvg";
+  const nv = shared.uNv.value.x, asp = cam.aspect; shared.uNv.value.x = 0; cam.aspect = W / H; cam.updateProjectionMatrix(); sc.add(d.mesh, d.nv);
+  for (const [i, t] of [0.55, Math.PI + 0.5].entries()) { cam.position.set(X - Math.sin(t) * 6.4, 1.95, Z - Math.cos(t) * 6.4); cam.lookAt(X, 1.6, Z); stage.gl.setRenderTarget(d.rt); stage.gl.setClearColor(0x000000, 0); stage.gl.clear(); stage.gl.render(sc, cam); stage.gl.readRenderTargetPixels(d.rt, 0, 0, W, H, px); const im = new ImageData(W, H); for (let y = 0; y < H; y++) for (let u = 0; u < W; u++) { const s = ((H - 1 - y) * W + u) * 4, o = (y * W + u) * 4; for (let k = 0; k < 3; k++) im.data[o + k] = Math.min(255, 10 + px[s + k] * 1.25); im.data[o + 3] = px[s + 3]; } x.putImageData(im, i * W, 0); }
+  sc.remove(d.mesh, d.nv); cam.aspect = asp; cam.updateProjectionMatrix(); stage.gl.setRenderTarget(null); stage.gl.setClearColor(0x05070c, 1); shared.uNv.value.x = nv; thumbs.body = c.toDataURL();
 }
 /** 지금 입은 장비. 본부에서 바꾸면 곧바로 갈아입는다. */
 let worn = JSON.stringify(kit);

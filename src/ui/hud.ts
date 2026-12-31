@@ -38,7 +38,7 @@ export class Hud {
     // ---- 팀
     if (w.mission) {
       const p = w.squad.pick, name = p === 0 ? "전체" : p === 1 ? "A조" : p === 2 ? "B조" : w.actors[p - 10]?.name ?? "";
-      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", snipe: "틈을 노리는 중", idle: "" }[q.k]; };
+      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", snipe: "틈을 노리는 중", mend: "붕대 감는 중", idle: "" }[q.k]; };
       const l = w.actors.filter((b) => b.side === "cop" && b !== a); this.put("team", l.length ? `<p><kbd>Tab</kbd>명령 받을 사람 <b>${name}</b></p>` + l.map((b) => `<div class="${b.hp <= 0 ? "x" : p === 0 || p === b.team || p === 10 + b.id ? "on" : ""}" style="--c:${TEAM[b.team]}"><b>${b.name}</b><span>${st2(b)}</span></div>`).join("") : "");
     } else this.put("team", "");
     this.put("goal", o.goal);

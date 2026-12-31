@@ -24,10 +24,10 @@ export type Pose = "stand" | "hands" | "kneel" | "cuffed" | "cower" | "held" | "
 export interface Actor {
   id: number; side: "cop" | "sus" | "civ"; model: string; name: string; team: 0 | 1 | 2;
   x: number; y: number; z: number; vy: number; px: number; py: number; pz: number; vx: number; vz: number; yaw: number; pitch: number; lean: number; crouch: number;
-  hp: number; bleed: number; vest: VestId; plate: number; helmet: number; pose: Pose; stun: number; blind: number; hit: number; hitDir: number;
+  hp: number; bleed: number; vest: VestId; plate: number; helmet: number; /** 헬멧을 썼다 (깨져도 쓰고 있다) */ helm: boolean; pose: Pose; stun: number; blind: number; hit: number; hitDir: number;
   guns: (GunState | null)[]; slot: number; swap: number; cool: number; reload: number; dry: boolean; ads: number; /** 어깨에 붙이고 가늠자 없이 겨눈 정도 */ pt: number; kickP: number; kickY: number; bloom: number; lastShot: number; torch: boolean; /** 켜 둔 레이저: 보이는 것, 적외선 */ laser: "" | "vis" | "ir"; /** 야간투시경을 내려 썼다 */ nv: boolean; run: boolean; aiming: boolean;
   threat: number; warned: number; cuffer: number; busy: number; safe: boolean; dist: number; talkT: number; deadT: number; fall: number; hands: number; /** 앉은 자리 */ seat: Seat | null; /** 쓰러진 몸 */ rag: Rag | null; /** 아파하는 남은 시간과 자리와 세기 0..1 */ pain: number; painZone: Zone; painK: number; painT: number; /** 이번 한 방에 받은 힘과 피해 */ jolt: number; bite: number; /** 휘두르기 시작한 뒤의 시간. 음수면 쉬는 중 */ swing: number; /** 총 대신 든 것 */ tool: string; /** 붙잡고 있는 사람 */ grab: number; /** 나를 붙잡은 사람 */ held: number;
-  /** 뛰어올라 땅에서 떨어져 있다 */ air?: boolean; climb: Climb | null; /** 다친 다리와 팔 (0..1). 다리는 걸음을, 팔은 조준을 늦춘다 */ legs: number; arms: number; /** 흘리는 피 */ leak: number; /** 키 (1이 기준) */ size: number; /** 문가에서 비켜 앉을 자리 */ aside?: V3; /** 저항하지 못하는데 맞았다 */ wronged?: boolean; /** 저항을 그만둔 때 */ quitT?: number; /** 우리 편의 한 방에 이미 맞은 때 (산탄은 한 방에 여러 알) */ shotT?: number;
+  /** 뛰어올라 땅에서 떨어져 있다 */ air?: boolean; climb: Climb | null; /** 다친 다리와 팔 (0..1). 다리는 걸음을, 팔은 조준을 늦춘다 */ legs: number; arms: number; /** 흘리는 피 */ leak: number; /** 키 (1이 기준) */ size: number; /** 문가에서 비켜 앉을 자리 */ aside?: V3; /** 저항하지 못하는데 맞았다 */ wronged?: boolean; /** 가진 붕대 */ kits: number; /** 저항을 그만둔 때 */ quitT?: number; /** 우리 편의 한 방에 이미 맞은 때 (산탄은 한 방에 여러 알) */ shotT?: number;
   /** 민간인: 하려는 일과 갈 곳 */ civ?: { k: "freeze" | "bolt" | "run"; to: V3 | null; t: number; told: boolean; brave: number }; brain?: Brain; order?: Order; nav: { path: Step[]; i: number; gx: number; gy: number; gz: number; t: number; stuck: number; fail: boolean; /** 얼마나 나아갔는지 재는 자리와 때 */ ax: number; az: number; at: number };
   eye?: { x: number; y: number; z: number };
 }
@@ -68,10 +68,10 @@ export class World {
     const S = this.map.def.spawn;
     this.me = this.add({ side: "cop", model: "officer", name: "나", ...S[0] });
     this.me.guns = load(kit);
-    this.me.torch = this.mission; this.me.vest = kit.vest; this.me.plate = 100; this.me.helmet = kit.helmet ? 100 : 0;
+    this.me.torch = this.mission; this.me.vest = kit.vest; this.me.plate = 100; this.me.helmet = kit.helmet ? 100 : 0; this.me.helm = kit.helmet;
     MATES.slice(0, id === "hq" ? 4 : kit.mates).forEach((m, i) => {
       const s = S[1 + i], a = this.add({ side: "cop", model: m.model, name: m.name, ...s });
-      a.team = m.team; a.guns = [gun(m.gun, m.gun === "m4a1" ? "556jhp" : m.gun === "r870" ? "buck" : "9jhp", 8, STOCK[m.gun]), gun("glock17", "9jhp", undefined, STOCK.glock17), null]; a.vest = "plate"; a.plate = 100; a.helmet = 100;
+      a.team = m.team; a.guns = [gun(m.gun, m.gun === "m4a1" ? "556jhp" : m.gun === "r870" ? "buck" : "9jhp", 8, STOCK[m.gun]), gun("glock17", "9jhp", undefined, STOCK.glock17), null]; a.vest = "plate"; a.plate = 100; a.helmet = 100; a.helm = true;
     });
     for (let i = 0; i < this.nav.x.length; i++) if (this.nav.y[i] > 0.1 && this.nav.y[i] < 2.9 && i % 2) this.steps.push(v3(this.nav.x[i], this.nav.y[i], this.nav.z[i]));
     this.squad = makeSquad(this);
@@ -79,7 +79,7 @@ export class World {
     if (id === "hq") for (const z of [-2, -6, -11]) for (const x of [18.8, 21.1, 23.4]) this.targets.push({ x: x + (z === -6 ? 0.5 : z === -11 ? -0.4 : 0), z, up: 1, hit: 0 });
   }
   /** 고른 장비를 다시 입는다. 본부에서 장비를 바꾸거나 탄약을 채울 때. */
-  equip(want: Kit): void { Object.assign(this.kit, want); const a = this.me, k = this.kit; a.guns = load(k); a.laser = ""; if (!this.hasNvg) a.nv = false; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.reload = 0; a.swap = 0.6; this.bangsLeft = k.bangs; this.kits = 2; this.speedK = 1.06 - loadOf(k) * 0.0095; }
+  equip(want: Kit): void { Object.assign(this.kit, want); const a = this.me, k = this.kit; a.guns = load(k); a.laser = ""; if (!this.hasNvg) a.nv = false; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.helm = k.helmet; a.reload = 0; a.swap = 0.6; this.bangsLeft = k.bangs; this.kits = 2; this.speedK = 1.06 - loadOf(k) * 0.0095; }
   private populate(): void {
     const R = this.rng, D = this.map.def, taken = new Map<string, number>(), pick = (l: Spot[], cap: number) => { const s = l.find((q) => (taken.get(q.room) ?? 0) < cap) ?? l[0]; l.splice(l.indexOf(s), 1); taken.set(s.room, (taken.get(s.room) ?? 0) + 1); return s; };
     const spots = R.shuffle([...D.sus]), T = D.tune ?? { sus: [4, 6], heavy: 1, vest: 0.6, hostage: 0.55, ease: 0 }, n = R.int(T.sus[0], T.sus[1]), kinds = [...(R.chance(T.heavy) ? ["sus_heavy"] : []), ...R.shuffle(["sus_hood", "sus_jacket", "sus_red", "sus_hood_b", "sus_jacket_b"])]; this.ease = T.ease;
@@ -100,7 +100,7 @@ export class World {
     }
   }
   add(o: { side: Actor["side"]; model: string; name: string; x: number; y: number; z: number; yaw: number }): Actor {
-    const a: Actor = { id: this.actors.length, team: 0, vy: 0, px: o.x, py: o.y, pz: o.z, vx: 0, vz: 0, pitch: 0, lean: 0, crouch: 0, hp: 100, bleed: 0, vest: "none", plate: 0, helmet: 0, pose: "stand", stun: 0, blind: 0, hit: 0, hitDir: 0, guns: [null, null, null], slot: 0, swap: 0, cool: 0, reload: 0, dry: false, ads: 0, pt: 0, kickP: 0, kickY: 0, bloom: 0, lastShot: -9, torch: o.side === "cop", laser: "", nv: false, run: false, aiming: false, threat: -99, warned: -99, cuffer: -1, busy: 0, safe: false, dist: 0, talkT: -9, deadT: 0, fall: 0, hands: 0, seat: null, rag: null, pain: 0, painZone: "chest", painK: 0, painT: 0, jolt: 0, bite: 0, swing: -1, tool: "", grab: -1, held: -1, climb: null, legs: 0, arms: 0, leak: 0, size: SIZE[o.model] ?? 1, nav: { path: [], i: 0, gx: 0, gy: -99, gz: 0, t: -9, stuck: 0, fail: false, ax: 0, az: 0, at: 0 }, ...o };
+    const a: Actor = { id: this.actors.length, team: 0, vy: 0, px: o.x, py: o.y, pz: o.z, vx: 0, vz: 0, pitch: 0, lean: 0, crouch: 0, hp: 100, bleed: 0, kits: 1, vest: "none", plate: 0, helmet: 0, helm: false, pose: "stand", stun: 0, blind: 0, hit: 0, hitDir: 0, guns: [null, null, null], slot: 0, swap: 0, cool: 0, reload: 0, dry: false, ads: 0, pt: 0, kickP: 0, kickY: 0, bloom: 0, lastShot: -9, torch: o.side === "cop", laser: "", nv: false, run: false, aiming: false, threat: -99, warned: -99, cuffer: -1, busy: 0, safe: false, dist: 0, talkT: -9, deadT: 0, fall: 0, hands: 0, seat: null, rag: null, pain: 0, painZone: "chest", painK: 0, painT: 0, jolt: 0, bite: 0, swing: -1, tool: "", grab: -1, held: -1, climb: null, legs: 0, arms: 0, leak: 0, size: SIZE[o.model] ?? 1, nav: { path: [], i: 0, gx: 0, gy: -99, gz: 0, t: -9, stuck: 0, fail: false, ax: 0, az: 0, at: 0 }, ...o };
     const g = this.sp.ground(a.x, a.y, a.z, 0.2); if (g > -5) a.y = a.py = g;
     this.actors.push(a);
     return a;

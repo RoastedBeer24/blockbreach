@@ -15,12 +15,13 @@ import { ambient, FLASHES, modelMaterial, shared, SPOTS } from "./material";
 import { Bottle } from "./bottle";
 import { Wet } from "./wet";
 import { Night } from "./night";
+import { dress, goggle } from "./wear";
 import { discard, geometry, loadModel, textureOf } from "./models";
 import { Rig } from "./pose";
 import { type Act, ViewModel } from "./view";
 
 const HEAD = JOINTS.findIndex((j) => j.name === "head");
-interface Man { rig: Rig; mesh: THREE.Mesh; mat: THREE.ShaderMaterial; gun: string; gmesh: THREE.Mesh | null; gmat: THREE.ShaderMaterial | null; glow: THREE.Sprite; shade: THREE.Mesh }
+interface Man { rig: Rig; /** 주무기 (탄창 주머니가 따라간다) */ main: string; mesh: THREE.Mesh; mat: THREE.ShaderMaterial; gun: string; gmesh: THREE.Mesh | null; gmat: THREE.ShaderMaterial | null; glow: THREE.Sprite; shade: THREE.Mesh }
 export class Stage {
   canteen: Canteen | null = null; /** 자판기 앞으로 다가간 정도 */ private zoom = 0; near = false; /** 3인칭 (본부에서만) */ third = false; /** 내가 든 마실 것 */ holding: { item: string; sip: boolean; open: boolean; left: number; slosh: [number, number]; gulp: number } | null = null; private back3 = 0;
   readonly gl: THREE.WebGLRenderer; readonly cam = new THREE.PerspectiveCamera(74, 1.6, 0.04, 140); private scene = new THREE.Scene(); level!: Level; readonly fx = new FxLayer(); readonly view: ViewModel;
@@ -44,8 +45,8 @@ export class Stage {
   private async gun(id: string) { let q = this.gunGeo.get(id); if (!q) { const m = await loadModel(id); this.gunGeo.set(id, (q = { g: geometry(m), t: textureOf(m), n: m.bones.length, names: m.bones.map((b) => b.name) })); } return q; }
   private gunMesh(id: string): { m: THREE.Mesh; mat: THREE.ShaderMaterial } { const q = this.gunGeo.get(id)!, mat = modelMaterial(q.t, q.n, { shine: true, rim: 0.15 }), m = new THREE.Mesh(q.g, mat); m.frustumCulled = false; return { m, mat }; }
   private async man(a: Actor): Promise<void> {
-    const m = await loadModel(a.model), mat = modelMaterial(textureOf(m), JOINTS.length, { rim: a.side === "cop" ? 0.28 : 0.4, shine: true, blood: true }), mesh = new THREE.Mesh(geometry(m), mat); mesh.frustumCulled = false; this.scene.add(mesh);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.scale.setScalar(0.3); glow.visible = false; this.scene.add(glow); const shade = new THREE.Mesh(this.shadeGeo, this.shadeMat); shade.renderOrder = 2; this.scene.add(shade); this.men.set(a.id, { shade, rig: new Rig(), mesh, mat, gun: "", gmesh: null, gmat: null, glow });
+    const m = await loadModel(a.model), mat = modelMaterial(textureOf(m), m.bones.length, { rim: a.side === "cop" ? 0.28 : 0.4, shine: true, blood: true }), mesh = new THREE.Mesh(geometry(m), mat); mesh.frustumCulled = false; this.scene.add(mesh);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.scale.setScalar(0.3); glow.visible = false; this.scene.add(glow); const shade = new THREE.Mesh(this.shadeGeo, this.shadeMat); shade.renderOrder = 2; this.scene.add(shade); this.men.set(a.id, { main: "mp5a5", shade, rig: new Rig(), mesh, mat, gun: "", gmesh: null, gmat: null, glow });
   }
   /** 발밑의 그림자. 가운데가 짙고 가장자리로 갈수록 옅다. */
   private shadeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); private shadeMat = (() => { const n = 24, px = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x - 11.5, y - 11.5) / 11.5, k = Math.max(0, 1 - d); px[(y * n + x) * 4 + 3] = Math.floor(Math.min(1, k * 1.5) * 9) / 9 * 165; } const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); })();
@@ -138,8 +139,8 @@ export class Stage {
   private pet: Bottle | null = null;
   /** 헬멧에 단 야간투시경. */
   private wear(w: World, a: Actor, m: Man, dt: number): void {
-    const on = a.side === "cop" && w.hasNvg && this.gunGeo.has("pvs31"); let q = this.goggles.get(a.id); if (!on) { if (q) q.m.visible = false; return; } if (!q) { const { m: g, mat } = this.gunMesh("pvs31"); this.scene.add(g); this.goggles.set(a.id, (q = { m: g, mat, k: a.nv ? 1 : 0 })); }
-    q.k = damp(q.k, a.nv ? 1 : 0, 12, dt); q.m.visible = m.mesh.visible && !(a === w.me && this.back3 <= 0.3); const H = m.rig.mats[HEAD], u = 1 / 16, T = new THREE.Matrix4().makeTranslation(0, (29.5 - (1 - q.k) * 0.2) * u, (-3.9 + (1 - q.k) * 0.5) * u).multiply(new THREE.Matrix4().makeRotationX((1 - q.k) * 3.02)).multiply(new THREE.Matrix4().makeTranslation(0, -29.5 * u, 3.9 * u)), B = q.mat.uniforms.uB.value as THREE.Matrix4[]; B[0].copy(H); B[1].multiplyMatrices(H, T);
+    const on = a.side === "cop" && a.helm && w.hasNvg && this.gunGeo.has("pvs31"); let q = this.goggles.get(a.id); if (!on) { if (q) q.m.visible = false; return; } if (!q) { const { m: g, mat } = this.gunMesh("pvs31"); this.scene.add(g); this.goggles.set(a.id, (q = { m: g, mat, k: a.nv ? 1 : 0 })); }
+    q.k = damp(q.k, a.nv ? 1 : 0, 12, dt); q.m.visible = m.mesh.visible && !(a === w.me && this.back3 <= 0.3); goggle(q.mat.uniforms.uB.value as THREE.Matrix4[], m.rig.mats[HEAD], q.k);
   }
   private bins: { m: THREE.Mesh; mat: THREE.ShaderMaterial; names: string[]; pet: Bottle | null; bare: boolean; left: number; p: THREE.Vector3; q: THREE.Quaternion; v: number; floor: number; spin: THREE.Vector3; done: () => void; hit: boolean; t: number }[] = [];
   /** 빈 컵이나 캔을 쓰레기통에 던져 넣는다. */
@@ -191,7 +192,7 @@ export class Stage {
       const r = this.level.seen, rm = w.roomOf(a), body = mine && !this.third && !!a.seat && a.seat.k > 0.6, vis = (rm >= 0 ? r.has(rm) : true) && (!mine || this.back3 > 0.3); m.mesh.visible = vis || body; m.rig.sipping = mine && !!this.holding?.sip; { const lie = a.pose === "dead" || a.pose === "down", g = w.sp.ground(x, y - 0.2, z, 0.12); m.shade.visible = vis && g > -5; m.shade.position.set(x, g + 0.014, z); m.shade.rotation.y = a.rag ? Math.atan2(a.rag.p[12] - (a.rag.p[27] + a.rag.p[30]) / 2, a.rag.p[14] - (a.rag.p[29] + a.rag.p[32]) / 2) : a.yaw; m.shade.scale.set(lie ? 1.1 : 0.86, 1, lie ? 2.1 : a.pose === "kneel" || a.pose === "cuffed" || a.pose === "cower" ? 1.15 : 0.8); }
       if (m.gun !== id) { if (m.gmesh) { this.scene.remove(m.gmesh); m.gmesh = null; } m.gun = id; if (id && this.gunGeo.has(id)) { const q = this.gunMesh(id); m.gmesh = q.m; m.gmat = q.mat; this.scene.add(q.m); } }
       m.rig.want = mine ? this.reaching : null; { const c = w.hold.k === "cuff" && w.hold.id === a.id ? w.hold.t / w.hold.need : w.actors.reduce((q, o) => (o.cuffer === a.id && o.hp > 0 ? Math.max(q, o.hands / 2) : q), 0); m.rig.bind = a.side === "sus" && a.pose !== "cuffed" ? (c > 0 ? c : damp(m.rig.bind, 0, 8, dt)) : 0; } m.rig.update(a, x, y, z, t, dt, m.gun === "cuffs" ? null : m.gun || null); if (w.haul?.id === a.id) { const q = w.me, dx = (q.px - q.x) * (1 - k), dy = (q.py - q.y) * (1 - k), dz = (q.pz - q.z) * (1 - k); for (const o of m.rig.mats) { o.elements[12] += dx; o.elements[13] += dy; o.elements[14] += dz; } } // 멘 몸은 카메라와 함께 흐른다
-      (m.mat.uniforms.uB.value as THREE.Matrix4[]).forEach((q, i) => { q.copy(m.rig.mats[i]); if (body && !vis && /spine|head|arm|fore|hand/.test(JOINTS[i].name)) q.makeScale(0, 0, 0); });
+      dress(m.mat.uniforms.uB.value as THREE.Matrix4[], m.rig.mats, { vest: a.vest, helmet: a.helm, main: (m.main = a.guns[0]?.id ?? m.main), bangs: mine ? w.bangsLeft : a.side === "cop" ? 2 : 0 }, body && !vis ? /spine|head|arm|fore|hand/ : undefined);
       if (m.gmesh && m.gmat) { m.gmesh.visible = vis && (m.rig.gunOn || id === "cuffs"); if (id === "cuffs") m.rig.wrists(m.rig.gun); const nm = this.gunGeo.get(id)?.names, off = g && id === g.id ? hidden(id, g.parts) : null; (m.gmat.uniforms.uB.value as THREE.Matrix4[]).forEach((q, i) => { q.copy(m.rig.gun); const b = nm?.[i] ?? ""; const inBox = /^(mag|s\d|r\d)$/.test(b); if (inBox && m.rig.out && m.rig.inHand) q.copy(m.rig.box); else if ((m.rig.out && inBox) || b === "shell" || off?.has(b) || (mine && this.holding && ((b === "open" && !this.holding.open) || (b === "cap" && this.holding.open && id === "drink_gatorace")))) q.makeScale(0, 0, 0); }); if (mine) { const H = this.holding, pet = !!H && id === "drink_gatorace"; if (pet && !this.pet) { this.pet = new Bottle(DRINKS.find((d) => d.id === "gatorace")!.liquid); this.scene.add(this.pet.root); } if (this.pet) { this.pet.root.visible = pet && m.gmesh.visible; if (pet) this.pet.set(m.rig.gun, new THREE.Vector3(-H!.slosh[0], 1, -H!.slosh[1]), H!.left, dt, H!.gulp, 0.2); } } } else if (mine && this.pet) this.pet.root.visible = false;
       this.wear(w, a, m, dt); this.sling(a, m);
     }
