@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KIT, type Kit } from "../src/sim/arms";
+import { seize } from "../src/sim/hostage";
+import { LINES, RANK, span, type Line } from "../src/sim/talk";
 import { mend } from "../src/ui/settings";
 import { command, ownSide } from "../src/sim/squad";
 import { wears } from "../src/render/wear";
@@ -8,7 +10,7 @@ import { IDLE, World } from "../src/sim/world";
 /** 거실에 팀을 세우고, 항복한 적 하나와 웅크린 민간인 하나를 둔다. */
 const scene = (seed: number) => {
   const w = new World("house", { ...KIT }, seed); w.god = true; const sus = w.actors.filter((a) => a.side === "sus"), civ = w.actors.find((a) => a.side === "civ")!, b = sus[0], x = sus[1]; for (const q of w.actors) if (q.side !== "cop" && q !== b && q !== civ && q !== x) { q.hp = 0; q.pose = "dead"; }
-  w.actors.filter((a) => a.side === "cop").forEach((q, i) => Object.assign(q, { x: 10.6 + (i % 3) * 0.7, y: 0, z: 10 + (i > 2 ? 0.7 : 0) })); w.trail.length = 0; Object.assign(b, { x: 11.8, y: 0, z: 7.6 }); Object.assign(civ, { x: 10.2, y: 0, z: 7.8, pose: "cower" }); Object.assign(x, { x: 1, y: 3, z: 1, hp: 0, pose: "dead" }); w.yieldTo(b); return { w, b, civ, x };
+  w.actors.filter((a) => a.side === "cop").forEach((q, i) => Object.assign(q, { x: 10.6 + (i % 3) * 0.7, y: 0, z: 10 + (i > 2 ? 0.7 : 0) })); w.trail.length = 0; Object.assign(b, { x: 11.8, y: 0, z: 7.6 }); Object.assign(civ, { x: 10.2, y: 0, z: 7.8, pose: "cower" }); Object.assign(x, { x: 1, y: 3, z: 1, hp: 0, pose: "dead" }); b.brain!.fake = false; w.yieldTo(b); return { w, b, civ, x };
 };
 const run = (w: World, s: number, f?: () => void) => { const said: string[] = []; for (let i = 0; i < s * 60; i++) { w.step({ ...IDLE, yaw: 0 }); for (const e of w.ev) if (e.t === "say") said.push(e.text); w.ev.length = 0; f?.(); } return said; };
 describe("명령이 없어도", () => {
@@ -40,4 +42,14 @@ describe("문과 창", () => {
 });
 describe("문을 당겨 열기", () => {
   it("화장실 문은 살짝 연 뒤 걸어가며 밀어도 들어갈 수 있다", () => { const w = new World("house", { ...KIT, mates: 0 }, 1); w.god = true; for (const q of w.actors) if (q !== w.me) { q.x = 30; q.z = 26; q.hp = 0; q.pose = "dead"; } const d = w.sp.doors.find((q) => q.def.name === "화장실문")!; Object.assign(w.me, { x: d.def.x + 0.85, y: 0, z: d.def.z }); const yaw = Math.PI / 2; w.openDoor(d, w.me, "peek"); for (let i = 0; i < 50; i++) w.step({ ...IDLE, yaw }); w.openDoor(d, w.me, "open"); for (let i = 0; i < 240; i++) w.step({ ...IDLE, yaw, mz: -1 }); expect(w.me.x).toBeLessThan(d.def.x - 0.2); });
+});
+describe("무전", () => {
+  it("팀원의 말은 겹치지 않고, 급한 말만 끊고 들어온다", () => {
+    let n = 0, cut = 0; for (let s = 1; s <= 4; s++) { const w = new World("house", { ...KIT }, s); w.god = true; let till = -9, rank = 0; const names = w.sp.doors.map((d) => d.i); for (let i = 0; i < 60 * 40; i++) { if (i % 90 === 30) command(w, i % 180 < 90 ? { k: "follow" } : { k: "door", door: names[(i / 90) % 6 | 0], how: "open", hold: false }); w.step(IDLE); for (const e of w.ev) if (e.t === "say" && w.actors[e.id].side === "cop" && e.id !== w.me.id) { const k = (Object.keys(LINES) as Line[]).find((q) => (LINES[q] as readonly string[]).includes(e.text))!, r = RANK[k] ?? 1; n++; if (w.t < till - 0.01) { cut++; expect(r, e.text).toBe(3); expect(rank).toBeLessThan(3); } till = w.t + span(e.text); rank = r; } w.ev.length = 0; } } expect(n).toBeGreaterThan(20); expect(cut / n).toBeLessThan(0.25);
+  });
+});
+describe("인질극의 시간", () => {
+  const set = (s: number, x: number) => { const w = new World("house", { ...KIT, mates: 0 }, s), l = w.actors.filter((a) => a.side === "sus"), a = l[0], c = w.actors.find((q) => q.side === "civ")!; l.slice(1).forEach((q) => { q.hp = 0; q.pose = "dead"; }); w.god = true; a.guns = [{ id: "glock17", ammo: "9fmj", load: 17, chamber: true, mags: [] }, null, null]; Object.assign(a, { x: 15, y: 0, z: 10.4 }); Object.assign(c, { x: 15, y: 0, z: 10.4, hp: 100 }); Object.assign(w.me, { x, y: 0, z: 10.4 }); seize(w, a, c); return { w, a, c }; };
+  it("결판이 나기 전에 미리 말로 알린다", () => { for (let s = 1; s <= 6; s++) { const { w, a } = set(s, 11.6); let told = -1; for (let i = 0; i < 60 * 140 && a.grab >= 0; i++) { w.step({ ...IDLE, yaw: -Math.PI / 2 }); if (told < 0 && w.ev.some((e) => e.t === "say" && (LINES.hurry as readonly string[]).includes(e.text))) told = w.t; w.ev.length = 0; } if (w.t > 60) { expect(told).toBeGreaterThan(0); expect(w.t - told).toBeGreaterThan(8); } } });
+  it("총을 내리고 물러서 있으면 인질이 덜 숨진다", () => { const run2 = (x: number) => { let dead = 0; for (let s = 1; s <= 30; s++) { const { w, a, c } = set(s, x); for (let i = 0; i < 60 * 150 && a.grab >= 0; i++) { w.step({ ...IDLE, yaw: -Math.PI / 2 }); w.ev.length = 0; } for (let i = 0; i < 30; i++) w.step(IDLE); if (c.hp <= 0) dead++; } return dead; }; const near = run2(12.2), far = run2(10); expect(far).toBeLessThan(near); expect(far).toBeLessThan(8); });
 });

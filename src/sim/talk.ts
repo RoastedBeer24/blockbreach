@@ -17,6 +17,7 @@ export const LINES = {
   talk: ["진정해. 총 내렸어. 얘기 좀 하자.", "아무도 다치지 않게 끝내자.", "원하는 게 뭐야? 듣고 있어.", "그 사람은 보내 줘. 너도 살 수 있어."],
   demand: ["물러서! 이 사람 죽는다!", "가까이 오지 마!", "총 치워! 치우라고!", "전부 나가! 당장!"],
   back: ["더 오면 쏜다!", "뒤로 가! 뒤로!", "총 내리라고 했다!"],
+  hurry: ["시간 끌지 마! 오래 안 기다려!", "얼마 안 남았어! 어떻게 할 거야!"],
   last: ["마지막이다! 물러서!", "진짜 쏜다! 쏜다고!"],
   tired: ["…더는 못 하겠다.", "팔이 떨린다. 그만하자…"],
   flank: ["옆으로 돌아!", "뒤로 돌아가! 내가 잡고 있을게!", "저쪽으로 가!"],
@@ -51,3 +52,7 @@ export const LINES = {
   wait: ["여기서 지킨다.", "자리 지키겠다."],
 } as const;
 export type Line = keyof typeof LINES;
+/** 팀원의 말이 급한 정도. 3은 남의 말을 끊고, 1과 2는 차례를 기다리고, 0은 바쁘면 하지 않는다. */
+export const RANK: Partial<Record<Line, number>> = { contact: 3, bang: 3, noShot: 3, shout: 3, ram: 2, locked: 2, reload: 2, cover: 2, down: 2, enter: 2, ready: 2, clear: 2, clearAll: 2, cant: 2, cuffed: 1, secured: 1, bind: 1, care: 1, mend: 1, open: 1, stack: 1, yes: 1, snipe: 1, follow: 0, wait: 0, unseen: 0, ajar: 0 };
+/** 한마디에 걸리는 시간(초). */
+export const span = (text: string) => 0.3 + text.length * 0.085;

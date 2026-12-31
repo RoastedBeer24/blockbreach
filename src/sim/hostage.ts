@@ -10,7 +10,7 @@ export function prey(w: World, a: Actor): Actor | null {
   for (const b of w.actors) if (b.side === "civ" && b.hp > 0 && !b.safe && b.held < 0) { const d = dist3(a, b); if (d < bd && w.roomOf(b) === w.roomOf(a)) (bd = d), (best = b); } return best;
 }
 export function seize(w: World, a: Actor, c: Actor): void {
-  const b = a.brain!; b.mode = "hostage"; a.grab = c.id; c.held = a.id; c.pose = "held"; c.nav.path = []; b.grip = clamp(0.5 - b.nerve * 0.2, 0.3, 0.5); b.trust = 0; b.since = w.t; b.jolt = 0; b.shotAt = w.t; b.wait = 0; b.warned = false; a.crouch = 0; w.say(a, "demand", true); b.goal = corner(w, a);
+  const b = a.brain!; b.mode = "hostage"; a.grab = c.id; c.held = a.id; c.pose = "held"; c.nav.path = []; b.grip = clamp(0.5 - b.nerve * 0.2, 0.3, 0.5); b.trust = 0; b.since = w.t; b.jolt = 0; b.shotAt = w.t; b.wait = 0; b.warned = false; b.more = 0; b.told = 0; a.crouch = 0; w.say(a, "demand", true); b.goal = corner(w, a);
 }
 /** 등을 벽에 대고 문을 바라볼 수 있는 구석. */
 function corner(w: World, a: Actor): V3 | null {
@@ -26,10 +26,14 @@ export function parley(w: World, a: Actor, by: Actor): void {
   if (b.trust >= 1 && b.grip < 0.45) { w.say(a, "release", true); w.yieldTo(a); } else w.say(a, b.trust > 0.55 ? "waver" : "demand", true);
 }
 export const tension = (g: number): "진정" | "불안" | "흥분" => (g < 0.34 ? "진정" : g < 0.68 ? "불안" : "흥분");
+/** 결판이 나기까지 남은 시간(초). 물러서 주면 늘어난다. */
+export const patience = (w: World, a: Actor): number => 65 + a.brain!.nerve * 40 + (a.brain!.more ?? 0) - (w.t - a.brain!.since);
 export function stepHostage(w: World, a: Actor): void {
   const b = a.brain!, c = w.actors[a.grab]; a.threat = w.t; a.aiming = true; a.crouch = damp(a.crouch, 0, 6, DT); if ((b.wait -= DT) <= 0) { b.wait = w.rng.range(1.2, 3.2) * (b.peek ? 1 : 1.3 + b.grip); b.peek = !b.peek; } a.lean = damp(a.lean, b.peek ? -0.55 : -0.06, 5, DT); // 머리를 내밀었다가 인질 뒤로 숨긴다
   const eyes = w.cops().filter((q) => dist3(q, a) < 14 && w.sees(a, q, 3.2, 14)); let near = 99, T: Actor | null = null; for (const q of eyes) { const d = dist2(q, a); if (d < near) (near = d), (T = q); }
   let up = eyes.length ? 0.006 : -0.03; if (near < 2.2) up += 0.2; else if (near < 3.3) up += 0.05; if (eyes.length > 2) up += 0.008 * (eyes.length - 2); if (eyes.includes(w.me) && w.me.ads > 0.5 && w.inFov(w.me, a.x, a.z, 0.3)) up += 0.03;
+  if (eyes.includes(w.me) && near > 4 && w.me.ads < 0.4 && w.me.pt < 0.4 && dist2(w.me, a) > 4) { up -= 0.022; b.trust = Math.min(0.9, b.trust + DT * 0.006); b.more = Math.min(25, (b.more ?? 0) + DT * 0.4); } // 총을 내리고 물러서 있으면 조금씩 가라앉는다
+  { const l = patience(w, a), n = l < 10 ? 2 : l < 27 ? 1 : 0; if (n > (b.told ?? 0)) { b.told = n; w.say(a, n === 2 ? "last" : "hurry", true); } } // 시간이 다 되어 감을 알린다
   if (w.t - b.since < 5) up *= 0.35; if (near < 3.3 && dist2(w.me, a) > 3.3) up *= 0.5; // 막 붙잡은 때에는 말할 틈을 준다. 팀원보다 내가 다가설 때 더 놀란다
   if (w.actors.some((q) => q.order?.k === "snipe" && eyes.includes(q) && Math.hypot(q.vx, q.vz) > 0.5)) up += 0.04; // 옆으로 돌아가는 것이 보인다
   b.grip = clamp(b.grip + up * DT, 0, 2); const bang = w.actors.find((q) => w.t - q.lastShot < DT * 1.5 && dist3(q, a) < 14); if (bang && w.t > b.jolt) { b.jolt = w.t + 1.3; b.grip += w.roomOf(bang) === w.roomOf(a) || eyes.includes(bang) ? 0.14 : 0.03; } // 같은 자리의 총소리에 크게 놀란다
@@ -37,7 +41,7 @@ export function stepHostage(w: World, a: Actor): void {
   if (b.goal) { if (w.go(a, b.goal, 0.8, 0.25, false) || a.nav.fail) b.goal = null; } else { w.halt(a); if (near < 1.9 && w.rng.chance(DT * 0.8)) b.goal = corner(w, a); }
   if (b.grip > 0.7 && !b.warned) { b.warned = true; w.say(a, "last", true); } else if (b.grip < 0.5) b.warned = false; if (T && w.t - a.talkT > 7) w.say(a, near < 3.3 ? "back" : "demand"); if (w.rng.chance(DT * 0.12)) w.say(c, "civ");
   // 끝없이 버티지는 못한다: 오래 끌면 지쳐서 놓아 주거나, 아무도 보지 않으면 버리고 달아나거나, 남은 것을 걸고 터뜨린다
-  if (w.t - b.since > 65 + b.nerve * 40 && b.grip < 1) { if (b.nerve < 0.5 || b.trust > 0.35) { w.say(a, "tired", true); w.yieldTo(a); return; } if (!eyes.length) { a.grab = -1; free(w, c); a.lean = 0; b.mode = "alert"; b.t = 20; b.taker = false; b.goal = null; w.say(a, "flee", true); return; } b.grip += DT * 0.09; }
+  if (patience(w, a) < 0 && b.grip < 1) { if (b.nerve < 0.5 || b.trust > 0.35) { w.say(a, "tired", true); w.yieldTo(a); return; } if (!eyes.length) { a.grab = -1; free(w, c); a.lean = 0; b.mode = "alert"; b.t = 20; b.taker = false; b.goal = null; w.say(a, "flee", true); return; } b.grip += DT * 0.09; }
   if (b.grip < 1) return;
   // 한계를 넘었다: 인질을 쏘거나, 밀쳐 내고 싸운다
   const mean = w.rng.chance(0.4 + b.nerve * 0.2); a.grab = -1; free(w, c, false); b.mode = "fight"; b.react = 0.25; b.goal = null; b.press = 0; a.lean = 0; b.grip = 0;

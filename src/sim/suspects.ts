@@ -5,7 +5,7 @@ import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./m
 import { DT, type Actor, type World } from "./world";
 
 export interface Brain {
-  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number;
+  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number;
 }
 const up = (w: World, a: Actor) => !!w.gunOf(a);
 
@@ -77,7 +77,7 @@ export function stepSuspect(w: World, a: Actor): void {
   if (a.pose !== "stand") {
     w.halt(a); a.aiming = false;
     // 거짓 항복: 아무도 보지 않을 때 숨긴 권총을 꺼낸다
-    if (b.fake && !a.safe && a.pose === "kneel" && a.stun <= 0) { const eyes = w.cops().some((c) => w.sees(c, a, 0.75, 12)); b.fakeT -= eyes ? 0 : DT; if (b.fakeT <= 0) { b.fake = false; a.pose = "stand"; a.guns[0] = { id: "glock17", ammo: "9fmj", load: 9, chamber: true, mags: [] }; b.mode = "fight"; b.react = 0.5; b.nerve = 0.9; b.press = 0; a.threat = w.t; w.say(a, "fake", true); } }
+    if (b.fake && !a.safe && a.pose === "kneel" && a.stun <= 0) { const eyes = w.cops().some((c) => c.cuffer === a.id || w.sees(c, a, 0.75, 12)) || (w.hold.k === "cuff" && w.hold.id === a.id); /* 손이 잡혀 있으면 꺼내지 못한다 */ b.fakeT -= eyes ? 0 : DT; if (b.fakeT <= 0) { b.fake = false; a.pose = "stand"; a.guns[0] = { id: "glock17", ammo: "9fmj", load: 9, chamber: true, mags: [] }; b.mode = "fight"; b.react = 0.5; b.nerve = 0.9; b.press = 0; a.threat = w.t; w.say(a, "fake", true); } }
     return;
   }
   if (a.stun > 0) { w.halt(a); a.aiming = false; b.react = Math.max(b.react, 0.5); b.err = 0.14; return; }

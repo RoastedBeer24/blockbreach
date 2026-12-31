@@ -14,14 +14,14 @@ import { GUNS, type GunId } from "./sim/arms";
 import { clamp, dist3, fwd, rayBox, v3, wrap, yawTo } from "./sim/math";
 import { clean, hidden } from "./sim/parts";
 import { beyond, command, ownSide, picked, type Cmd } from "./sim/squad";
-import { tension } from "./sim/hostage";
+import { patience, tension } from "./sim/hostage";
 import { DRINKS } from "./art/model/drinks";
 import { DT, IDLE, stat, World, type Input } from "./sim/world";
 import { lay, lift as hoist } from "./sim/haul";
 import { Hud, TEAM, type WheelItem } from "./ui/hud";
 import { Screens, thumbs } from "./ui/screens";
 import { keep, kit, settings } from "./ui/settings";
-import { MIX, Sound } from "./ui/sound";
+import { FEET, MIX, Sound } from "./ui/sound";
 
 const canvas = document.getElementById("view") as HTMLCanvasElement, query = new URLSearchParams(location.search), TEST = query.has("test");
 const stage = new Stage(canvas), hud = new Hud(), snd = new Sound();
@@ -226,7 +226,7 @@ function events(): void {
       case "body": if (e.id !== me.id) snd.small(e.armor ? "armor" : "hit", { p: e.p, far: 9 }); break; case "hurt": hud.hurt(e.dir, e.dmg); snd.small(e.armor ? "armor" : "hit", { gain: 1.2 }); break;
       case "say": { const a = w.actors[e.id], d = dist3(a, me), m = a !== me && wall(w.eye(a)); snd.voice(e.text, a.id, e.loud, a === me ? { gain: 0.5 } : { p: w.eye(a), muffle: m }); if (a.side === "cop" || (d < (e.loud ? 16 : 8) && !(m && d > 9))) hud.say(a.name, a === me ? "#ffffff" : a.side === "cop" ? TEAM[a.team] : a.side === "civ" ? "#6fc48a" : "#e2574c", e.text); break; }
       case "door": snd.door(e.how, e.p, wall(e.p)); break; case "bang": snd.bang(e.p, wall(e.p)); if (me.blind > 0.3) { snd.deafen(me.blind); hud.bang(me.blind / 2.4); } break; case "bounce": snd.small("bounce", { p: e.p, gain: Math.min(1, e.v / 4) }); break; case "throw": snd.small("throw", { p: w.eye(w.actors[e.id]) }); break; case "glass": snd.glass(e.whole, e.p, wall(e.p)); break; case "climb": snd.climb(e.id === me.id ? { gain: 0.8 } : { p: e.p }); break; case "land": snd.land(e.v, e.id === me.id ? { gain: 0.8 } : { p: e.p }); break;
-      case "step": snd.step(e.stuff, e.run, e.id === me.id ? { gain: 0.38 } : { p: e.p, muffle: wall(v3(e.p.x, e.p.y + 0.4, e.p.z)), gain: 1.3 }); break; case "blow": snd.small(e.hit === "none" ? "swing" : e.hit === "wall" ? "knock" : e.k === "blade" ? "slash" : "thud", e.id === me.id ? { gain: 0.9 } : { p: e.p }); break; case "drop": snd.small("empty", { p: e.p, gain: 1.4 }); break; case "target": snd.small("ding", { p: e.p, far: 40, gain: 0.7 }); hud.note(`${e.score}점`, 0.9); break;
+      case "step": snd.step(e.stuff, e.run, e.id === me.id ? { gain: FEET.me } : { p: e.p, muffle: wall(v3(e.p.x, e.p.y + 0.4, e.p.z)), gain: w.actors[e.id].side === "cop" ? FEET.cop : FEET.other }, e.id !== me.id && w.actors[e.id].side === "cop"); break; case "blow": snd.small(e.hit === "none" ? "swing" : e.hit === "wall" ? "knock" : e.k === "blade" ? "slash" : "thud", e.id === me.id ? { gain: 0.9 } : { p: e.p }); break; case "drop": snd.small("empty", { p: e.p, gain: 1.4 }); break; case "target": snd.small("ding", { p: e.p, far: 40, gain: 0.7 }); hud.note(`${e.score}점`, 0.9); break;
       case "ui": if (e.k === "note" && e.text) { hud.note(e.text); snd.small("bad", { gain: 0.5 }); } else if (e.k === "order" && e.text) hud.note(e.text, 1.8); else if (e.k === "empty") snd.small("empty"); else if (e.k === "reload") { const g = w.gunOf(me); if (g && GUNS[g.id].single) snd.small(me.dry ? "port" : "shell", { gain: 0.8 }); else if (g) snd.reload(g.id, me.dry); } else if (e.k === "cuff") { const b = w.actors[e.id!]; snd.small("cuff", { p: w.chest(b) }); } else if (e.k === "power") { snd.small("power"); hud.note(w.power ? "전기가 들어왔다" : "집 안의 불이 꺼졌다"); } else if (e.k === "bandage") snd.small("bandage"); else if (e.k === "clear") { hud.note("전 구역 확보. 상황 종료", 5); snd.small("ok"); } else if (e.k === "fail") snd.small("bad"); break;
     }
   }
@@ -237,7 +237,7 @@ function goal(): string {
   const s = w.actors.filter((a) => a.side === "sus" && a.safe).length, c = w.actors.filter((a) => a.side === "civ" && a.safe && a.hp > 0).length; if (w.phase === "clear") return `<h3 class="ok">임무 완료</h3><p>차로 돌아가거나 <kbd>Enter</kbd>복귀</p>`;
   return `<h3>주택가 인질 사건</h3><p>용의자를 모두 제압하고 민간인을 구한다</p>${held()}<p>제압한 용의자 <b>${s}</b> · 확보한 민간인 <b>${c}</b></p>${tips < 75 ? "<p><kbd>Z</kbd>투항 외치기 <kbd>T</kbd>팀 명령 <kbd>M</kbd>평면도</p>" : ""}`;
 }
-function held(): string { const c = captor(); if (!c) return ""; const s = tension(c.brain!.grip); return `<p>인질범 상태 <b style="color:${s === "진정" ? "#6fc48a" : s === "불안" ? "#e8b84a" : "#e2574c"}">${s}</b></p><p>총을 내리고 떨어져서 <kbd>Z</kbd>말 걸기</p>`; }
+function held(): string { const c = captor(); if (!c) return ""; const s = tension(c.brain!.grip), left = patience(w, c); return `<p>인질범 상태 <b style="color:${s === "진정" ? "#6fc48a" : s === "불안" ? "#e8b84a" : "#e2574c"}">${s}</b></p>${left < 30 ? `<p style="color:#e2574c"><b>오래 버티지 못한다: 약 ${Math.max(5, Math.ceil(left / 5) * 5)}초</b></p>` : ""}<p>총을 내리고 물러서면 가라앉는다. <kbd>Z</kbd>말 걸기</p>`; }
 function prompt(): string {
   const a = w.me; if (a.hp <= 0 || busy) return ""; if (w.hold.k === "bandage") return "붕대를 감는 중"; if (w.haul) { const f = w.focus(); return w.haul.to ? "내려놓는 중" : f.k === "door" && a.pitch >= -0.55 ? `<kbd>F</kbd>${f.label}<br><small>아래를 보고 F: 내려놓기</small>` : "<kbd>F</kbd>내려놓기"; } 
   const cn = stage.canteen; document.getElementById("hud")!.classList.toggle("under", stage.near); if (stage.near && cn) return grabbing ? "" : cn.phase === "idle" ? `<b>${cn.chosen.name}</b><br>왼쪽 단추: 카드 대고 뽑기 <small>마우스나 WASD로 고르기 · F 그만두기</small>` : cn.phase === "ready" ? "<kbd>F</kbd>꺼내기" : "";

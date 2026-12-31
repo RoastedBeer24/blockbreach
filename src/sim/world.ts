@@ -12,7 +12,7 @@ import { makeSquad, relieve, stepOfficer, stepSquad, type Order, type Squad } fr
 import { carry } from "./hostage";
 import { hitRag, makeRag, middle, shoveRag, stepRag, type Rag } from "./ragdoll";
 import { complySuspect, hearSuspect, stepSuspect, type Brain } from "./suspects";
-import { LINES, type Line } from "./talk";
+import { LINES, RANK, span, type Line } from "./talk";
 
 export const DT = 1 / 60;
 export interface GunState { id: GunId; ammo: AmmoId; load: number; chamber: boolean; mags: number[]; /** 총 옆에 꽂힌 탄 (mags에 든 것 가운데) */ side?: number; /** 이번 탄을 옆에서 뽑는가 */ pick?: boolean; /** 단 부품. 없으면 맨 총 */ parts?: Parts; /** 조정간이 연발에 있다 */ full?: boolean }
@@ -126,9 +126,17 @@ export class World {
   // ---- 말과 소리
   say(a: Actor, k: Line, force = false): void {
     if (a.hp <= 0 || (!force && this.t - a.talkT < 2.2)) return;
-    a.talkT = this.t;
-    this.ev.push({ t: "say", id: a.id, text: this.rng.pick(LINES[k]), loud: a.side !== "civ" });
+    if (a.side === "cop" && a !== this.me && this.mission) { // 팀원들은 한 무전을 나눠 쓴다: 급한 말이 먼저고, 나머지는 차례를 기다리거나 하지 않는다
+      const r = RANK[k] ?? 1, R = this.radio; if (R.k === k && this.t - R.at < 2.5) return;
+      if (this.t < R.till && !(r === 3 && R.rank < 3)) { if (r > 0 && this.queue.length < 3 && !this.queue.some((q) => q.k === k)) this.queue.push({ id: a.id, k, r, by: this.t + (r === 1 ? 2.2 : 3) }); return; }
+      this.speak(a, k); return;
+    }
+    a.talkT = this.t; this.ev.push({ t: "say", id: a.id, text: this.rng.pick(LINES[k]), loud: a.side !== "civ" });
   }
+  private radio: { k: Line | ""; rank: number; at: number; till: number } = { k: "", rank: 0, at: -9, till: -9 }; private queue: { id: number; k: Line; r: number; by: number }[] = [];
+  private speak(a: Actor, k: Line): void { const text = this.rng.pick(LINES[k]); a.talkT = this.t; this.radio = { k, rank: RANK[k] ?? 1, at: this.t, till: this.t + span(text) }; this.ev.push({ t: "say", id: a.id, text, loud: true }); }
+  /** 무전이 비면 기다리던 말 가운데 급한 것부터 한다. 때를 놓친 말은 버린다. */
+  private stepRadio(): void { if (!this.queue.length || this.t < this.radio.till + 0.12) return; this.queue = this.queue.filter((q) => q.by > this.t && this.actors[q.id].hp > 0); this.queue.sort((p, q) => q.r - p.r); const q = this.queue.shift(); if (q) this.speak(this.actors[q.id], q.k); }
   noise(p: V3, radius: number, by: Actor | null): void {
     for (const a of this.actors) {
       if (a.side !== "sus" || !a.brain || !this.able(a) || a === by || (by && by.side === "sus" && radius < 20)) continue;
@@ -489,7 +497,7 @@ export class World {
       if (a.grab >= 0) carry(this, a);
     }
     for (const a of this.actors) if (a.grab >= 0 && (a.hp <= 0 || this.actors[a.grab].hp <= 0)) carry(this, a);
-    this.stepBangs(); this.crowd();
+    this.stepBangs(); this.crowd(); this.stepRadio();
     for (const q of this.targets) { q.hit = Math.max(0, q.hit - DT); if (!q.hit) q.up = near(q.up, 1, DT * 2.4); }
     if (this.mission && this.phase === "play" && !this.actors.some((a) => (a.side === "sus" && !a.safe) || (a.side === "civ" && a.hp > 0 && !a.safe))) {
       if (this.actors.some((a) => a.side === "civ") && !this.actors.some((a) => a.side === "civ" && a.hp > 0)) { this.phase = "fail"; this.failT = this.t; this.failWhy = "구할 사람이 모두 숨졌다"; this.ev.push({ t: "ui", k: "note", text: this.failWhy }, { t: "ui", k: "fail" }); return; }
