@@ -38,6 +38,7 @@ export function workAt(d: Door, side: number, how: Force): V3 { const p = lockAt
 const mid = (d: Door) => v3(d.def.x, d.def.y + 1, d.def.z);
 /** 문을 연다. 된 일이 있으면 참. */
 export function force(w: World, d: Door, by: Actor, how: Exclude<Force, "charge">): boolean {
+  if (w.link) { w.link("force", [d.i, how]); return how !== "pick" || d.locked; }
   const p = mid(d), side = w.sp.side(d, by.x, by.z), L = lockAt(d); if (d.broken) return false;
   if (how === "pick") { d.tried = true; if (!d.locked) return false; d.locked = false; w.ev.push({ t: "door", door: d.i, how: "picked", p: L }); w.noise(L, 1.5, by); return true; }
   if (how === "slug") {
@@ -48,7 +49,7 @@ export function force(w: World, d: Door, by: Actor, how: Exclude<Force, "charge"
   d.locked = d.wedged = false; d.lock = 0; d.tried = true; d.to = side; d.speed = 3.2; w.ev.push({ t: "door", door: d.i, how: "pry", p: L }); w.noise(p, 7, by); void CELL_U; return true;
 }
 export interface Charge { door: number; side: number; by: number }
-export function plant(w: World, d: Door, by: Actor): boolean { if (by.gearN <= 0 || d.broken || w.charges.some((c) => c.door === d.i)) return false; by.gearN--; w.charges.push({ door: d.i, side: w.sp.side(d, by.x, by.z), by: by.id }); w.ev.push({ t: "door", door: d.i, how: "wedge", p: mid(d) }); w.noise(mid(d), 2, by); return true; }
+export function plant(w: World, d: Door, by: Actor): boolean { if (w.link) { w.link("plant", [d.i]); return by.gearN > 0 && !d.broken; } if (by.gearN <= 0 || d.broken || w.charges.some((c) => c.door === d.i)) return false; by.gearN--; w.charges.push({ door: d.i, side: w.sp.side(d, by.x, by.z), by: by.id }); w.ev.push({ t: "door", door: d.i, how: "wedge", p: mid(d) }); w.noise(mid(d), 2, by); return true; }
 /** 폭약을 붙인 쪽 정면의 위험한 자리인가. */
 const front = (w: World, c: Charge, p: V3, wide = 0.8) => { const d = w.sp.doors[c.door].def; return Math.abs(p.y - d.y) < 1.4 && dist2(p, d) < 3 && Math.abs(d.axis === "x" ? p.x - d.x : p.z - d.z) < wide && w.sp.side(w.sp.doors[c.door], p.x, p.z) === c.side; };
 export function risk(w: World, c: Charge): Actor[] { return w.actors.filter((a) => a.side === "cop" && a.hp > 0 && front(w, c, a)); }
@@ -59,13 +60,14 @@ export function standoff(w: World, c: Charge, n: number): V3[] {
 }
 /** 폭약을 터뜨린다: 문짝은 날아가고, 너머 가까이 있던 사람은 크게 휘청인다. 붙인 쪽도 문 정면은 위험하다. */
 export function blow(w: World, c: Charge): void {
+  if (w.link) { w.link("detonate", [c.door]); return; }
   const d = w.sp.doors[c.door], p = mid(d), by = w.actors[c.by], ax = d.def.axis === "x"; w.charges = w.charges.filter((q) => q !== c); w.ev.push({ t: "blast", p, side: c.side, ax }); if (d.broken) return;
   d.locked = d.wedged = false; d.hp = 0; d.tried = true; d.to = c.side * 0.02; d.broken = d.fallen = true; d.fallTo = c.side; w.ev.push({ t: "door", door: d.i, how: "burst", p }); w.noise(p, 45, by);
   for (const a of w.actors) {
     if (a.hp <= 0 || Math.abs(a.y - d.def.y) > 1.4) continue; const D = dist2(a, d.def); if (D > 5.5) continue; const far = w.sp.side(d, a.x, a.z) !== c.side, lat = Math.abs(ax ? a.x - d.def.x : a.z - d.def.z), n = (far ? -1 : 1) * c.side * 0.3, o = ax ? v3(p.x, p.y + 0.3, p.z + n) : v3(p.x - n, p.y + 0.3, p.z); if (!w.sp.clear(o, w.chest(a))) continue;
     const s = far ? clamp((6 - D) / 4, 0.2, 1) : lat < 0.62 ? clamp((2.8 - D) / 1.8) : 0; if (s <= 0) { a.blind = Math.max(a.blind, 0.25); continue; }
     const held = a.guard > 0.5 && w.inFov(a, d.def.x, d.def.z, 0.7) ? 0.35 : 1, hurt = (far ? clamp((1.9 - D) / 1.2) * 55 : s * 40) * held; a.blind = Math.max(a.blind, 1.6 * s * held);
-    if (hurt > 1 && !(a === w.me && w.god)) { a.hp = Math.max(6, a.hp - hurt); a.hit = 1; const l = D || 1, u = v3((a.x - d.def.x) / l, 0, (a.z - d.def.z) / l); w.ev.push({ t: "body", id: a.id, p: w.chest(a), d: u, armor: true, zone: "chest", front: true, dmg: 0 }); if (a === w.me) w.ev.push({ t: "hurt", dir: wrap(Math.atan2(u.x, u.z) - a.yaw), dmg: hurt, armor: false }); if (a.side === "civ") { w.stats.civHurt++; w.ev.push({ t: "ui", k: "note", text: "민간인이 폭발에 다쳤다" }); } }
+    if (hurt > 1 && !(a.man && w.god)) { a.hp = Math.max(6, a.hp - hurt); a.hit = 1; const l = D || 1, u = v3((a.x - d.def.x) / l, 0, (a.z - d.def.z) / l); w.ev.push({ t: "body", id: a.id, p: w.chest(a), d: u, armor: true, zone: "chest", front: true, dmg: 0 }); if (a.man) w.ev.push({ t: "hurt", dir: wrap(Math.atan2(u.x, u.z) - a.yaw), dmg: hurt, armor: false, only: a.id }); if (a.side === "civ") { w.stats.civHurt++; w.ev.push({ t: "ui", k: "note", text: "민간인이 폭발에 다쳤다" }); } }
     if (a.side !== "cop") { w.stun(a, 6 * s); a.brain && (a.brain.press += 0.5 * s); } else if (!far) w.stun(a, 1.2 * s);
   }
 }
@@ -73,7 +75,7 @@ export function blow(w: World, c: Charge): void {
 // ---- 정찰 로봇
 export interface Bot { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; /** 날아가며 구른 정도 */ spin: number; fly: boolean; /** 두 바퀴가 구른 정도 */ l: number; r: number; v: number; hum: number; eye: number; heard: number }
 const R = 0.1, H = 0.14;
-export function throwBot(w: World, a: Actor, dir: V3, speed: number): void { if (a.gearN <= 0 || w.bot) return; a.gearN--; const e = w.eye(a); w.bot = { x: e.x + Math.cos(a.yaw) * 0.14, y: e.y - 0.1, z: e.z - Math.sin(a.yaw) * 0.14, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, yaw: a.yaw, spin: 0, fly: true, l: 0, r: 0, v: 0, hum: 0, eye: 0, heard: -9 }; w.ev.push({ t: "throw", id: a.id }); }
+export function throwBot(w: World, a: Actor, dir: V3, speed: number): void { if (w.link) { w.link("robot", [dir, speed]); return; } if (a.gearN <= 0 || w.bot) return; a.gearN--; const e = w.eye(a); w.bot = { x: e.x + Math.cos(a.yaw) * 0.14, y: e.y - 0.1, z: e.z - Math.sin(a.yaw) * 0.14, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, yaw: a.yaw, spin: 0, fly: true, l: 0, r: 0, v: 0, hum: 0, eye: 0, heard: -9 }; w.ev.push({ t: "throw", id: a.id }); }
 /** 떨어질 때까지는 구르고, 멈추면 바로 서서 조종을 따른다. turn은 왼쪽이 +, go는 앞이 +. */
 export function stepBot(w: World, turn: number, go: number): void {
   const b = w.bot; if (!b) return;
@@ -97,4 +99,4 @@ export function stepBot(w: World, turn: number, go: number): void {
 }
 /** 로봇을 주울 수 있는 자리에 있는가. */
 export function botNear(w: World): boolean { const b = w.bot, m = w.me; if (!b || b.fly || m.hp <= 0) return false; return dist2(m, b) < 1.5 && Math.abs(m.y - b.y) < 0.8 && Math.abs(wrap(yawTo(m.x, m.z, b.x, b.z) - m.yaw)) < 0.7 && m.pitch < -0.25; }
-export function takeBot(w: World): void { if (!w.bot) return; w.bot = null; w.me.gearN++; }
+export function takeBot(w: World): void { if (w.link) { w.link("takeBot", []); w.bot = null; return; } if (!w.bot) return; w.bot = null; w.me.gearN++; }

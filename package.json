@@ -14,7 +14,8 @@
     "play": "tsx tools/play.ts",
     "sound": "node tools/loud.mjs",
     "stress": "node tools/stress.mjs",
-    "e2e": "node tools/e2e.mjs"
+    "e2e": "node tools/e2e.mjs",
+    "lan": "node tools/lan.mjs"
   },
   "dependencies": {
     "pixelfx": "github:patch-gg/pixelfx#5294518",

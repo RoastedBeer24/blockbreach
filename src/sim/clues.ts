@@ -31,6 +31,7 @@ export function castClues(w: World): void {
 /** 눈앞의 읽지 않은 단서. */
 export function clueNear(w: World): number { const m = w.me, e = w.eye(m), f = fwd(m.yaw, m.pitch); let best = -1, top = 0.86; w.clues.forEach((c, i) => { if (c.read) return; const p = v3(c.x, c.y + 0.12, c.z), d = dist3(e, p); if (d > 2.4 || dist2(m, p) > 1.9) return; const q = ((p.x - e.x) * f.x + (p.y - e.y) * f.y + (p.z - e.z) * f.z) / d; if (q > top && w.sp.clear(e, v3(p.x, p.y + 0.1, p.z))) (top = q), (best = i); }); return best; }
 export function readClue(w: World, i: number): void {
+  if (w.link) { w.link("clue", [i]); return; }
   const c = w.clues[i]; if (!c || c.read) return; c.read = true; if (c.no && w.deal) w.deal.hint.add(c.no); if (c.traps) for (const d of w.sp.doors) if (d.trap) spot(w, d, true); w.ev.push({ t: "ui", k: "clue", id: i });
 }
 export const facts = (w: World): string[] => w.clues.filter((c) => c.read && c.fact).map((c) => c.fact);

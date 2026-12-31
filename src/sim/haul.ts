@@ -7,12 +7,12 @@ export interface Haul { id: number; t: number; /** 내려놓는 중: 놓을 자�
 const UP = 0.95, DOWN = 0.85;
 /** 메고 있을 때의 걸음 (맨몸이 1). */
 export const HAUL_SPEED = 0.55;
-export const canHaul = (w: World, b: Actor): boolean => w.mission && !w.haul && b !== w.me && b.held < 0 && b.grab < 0 && (b.pose === "cuffed" || ((b.pose === "dead" || b.pose === "down") && !!b.rag && b.rag.t > 0.8));
+export const canHaul = (w: World, b: Actor): boolean => w.mission && !w.haul && !w.hauled(b.id) && !(b.man && b.hp > 0) && b !== w.me && b.held < 0 && b.grab < 0 && (b.pose === "cuffed" || ((b.pose === "dead" || b.pose === "down") && !!b.rag && b.rag.t > 0.8));
 /** 잡을 자리들: 누운 몸은 가운데와 머리와 무릎. */
 export const bodyAt = (b: Actor): V3[] => (b.rag ? [middle(b.rag), ...[0, 2, 4, 9, 10].map((i) => v3(b.rag!.p[i * 3], b.rag!.p[i * 3 + 1], b.rag!.p[i * 3 + 2]))] : [v3(b.x, b.y + 0.62, b.z), v3(b.x, b.y + 0.95, b.z)]);
 const four = (b: Actor): V3[] => [0, 1, 2, 3].map((i) => v3(b.rag!.p[i * 3], b.rag!.p[i * 3 + 1], b.rag!.p[i * 3 + 2]));
 
-export function lift(w: World, b: Actor): void {
+export function lift(w: World, b: Actor): void { if (w.link) { w.link("lift", [b.id]); return; }
   const m = w.me; if (!canHaul(w, b)) return; b.rag ??= makeRag(w.sp, b, 1); if (b.pose === "cuffed") b.rag.tied = true;
   b.vx = b.vz = 0; b.rag.asleep = false; m.reload = m.ads = m.pt = 0; w.haul = { id: b.id, t: 0, to: null, yaw: m.yaw, from: four(b) };
 }
@@ -23,7 +23,7 @@ function spot(w: World): V3 | null {
     if (w.sp.doors.some((q) => Math.abs(q.def.y - y) < 1 && Math.hypot(q.def.x - x, q.def.z - z) < 0.75) || w.actors.some((o) => o !== m && o.id !== w.haul?.id && o.hp > 0 && dist3(o, v3(x, y, z)) < 0.42)) continue; return v3(x, y, z);
   } return null;
 }
-export function lay(w: World): boolean {
+export function lay(w: World): boolean { if (w.link) { w.link("lay", []); return true; }
   const h = w.haul; if (!h || h.to || h.t < UP) return false; const p = spot(w); if (!p) { w.ev.push({ t: "ui", k: "note", text: "여기에는 내려놓을 자리가 없다" }); return false; }
   h.to = p; h.t = 0; h.yaw = w.me.yaw; h.from = four(w.actors[h.id]); return true;
 }

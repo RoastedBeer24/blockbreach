@@ -6,6 +6,8 @@ export interface Puff { x: number; y: number; z: number; vx: number; vz: number;
 /** 한 조각이 내뿜는 시간(초). 제품 자료의 20~30초를 따른다. */
 export const BURN = 24;
 const LIFE = 46, MAX = 120, REACH = 1.55;
+/** 방이 바뀔 때: 정말 트인 데로 지나갔는가. 벽 두께만큼 앞뒤를 더 본다. */
+const thru = (w: World, q: Puff, x: number, z: number): boolean => { const l = Math.hypot(q.x - x, q.z - z) || 1, u = (q.x - x) / l, n = (q.z - z) / l; return w.sp.clear(v3(x - u * 0.12, q.y, z - n * 0.12), v3(q.x + u * 0.3, q.y, q.z + n * 0.3)); };
 export class Gas {
   readonly puffs: Puff[] = []; private tick = 0; private n = 0;
   get any(): boolean { return this.puffs.length > 0; }
@@ -22,9 +24,9 @@ export class Gas {
     if (!this.puffs.length || ++this.tick % 3) return; const dt = DT * 3, P = this.puffs;
     for (let i = 0; i < P.length; i++) { const a = P[i]; for (let j = i + 1; j < P.length; j++) { const b = P[j], dx = a.x - b.x, dz = a.z - b.z, d2 = dx * dx + dz * dz; if (d2 > 1.7 || Math.abs(a.y - b.y) > 1.2) continue; const d = Math.sqrt(d2) + 0.02, f = ((1.3 - d) / d) * 0.55 * dt; a.vx += dx * f; a.vz += dz * f; b.vx -= dx * f; b.vz -= dz * f; } }
     for (let i = P.length - 1; i >= 0; i--) {
-      const q = P[i]; q.t += dt; if (q.t > q.life) { P.splice(i, 1); continue; } q.r = Math.min(1.25, q.r + dt * (q.r < 0.8 ? 0.55 : 0.05)); q.vx *= 1 - 1.1 * dt; q.vz *= 1 - 1.1 * dt; const v = Math.hypot(q.vx, q.vz), m = v * dt;
-      if (v > 0.03) { const h = w.sp.ray(q, v3(q.vx / v, 0, q.vz / v), m + 0.2, true); if (h && h.t < m + 0.2) { const s = q.vx * h.n.x + q.vz * h.n.z; if (s < 0) { q.vx -= h.n.x * s * 1.3; q.vz -= h.n.z * s * 1.3; } } else { q.x += q.vx * dt; q.z += q.vz * dt; } }
-      const g = w.sp.ground(q.x, q.low + 0.3, q.z, 0.1); if (g > -5 && g < q.low + 0.28) q.low = g; q.y += (q.low + 0.95 + (q.seed % 5) * 0.12 - q.y) * Math.min(1, dt * 1.4); // 가구 위로는 오르지 않고 계단은 따라간다 q.room = w.sp.room(q.x, q.y - 0.4, q.z); if (q.room < 0) q.t += dt * 3; // 밖에서는 바람에 금세 흩어진다
+      const q = P[i], x0 = q.x, z0 = q.z; q.t += dt; if (q.t > q.life) { P.splice(i, 1); continue; } q.r = Math.min(1.25, q.r + dt * (q.r < 0.8 ? 0.55 : 0.05)); q.vx *= 1 - 1.1 * dt; q.vz *= 1 - 1.1 * dt; const v = Math.hypot(q.vx, q.vz);
+      if (v > 0.03) for (const [k, u] of [["x", v3(Math.sign(q.vx), 0, 0)], ["z", v3(0, 0, Math.sign(q.vz))]] as const) { const s = Math.abs(k === "x" ? q.vx : q.vz) * dt; if (s < 1e-5) continue; const h = w.sp.ray(q, u, s + 0.22, true); if (!h) q[k] += (k === "x" ? u.x : u.z) * s; else if (k === "x") q.vx *= -0.3; else q.vz *= -0.3; } // 가로와 세로를 따로 막아 벽을 비스듬히 타고 스며들지 않게 한다
+      const g = w.sp.ground(q.x, q.low + 0.3, q.z, 0.1); if (g > -5 && g < q.low + 0.28) q.low = g; q.y += (q.low + 0.95 + (q.seed % 5) * 0.12 - q.y) * Math.min(1, dt * 1.4); /* 가구 위로는 오르지 않고 계단은 따라간다 */ const to = w.sp.room(q.x, q.y - 0.4, q.z); if (to !== q.room && !thru(w, q, x0, z0)) { q.x = x0; q.z = z0; q.vx *= -0.3; q.vz *= -0.3; } else q.room = to; if (q.room < 0) q.t += dt * 3; // 밖에서는 바람에 금세 흩어진다
     }
   }
 }
@@ -37,10 +39,10 @@ export function breathe(w: World): void {
   const dt = DT * 6; if (!w.gas.any && !w.actors.some((a) => a.gas > 0)) return;
   for (const a of w.actors) {
     if (a.hp <= 0) { a.gas = 0; continue; } const c = w.gas.at(w, w.eye(a));
-    if (a.side === "cop" && a !== w.me && a.mask && !a.masked && (c > 0.02 || w.gas.puffs.some((q) => dist3(q, a) < 4))) { a.masked = true; w.ev.push({ t: "mask", id: a.id, on: true }); }
+    if (a.side === "cop" && !a.man && a.mask && !a.masked && (c > 0.02 || w.gas.puffs.some((q) => dist3(q, a) < 4))) { a.masked = true; w.ev.push({ t: "mask", id: a.id, on: true }); }
     a.gas = clamp(a.gas + (a.masked ? 0 : c * 0.75 * dt) - (c < 0.05 || a.masked ? 0.11 * dt : 0), 0, 1.5);
     if (a.gas < 0.25 || w.t < a.coughT) continue; a.coughT = w.t + w.rng.range(1.5, 3.2) / (0.6 + a.gas); w.ev.push({ t: "cough", id: a.id, k: a.gas });
-    if (a.side !== "cop" && a.pose === "stand" && a.gas > 0.45) w.stun(a, 0.5 + a.gas * 0.7); else if (a.side === "cop") { a.blind = Math.max(a.blind, a === w.me ? 0 : a.gas * 0.7); a.kickP -= 0.03 * a.gas; }
+    if (a.side !== "cop" && a.pose === "stand" && a.gas > 0.45) w.stun(a, 0.5 + a.gas * 0.7); else if (a.side === "cop") { a.blind = Math.max(a.blind, a.man ? 0 : a.gas * 0.7); a.kickP -= 0.03 * a.gas; }
     if (a.brain) { a.brain.press += 0.08 * a.gas; if (a.pose === "stand" && a.gas > 0.7 && w.rng.chance((0.42 - a.brain.nerve * 0.3) * a.gas)) { a.grab = -1; w.yieldTo(a); a.brain.fakeT = w.rng.range(5, 9); } } else if (a.side === "civ" && w.t - a.talkT > 4) w.say(a, "choke");
   }
 }

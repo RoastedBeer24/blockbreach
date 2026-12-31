@@ -23,8 +23,8 @@ export function stepTraps(w: World): void {
     else { const n = -t.side * 0.55, ax = d.def.axis === "x"; w.bangs.push({ x: d.def.x + (ax ? 0 : -n), y: d.def.y + 1.1, z: d.def.z + (ax ? n : 0), vx: 0, vy: 0, vz: 0, fuse: 0.04, by: w.actors.findIndex((a) => a.side === "sus"), spin: 0, kind: "bang" }); d.trap = undefined; w.ev.push({ t: "ui", k: "note", text: "섬광 덫이 터졌다!" }); }
   }
 }
-export function spot(w: World, d: Door, quiet = false): void { if (!d.trap || d.trap.known) return; d.trap.known = true; if (!quiet) w.ev.push({ t: "ui", k: "note", text: `문에 ${TRAP[d.trap.k]}가 걸려 있다. F를 길게 눌러 풀 수 있다` }); }
-export function disarm(w: World, d: Door): boolean { if (!d.trap || d.trap.ring > 0) return false; d.trap = undefined; w.ev.push({ t: "door", door: d.i, how: "picked", p: v3(d.def.x, d.def.y + 1, d.def.z) }, { t: "ui", k: "order", text: "함정을 풀었다" }); return true; }
+export function spot(w: World, d: Door, quiet = false): void { if (w.link) { w.link("spot", [d.i]); return; } if (!d.trap || d.trap.known) return; d.trap.known = true; if (!quiet) w.ev.push({ t: "ui", k: "note", text: `문에 ${TRAP[d.trap.k]}가 걸려 있다. F를 길게 눌러 풀 수 있다` }); }
+export function disarm(w: World, d: Door): boolean { if (w.link) { w.link("disarm", [d.i]); return !!d.trap; } if (!d.trap || d.trap.ring > 0) return false; d.trap = undefined; w.ev.push({ t: "door", door: d.i, how: "picked", p: v3(d.def.x, d.def.y + 1, d.def.z) }, { t: "ui", k: "order", text: "함정을 풀었다" }); return true; }
 /** 일당의 방문에 함정을 건다. 어려울수록 많다. */
 export function layTraps(w: World, doors: Door[], odds: number): void { for (const d of doors) if (w.rng.chance(odds)) d.trap = { k: w.rng.chance(0.6) ? "alarm" : "flash", side: d.inner || 1, known: false, ring: 0 }; }
 /** 문 너머에서 카메라로 본 것. */
@@ -51,7 +51,7 @@ export function stepNest(w: World, a: Actor): void {
   if (a.stun > 0 || a.gas > 0.35 || a.hit > 0.5) return emerge(w, a, true); const b = a.brain; if (!b || !w.gunOf(a)) return; b.wait = l.length && l.every((c) => !w.inFov(c, a.x, a.z, 1.1)) ? b.wait + DT : 0; if (n.t > 3 && b.wait > 0.7 && b.nerve > 0.35) { b.wait = 0; emerge(w, a, false); } else if (n.t > 90 && !l.length) { emerge(w, a, false); b.mode = "alert"; }
 }
 /** 숨을 만한 가구를 뒤져 본다. */
-export const rummage = (w: World, prop: number): boolean => { const a = w.actors.find((q) => q.nest?.prop === prop && q.hp > 0); if (a) emerge(w, a, true); w.searched.add(prop); return !!a; };
+export const rummage = (w: World, prop: number): boolean => { if (w.link) { w.link("rummage", [prop]); return true; } const a = w.actors.find((q) => q.nest?.prop === prop && q.hp > 0); if (a) emerge(w, a, true); w.searched.add(prop); return !!a; };
 /** 눈앞의 뒤질 가구. 한 번 뒤진 것은 누가 또 숨기 전에는 권하지 않는다. */
 export function hollowNear(w: World): number { const m = w.me, f = fwd(m.yaw); let best = -1, bd = 1.75; w.map.def.props.forEach((q, i) => { if (!NESTS[q.m] || w.searched.has(i) || Math.abs((q.y ?? 0) - m.y) > 0.6) return; const d = dist2(q, m), h = d || 1; if (d < bd && ((q.x - m.x) * f.x + (q.z - m.z) * f.z) / h > 0.8) (bd = d), (best = i); }); return best; }
 // ---- 팀원의 일
