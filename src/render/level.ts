@@ -1,11 +1,13 @@
 // 맵을 그린다: 벽과 바닥, 합쳐 놓은 소품, 문, 유리, 하늘. 보이지 않는 방은 통째로 뺀다.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LAYER, paintSurfaces } from "../art/surfaces";
 import type { Built } from "../maps";
-import type { PropDef } from "../maps/types";
+import { FRAME } from "../maps";
+import type { MapDef, PropDef } from "../maps/types";
 import { SWING, type Space } from "../sim/space";
 import { charts, VOLS } from "./lightmap";
-import { modelMaterial, setVolume, shared, shellMaterial } from "./material";
+import { glassMaterial, modelMaterial, setVolume, shared, shellMaterial } from "./material";
 import { crispTexture, geometry, loadModel, pixels, readPixels, textureOf, type Model } from "./models";
 
 const baked = import.meta.glob("../assets/*.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
@@ -93,9 +95,13 @@ export class Level {
       const p = d.def, k = 0.6, r = (x: number, z: number) => this.sp.room(x, p.y, z); this.doorMesh.push({ pivot, room: p.axis === "x" ? [r(p.x, p.z - k), r(p.x, p.z + k)] : [r(p.x - k, p.z), r(p.x + k, p.z)] });
     }
   }
+  /** 창: 나무 틀과 살은 입체로, 유리는 판마다 따로. */
   private glass(): void {
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: "varying vec2 vUv; varying vec3 vP; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: "varying vec2 vUv; varying vec3 vP; void main(){ vec3 v = normalize(cameraPosition - vP); vec2 g = floor(vUv * vec2(48., 40.)); float s = step(0.86, fract((g.x + g.y * 0.7) / 26.0 + v.x * 0.4)); vec2 e = min(vUv, 1. - vUv); float f = step(min(e.x, e.y), 0.03) + step(abs(vUv.x - 0.5), 0.012); gl_FragColor = f > 0.5 ? vec4(0.62, 0.62, 0.6, 1.) : vec4(0.45, 0.58, 0.72, 0.13 + s * 0.1); }" });
-    this.map.def.windows.forEach((w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), mat); m.position.set(w.x, w.y + w.sill + w.h / 2, w.z); if (w.axis === "z") m.rotation.y = Math.PI / 2; m.renderOrder = 5; m.updateMatrix(); m.matrixAutoUpdate = false; this.root.add(m); this.panes.push(m); });
+    const g: THREE.BufferGeometry[] = [], bar = (w: MapDef["windows"][0], a0: number, a1: number, y0: number, y1: number, d: number) => { const b = new THREE.BoxGeometry(w.axis === "x" ? a1 - a0 : d, y1 - y0, w.axis === "x" ? d : a1 - a0); b.translate(w.x + (w.axis === "x" ? (a0 + a1) / 2 : 0), (y0 + y1) / 2, w.z + (w.axis === "z" ? (a0 + a1) / 2 : 0)); g.push(b); };
+    for (const w of this.map.def.windows) { const h = w.w / 2, y0 = w.y + w.sill, y1 = y0 + w.h, F = FRAME; bar(w, -h, h, y0, y0 + F, 0.07); bar(w, -h, h, y1 - F, y1, 0.07); bar(w, -h, -h + F, y0 + F, y1 - F, 0.07); bar(w, h - F, h, y0 + F, y1 - F, 0.07); if (w.w >= 1.5) bar(w, -F / 2, F / 2, y0 + F, y1 - F, 0.06); bar(w, w.w >= 1.5 ? F / 2 + 0.06 : h - F - 0.1, w.w >= 1.5 ? F / 2 + 0.14 : h - F - 0.02, y0 + F * 0.3, y0 + F * 0.9, 0.11); }
+    const px = new Uint8Array(4 * 4 * 4); for (let i = 0; i < 16; i++) { const v = 206 + ((i * 7) % 5) * 5; px.set([v, v - 3, v - 10, 255], i * 4); }
+    if (g.length) this.put(-2, new THREE.Mesh(mergeGeometries(g), modelMaterial(crispTexture(4, 4, px), 0)));
+    this.sp.glass.forEach(({ b }, i) => { const ax = b.x1 - b.x0 > b.z1 - b.z0, w = ax ? b.x1 - b.x0 : b.z1 - b.z0, h = b.y1 - b.y0, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMaterial([w, h], i + 1)); m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); if (!ax) m.rotation.y = -Math.PI / 2; m.renderOrder = 5; m.updateMatrix(); m.matrixAutoUpdate = false; this.root.add(m); this.panes.push(m); });
   }
   private sky(): void {
     const m = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = p.xyww; }", fragmentShader: "varying vec3 d; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); } void main(){ vec3 n = normalize(d); float y = max(n.y, 0.); vec3 c = mix(vec3(0.16,0.19,0.29), vec3(0.03,0.05,0.12), pow(y, 0.5)); vec2 g = floor(vec2(atan(n.x, n.z) * 90., n.y * 110.)); c += step(0.9935, h(g)) * vec3(0.5,0.55,0.65) * smoothstep(0.05, 0.4, y) * h(g + 3.); vec2 q = vec2(atan(n.x, n.z), n.y); vec2 mo = floor((q - vec2(2.6, 0.45)) * 60.); if (abs(mo.x + .5) + abs(mo.y + .5) < 5.) c = vec3(0.86,0.88,0.82); float b = floor(atan(n.x, n.z) * 14.); float top = 0.03 + h(vec2(b, 2.)) * 0.07; if (n.y < top) { c = vec3(0.045,0.055,0.085); vec2 w = floor(vec2(atan(n.x, n.z) * 140., n.y * 130.)); if (n.y > 0.012 && h(w) > 0.9 && mod(w.x, 3.) > 0.5) c = vec3(0.55,0.42,0.2); } gl_FragColor = vec4(c, 1.); }" }));
@@ -113,7 +119,7 @@ export class Level {
   private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private big = new THREE.Box3();
   update(cam: THREE.PerspectiveCamera, power: number): void {
     for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; this.doorMesh[i].pivot.rotation.y = d.base + d.open * SWING; }
-    this.sp.glass.forEach((g, i) => { this.panes[i].visible = !g.broken; });
+    this.sp.glass.forEach((g, i) => { const u = (this.panes[i].material as THREE.ShaderMaterial).uniforms; u.uBroken.value = g.broken ? 1 : 0; g.hits.forEach((h, k) => (u.uHits.value as THREE.Vector3[])[k]?.set(h.u, h.v, 1)); });
     if (this.glow) this.glow.uniforms.uTint.value.w = 1; shared.uPower.value = power;
     // 지금 있는 방에서 열린 구멍을 따라 퍼져 나간다
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);

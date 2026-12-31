@@ -19,7 +19,7 @@
 ```
 npm run dev            # 개발 서버
 npm run build          # 타입 검사 + 빌드. 결과는 dist/index.html 한 파일이고, 두 번 누르면 열린다
-npm test               # 맵의 겹침, 길, 아무 입력 시험
+npm test               # 맵의 겹침, 길, 뛰어넘기, 아무 입력 시험
 npm run model -- m4a1  # Blockbench로 모델을 조립해 뽑는다 (이름이 없으면 전부). 소품의 충돌 상자도 함께 나온다
 npm run bake           # 맵, 등, 소품의 자리를 고친 뒤 빛을 다시 굽는다 (이름을 주면 그 맵만)
 npm run shot -- house 이름 "x,y,z,방향,위아래,코드"   # 빌드한 게임을 찍는다 (records/shots)
@@ -32,10 +32,10 @@ node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. ey
 ## 구조
 
 ```
-src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사격과 피해, arms.ts 총과 방어구의 수치, space.ts 충돌과 문과 빛살, nav.ts 길 찾기, suspects.ts 용의자, squad.ts 팀원과 명령, civs.ts 민간인, talk.ts 대사, score.ts 평가
+src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사격과 피해, arms.ts 총과 방어구의 수치, space.ts 충돌과 문과 빛살과 뛰어넘기(leap), nav.ts 길 찾기, suspects.ts 용의자, squad.ts 팀원과 명령, civs.ts 민간인, talk.ts 대사, score.ts 평가
 src/maps/   맵. house.ts 2층 주택, hq.ts 본부, solid.ts 덩어리에서 방을 파내 면과 충돌을 함께 뽑는다
 src/art/    모델(model/*.ts → .bbmodel, .gltf), 총 guns.ts, 장비와 손 gear.ts, 총의 도구 gunkit.ts, 게임이 읽는 .pack은 pack.ts, 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
-src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, pose.ts 사람의 동작, view.ts 1인칭 손과 총(RIG에 쥐는 자리와 재장전), hands.ts 손가락, lightmap.ts 구운 빛의 자리표
+src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, fx.ts 탄피와 파편과 연기, pose.ts 사람의 동작, view.ts 1인칭 손과 총(RIG에 쥐는 자리와 재장전), hands.ts 손가락, lightmap.ts 구운 빛의 자리표
 src/ui/     화면 정보 hud.ts, 창 screens.ts, 소리 sound.ts, 설정 settings.ts
 ```
 

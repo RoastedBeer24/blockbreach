@@ -81,3 +81,64 @@ export function modelMaterial(map: THREE.Texture, bones: number, o: { rim?: numb
       }`,
   });
 }
+
+/** 창유리: 비스듬할수록 방을 되비추고, 손전등은 번쩍인다. 총알 자리에는 구멍과 금이, 무너지면 틀에 조각이 남는다. */
+export function glassMaterial(size: [number, number], seed: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { ...shared, uSize: { value: new THREE.Vector2(...size) }, uSeed: { value: seed }, uBroken: { value: 0 }, uHits: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, 0)) } },
+    vertexShader: /* glsl */ `varying vec2 vM; varying vec3 vP, vN; varying float vD; uniform vec2 uSize; void main() { vM = uv * uSize; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: /* glsl */ `uniform vec2 uSize; uniform float uSeed, uBroken; uniform vec3 uHits[4]; varying vec2 vM; varying vec3 vP, vN; varying float vD;
+      ${LIGHT}
+      float h1(float p) { return fract(sin(p * 91.7 + uSeed * 13.1) * 43758.5); }
+      // 틀에 박혀 남은 조각: 폭이 제각각인 뾰족한 이
+      float tooth(float t, float side) { float o = 0.0; for (int j = 0; j < 2; j++) { float w = j == 0 ? 0.21 : 0.083, q = t / w + h1(side + float(j)) * 3.0, c = floor(q), f = q - c, pk = 0.12 + 0.76 * h1(c + side * 17.0), tall = h1(c * 1.7 + side * 31.0 + float(j) * 5.0); tall = (j == 0 ? tall * tall * tall * 0.4 : tall * tall * 0.09) + 0.006; o = max(o, tall * (f < pk ? f / pk : (1.0 - f) / (1.0 - pk))); } return o; }
+      void main() {
+        vec2 g = (floor(vM * 125.0) + 0.5) / 125.0; float crack = 0.0, frost = 0.0;
+        if (uBroken > 0.5) {
+          float a = tooth(g.y, 1.0) - g.x, b = tooth(g.y, 2.0) - (uSize.x - g.x), c = tooth(g.x, 3.0) - g.y, d = tooth(g.x, 4.0) * 1.3 - (uSize.y - g.y), k = max(max(a, b), max(c, d)); if (k < 0.0) discard; crack = step(k, 0.009) * 0.9; frost = 0.12;
+        }
+        for (int i = 0; i < 4; i++) {
+          if (uHits[i].z < 0.5 || uBroken > 0.5) continue; vec2 q = g - uHits[i].xy; float r = length(q), n = 13.0, s = (atan(q.y, q.x) / 6.2832 + 0.5) * n, id = floor(s), fi = float(i) * 7.0;
+          if (r < 0.0075) discard;
+          float at = 0.25 + 0.5 * h1(id + fi), bend = (h1(id * 3.0 + fi) - 0.5) * r * 1.2, dist = abs((fract(s) - at) / n * 6.2832 + bend) * r, len = 0.06 + 0.42 * h1(id * 5.0 + fi) * h1(id * 2.0 + fi + 3.0);
+          crack = max(crack, step(dist, 0.0042) * step(r, len) * (0.9 - 0.5 * r / len));
+          for (int j = 0; j < 3; j++) { float R = 0.03 + 0.036 * float(j) + 0.012 * h1(id + float(j) * 11.0 + fi); crack = max(crack, step(abs(r - R), 0.0042) * step(0.42, h1(id * 7.0 + float(j) + fi)) * 0.7); }
+          frost = max(frost, smoothstep(0.026, 0.008, r) * 0.85);
+        }
+        vec3 V = normalize(cameraPosition - vP), N = dot(V, vN) > 0.0 ? vN : -vN, R = reflect(-V, N); float nv = max(0.0, dot(N, V)), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
+        vec3 room = volume(vP + N * 0.5 + R * 0.6), back = volume(vP - N * 0.5); float lum = dot(room, vec3(0.33)), far = dot(back, vec3(0.33));
+        // 밝은 쪽에서 어두운 쪽을 보면 거울에 가까워진다
+        float mirror = clamp(F * 1.5 + 0.16 * smoothstep(0.0, 0.5, lum - far), 0.0, 0.8);
+        float wall = floor((R.y * 3.0 + 0.4 * R.x) * 3.0) / 3.0; vec3 refl = room * (0.42 + 0.34 * smoothstep(-0.6, 1.2, wall)) + uSky * 0.03;
+        vec3 glare = vec3(0.0); for (int i = 0; i < ${SPOTS}; i++) { if (uSpotP[i].w <= 0.0) continue; vec3 L = uSpotP[i].xyz - vP; float d = length(L); L /= d; if (dot(L, N) < 0.0 || d > uSpotP[i].w) continue; float on = smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)); glare += uSpotC[i] * on * (pow(max(dot(R, L), 0.0), 260.0) * 2.6 + pow(max(dot(R, L), 0.0), 26.0) * 0.16) / (1.0 + d * 0.12); }
+        // 닦다 만 얼룩과 모서리의 먼지
+        vec2 e = min(g, uSize - g); float dirt = smoothstep(0.09, 0.0, min(e.x, e.y)) * 0.1 + step(0.82, h1(floor(g.x * 9.0 + g.y * 5.0) + 40.0)) * 0.025;
+        vec3 lit = room * 0.6 + live(vP, N) * 0.8; vec3 c = refl * mirror + glare + lit * (crack * 0.95 + frost * 0.8 + dirt) + vec3(0.02, 0.045, 0.05) * 0.4;
+        float a = clamp(mirror * 0.85 + crack + frost * 0.8 + dirt + max(glare.r, glare.g) * 0.8 + 0.05, 0.0, 0.96); gl_FragColor = vec4(finish(c / max(a, 0.05), vD), a);
+      }`,
+  });
+}
+/** 떨어지는 유리 조각. 기울기에 따라 반짝인다. */
+export const shardMaterial = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared },
+  vertexShader: /* glsl */ `varying vec3 vP, vN; varying float vD; void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
+  fragmentShader: /* glsl */ `varying vec3 vP, vN; varying float vD; ${LIGHT} void main() { vec3 V = normalize(cameraPosition - vP), N = dot(V, vN) > 0.0 ? vN : -vN, l = volume(vP + vec3(0.0, 0.2, 0.0)) + live(vP, N); float s = pow(max(0.0, reflect(-V, N).y), 6.0); gl_FragColor = vec4(finish(l * (vec3(0.42, 0.56, 0.56) + s * 1.5), vD), 0.38 + 0.5 * s); }`,
+});
+
+/** 이펙트 판. uLit이 1이면(연기, 먼지) 그 자리의 빛을 받는다. */
+export const spriteMaterial = (view: boolean) => new THREE.ShaderMaterial({
+  uniforms: { ...shared, tMap: { value: null }, uCell: { value: new THREE.Vector4() }, uMul: { value: 1 }, uLit: { value: 0 }, uAt: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, depthTest: !view, premultipliedAlpha: true, side: THREE.DoubleSide,
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
+  fragmentShader: /* glsl */ `uniform sampler2D tMap; uniform vec4 uCell; uniform float uMul, uLit; uniform vec3 uAt; varying vec2 vUv; ${LIGHT} void main(){ vec4 c = texture2D(tMap, uCell.xy + vec2(vUv.x, 1.0 - vUv.y) * uCell.zw); if (c.a + c.r + c.g + c.b < 0.01) discard; vec3 l = vec3(1.0); if (uLit > 0.5) { l = volume(uAt) + live(uAt, normalize(cameraPosition - uAt)) * 0.7 + 0.015; l = pow(clamp(l * 1.15, 0.0, 1.5), vec3(0.5)); } gl_FragColor = vec4(c.rgb * uMul * l, c.a * mix(1.0, uMul, uLit)); }`,
+});
+/** 탄피와 파편. 면마다 색을 갖고, shine만큼 둘레를 되비춘다. */
+export const looseMaterial = (shine: number) => new THREE.ShaderMaterial({
+  uniforms: { ...shared, uShine: { value: shine } },
+  vertexShader: /* glsl */ `attribute vec3 tone; varying vec3 vP, vN, vC; varying float vD; void main() { vC = tone;
+    #ifdef USE_INSTANCING_COLOR
+      vC *= instanceColor;
+    #endif
+    vec4 w = instanceMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
+  fragmentShader: /* glsl */ `uniform float uShine; varying vec3 vP, vN, vC; varying float vD; ${LIGHT} void main() { vec3 N = normalize(vN), V = normalize(cameraPosition - vP), l = volume(vP + vec3(0.0, 0.12, 0.0)) * (0.85 + 0.3 * N.y) + live(vP, N) + 0.012, R = reflect(-V, N); float s = smoothstep(0.2, 0.95, R.y) * 1.5 + smoothstep(0.3, 0.0, abs(R.y)) * 0.35; gl_FragColor = vec4(finish(vC * l * (1.0 + uShine * s * 1.6), vD), 1.0); }`,
+});

@@ -1,23 +1,32 @@
 // 총구 불꽃, 벽에 튀는 가루, 불똥, 섬광탄. pixelfx로 그린다. 게임을 켤 때 한 번 그려 두고 되풀이해 쓴다.
 import { flare, hex, Lights, mix, P, Particles, Rng, sparkle, type FxModule, type Painter } from "pixelfx";
 
-const mod = (size: [number, number], origin: [number, number], duration: number, make: (R: Rng) => { update(dt: number): void; draw(p: Painter): void }, seed = 1): FxModule => ({ meta: { size, origin, duration, loop: false, fps: 24, options: { seed } }, create: (o: unknown) => make(new Rng((o as { seed: number }).seed)) });
+const mod = (size: [number, number], origin: [number, number], duration: number, make: (R: Rng) => { update(dt: number): void; draw(p: Painter): void }, seed = 1, fps = 24): FxModule => ({ meta: { size, origin, duration, loop: false, fps, options: { seed } }, create: (o: unknown) => make(new Rng((o as { seed: number }).seed)) });
 const FIRE = ["#5a1c08", "#a83a0c", "#ea7a1c", "#ffb840", "#ffe48a", "#fff8dc"].map(hex);
-/** 앞에서 본 총구 불꽃. 세 갈래로 터졌다가 연기로 꺼진다. */
-const muzzle = (seed: number, big: number) => mod([72, 72], [36, 36], 0.2, (R) => {
-  const arms = Array.from({ length: 5 }, (_, i) => [i * 1.257 + R.range(-0.35, 0.35), R.range(11, 21) * big]); let t = 0; const ps = new Particles({ rng: R, ground: () => 99 });
-  for (let i = 0; i < 9; i++) { const a = R.range(0, 6.28), v = R.range(60, 190); ps.spawn(P.SPARK, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.05, 0.16)); }
-  for (let i = 0; i < 4; i++) ps.spawn(P.VAPOUR, R.range(-3, 3), R.range(-3, 3), R.range(-20, 20), R.range(-26, -4), 0.2, hex("#8a8078"), R.range(3, 6), 0.03);
+/** 총구 불꽃: 한 덩이로 터져 고르지 않은 혀 몇 갈래가 짧게 뻗고, 바로 사그라든다. tongues 갈래 수, len 길이, core 덩어리, side 옆으로만 새는가(소염기). */
+const muzzle = (seed: number, o: { tongues: number; len: number; core: number; side?: boolean; sparks?: number; smoke?: number }) => mod([96, 96], [48, 48], 0.22, (R) => {
+  const T = Array.from({ length: o.tongues }, (_, i) => { const a = o.side ? [-1.57, -0.75, -2.4, 0.15, 3.0][i % 5] + R.range(-0.25, 0.25) : R.range(0, 6.283), l = o.len * R.range(0.45, 1); return { a, l, w: R.range(0.55, 1), b: R.range(-0.5, 0.5) }; }), B = Array.from({ length: 7 }, () => [R.range(-1, 1), R.range(-1, 1), R.range(0.45, 1)]); let t = 0; const ps = new Particles({ rng: R, ground: () => 99 });
+  for (let i = 0; i < (o.sparks ?? 4); i++) { const a = R.range(0, 6.283), v = R.range(90, 260); ps.spawn(P.SPARK, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.03, 0.1)); }
+  for (let i = 0; i < (o.smoke ?? 4); i++) ps.spawn(P.VAPOUR, R.range(-5, 5), R.range(-5, 5), R.range(-26, 26), R.range(-30, 4), 0.2, mix(hex("#6e6862"), hex("#a49c92"), R.next()), R.range(4, 8), 0.025);
   return { update(dt) { t += dt; ps.update(dt); }, draw(p) {
-    if (t < 0.07) { const k = 1 - t / 0.09; for (const [a, l] of arms) { const L = l * k; for (let s = 0; s < 3; s++) p.beam(0, 0, Math.cos(a) * L * (1 - s * 0.22), Math.sin(a) * L * (1 - s * 0.22), (3.4 - s) * k * big, FIRE[3 + s], 0.95); } p.circle(0, 0, 6.5 * k * big, FIRE[5], 1); p.glow(0, 0, 30 * k * big, FIRE[3], 0.75 * k); p.glow(0, 0, 13 * big, FIRE[4], k); }
-    ps.draw(p); } };
+    ps.draw(p); if (t > 0.055) return; const k = 1 - t / 0.07;
+    p.glow(0, 0, (o.core * 2 + o.len * 0.5) * k, FIRE[1], 0.35 * k);
+    for (const q of T) for (let s = 0; s < 9; s++) { const u = s / 9, r = o.core * 0.62 * q.w * (1 - u) ** 1.3 * k, a = q.a + q.b * u * u, L = q.l * u * (0.6 + 0.4 * k); if (r > 0.6) p.circle(Math.cos(a) * L, Math.sin(a) * L, r, FIRE[u > 0.62 ? 2 : u > 0.34 ? 3 : 4], 1); }
+    for (const [x, y, r] of B) p.circle(x * o.core * 0.5, y * o.core * 0.5, r * o.core * 0.6 * k, FIRE[4], 1); p.circle(0, 0, o.core * 0.52 * k, FIRE[5], 1); p.glow(0, 0, o.core * 1.5, FIRE[4], 0.8 * k);
+  } };
+}, seed, 40);
+/** 쏜 뒤 총구에서 피어오르는 연기 한 오라기. */
+const wisp = (seed: number, big: number) => mod([80, 96], [40, 76], 1.25, (R) => {
+  const ps = new Particles({ rng: R, ground: () => 999 }), sway = R.range(-9, 9); for (let i = 0; i < 9; i++) ps.spawn(P.VAPOUR, R.range(-2, 2), R.range(-2, 1), sway * R.range(0.3, 1) + R.range(-4, 4), R.range(-46, -18), R.range(0.6, 1.15), mix(hex("#7d7a76"), hex("#b9b5af"), R.next()), R.range(3, 7.5) * big, R.range(0, 0.12));
+  return { update(dt) { ps.update(dt); }, draw(p) { ps.draw(p); } };
 }, seed);
 /** 벽에 맞은 자리: 가루가 앞으로 뿜었다가 가라앉는다. */
-const puff = (lo: string, hi: string, sparks = 0, seed = 2) => mod([80, 80], [40, 46], 0.7, (R) => {
+const puff = (lo: string, hi: string, sparks = 0, seed = 2, haze = true) => mod([96, 96], [48, 54], 1.4, (R) => {
   const A = hex(lo), B = hex(hi), ps = new Particles({ rng: R, ground: () => 99 }), li = new Lights(); if (sparks) li.add(0, 0, 14, hex("#ffd27a"), 0.9, 0.1);
   for (let i = 0; i < 9; i++) { const a = R.range(-2.8, -0.35), v = R.range(14, 70); ps.spawn(P.DUST, R.range(-2, 2), R.range(-2, 2), Math.cos(a) * v, Math.sin(a) * v, R.range(0.3, 0.66), mix(A, B, R.next()), R.range(2.4, 5.4)); }
   for (let i = 0; i < 12; i++) { const a = R.range(-3, -0.1), v = R.range(60, 170); ps.spawn(P.GRIT, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.25, 0.6), mix(A, B, R.next()), 1.3); }
   for (let i = 0; i < sparks; i++) { const a = R.range(-3.1, 0), v = R.range(90, 260); ps.spawn(P.SPARK, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.1, 0.34)); }
+  if (haze) for (let i = 0; i < 8; i++) ps.spawn(P.VAPOUR, R.range(-6, 6), R.range(-6, 4), R.range(-16, 16), R.range(-14, 3), R.range(0.8, 1.35), mix(A, B, R.next()), R.range(6, 12), R.range(0, 0.1));
   let t = 0; return { update(dt) { t += dt; ps.update(dt); li.update(dt); }, draw(p) { ps.draw(p); li.draw(p); if (sparks && t < 0.05) sparkle(p, 0, 0, 8, hex("#fff6d8"), hex("#ffb84a")); } };
 }, seed);
 const burst = mod([200, 200], [100, 104], 1.3, (R) => {
@@ -36,7 +45,9 @@ const zap = mod([48, 48], [24, 24], 0.3, (R) => { const ps = new Particles({ rng
 const hurt = mod([48, 48], [24, 26], 0.45, (R) => { const ps = new Particles({ rng: R, ground: () => 99 }), A = hex("#4a0c10"), B = hex("#a02424"); for (let i = 0; i < 7; i++) { const a = R.range(0, 6.283), v = R.range(10, 46); ps.spawn(P.DUST, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.16, 0.4), mix(A, B, R.next()), R.range(1.6, 3.6)); } for (let i = 0; i < 9; i++) { const a = R.range(0, 6.283), v = R.range(40, 110); ps.spawn(P.GRIT, 0, 0, Math.cos(a) * v, Math.sin(a) * v - 20, R.range(0.2, 0.42), mix(A, B, R.next()), 1.2); } return { update(dt) { ps.update(dt); }, draw(p) { ps.draw(p); } }; }, 11);
 
 export const FX: Record<string, FxModule> = {
-  muzzle0: muzzle(3, 1), muzzle1: muzzle(14, 1.05), muzzle2: muzzle(27, 0.95), muzzle_big: muzzle(41, 1.4),
-  plaster: puff("#a89f8e", "#efe9da"), wood: puff("#6b4a2c", "#c79c66", 0, 4), metal: puff("#6a6e74", "#aeb4bc", 16, 6), stone: puff("#77746c", "#bdb8ab", 4, 8), soil: puff("#4a3a26", "#8a7450", 0, 10), cloth: puff("#9a9284", "#ddd6c6", 0, 12), glass: puff("#8fb0c0", "#eef8ff", 5, 13),
+  rifle0: muzzle(3, { tongues: 4, len: 30, core: 9, side: true, sparks: 7 }), rifle1: muzzle(14, { tongues: 3, len: 26, core: 10, side: true, sparks: 6 }), rifle2: muzzle(29, { tongues: 5, len: 33, core: 8, side: true, sparks: 8 }),
+  pistol0: muzzle(5, { tongues: 2, len: 15, core: 8, sparks: 3, smoke: 3 }), pistol1: muzzle(16, { tongues: 3, len: 18, core: 7, sparks: 2, smoke: 3 }), pistol2: muzzle(31, { tongues: 2, len: 13, core: 9, sparks: 3, smoke: 4 }),
+  shot0: muzzle(41, { tongues: 5, len: 32, core: 12, sparks: 16, smoke: 10 }), shot1: muzzle(52, { tongues: 6, len: 36, core: 11, sparks: 18, smoke: 11 }), wisp0: wisp(61, 1), wisp1: wisp(62, 0.85), wisp2: wisp(63, 1.2),
+  plaster: puff("#a89f8e", "#efe9da"), wood: puff("#6b4a2c", "#c79c66", 0, 4), metal: puff("#6a6e74", "#aeb4bc", 16, 6), stone: puff("#77746c", "#bdb8ab", 4, 8), soil: puff("#4a3a26", "#8a7450", 0, 10), cloth: puff("#9a9284", "#ddd6c6", 0, 12), glass: puff("#8fb0c0", "#eef8ff", 0, 13, false),
   bang: burst, splinter, zap, hurt,
 };

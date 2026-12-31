@@ -3,14 +3,20 @@ import raw from "./prop-solids.json";
 import { houseMap } from "./house";
 import { hqMap } from "./hq";
 import { buildShell, type Shell, type Solid } from "./solid";
-import type { MapDef, PropDef, Stuff } from "./types";
+import type { MapDef, PropDef, Stuff, WindowDef } from "./types";
 
 export const MAPS: Record<string, MapDef> = { house: houseMap, hq: hqMap };
 const SOLIDS = raw as unknown as Record<string, number[][]>;
 /** 총알과 소리가 만나는 재질. 적지 않은 것은 나무다. */
 const STUFF: Record<string, Stuff> = Object.fromEntries((["metal:stove fridge washer car van shelf_metal locker gun_rack ammo_crate range_booth street_lamp garage_door breaker hood trash_can", "cloth:sofa sofa_dark armchair bed_double bed_single rug rug_small curtain", "ceramic:toilet bathtub vanity counter_sink", "soil:hedge plant tree"] as const).flatMap((l) => { const [s, n] = l.split(":"); return n.split(" ").map((m) => [m, s as Stuff]); }));
 /** 걸을 때 걸리지 않는 것 (바닥에 깔리거나 벽 위에 걸린 것). */
-const LOW = new Set(["rug", "rug_small", "ceiling_lamp", "tube_lamp", "picture_a", "picture_b", "picture_c", "lamp_wall"]);
+const LOW = new Set(["rug", "rug_small", "ceiling_lamp", "tube_lamp", "picture_a", "picture_b", "picture_c", "lamp_wall", "curtain"]);
+/** 창 하나의 유리판. 넓은 창은 가운데 살을 두고 둘로 나눈다. */
+export const FRAME = 0.045;
+export function panes(w: WindowDef): Box[] {
+  const n = w.w >= 1.5 ? 2 : 1, a0 = -w.w / 2 + FRAME, L = (w.w - FRAME * (n + 1)) / n, y0 = w.y + w.sill + FRAME, y1 = w.y + w.sill + w.h - FRAME;
+  return Array.from({ length: n }, (_, i) => { const a = a0 + i * (L + FRAME), b = a + L; return w.axis === "x" ? box(w.x + a, y0, w.z - 0.006, w.x + b, y1, w.z + 0.006) : box(w.x - 0.006, y0, w.z + a, w.x + 0.006, y1, w.z + b); });
+}
 
 /** 90도씩 돌린다. 1은 왼쪽으로 한 번 (+Z가 +X로). */
 export function place(b: number[] | Box, p: PropDef): Box {
@@ -24,7 +30,7 @@ export function builtMap(id: string): Built {
   const had = cache.get(id); if (had) return had;
   const def = MAPS[id], shell = buildShell(def), solids: Solid[] = shell.solids.slice();
   def.props.forEach((p, i) => { if (!SOLIDS[p.m]) throw new Error(`모델이 없다: ${p.m}`); if (!LOW.has(p.m)) for (const s of SOLIDS[p.m]) solids.push({ ...place(s, p), stuff: STUFF[p.m] ?? "wood", walk: false, prop: i }); });
-  const glass = def.windows.map((w) => (w.axis === "x" ? box(w.x - w.w / 2, w.y + w.sill, w.z - 0.02, w.x + w.w / 2, w.y + w.sill + w.h, w.z + 0.02) : box(w.x - 0.02, w.y + w.sill, w.z - w.w / 2, w.x + 0.02, w.y + w.sill + w.h, w.z + w.w / 2)));
+  const glass = def.windows.flatMap(panes);
   const m = { def, shell, solids, glass };
   cache.set(id, m);
   return m;

@@ -9,9 +9,12 @@ export interface Door { i: number; def: DoorDef; hx: number; hz: number; base: n
 export interface Hit { t: number; out: number; x: number; y: number; z: number; n: V3; stuff: Stuff; solid?: Solid; door?: Door; glass?: number }
 const N: V3[] = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];
 
+/** 넘어갈 턱. top은 턱의 높이, pane은 가로막은 유리판(없으면 -1). */
+export interface Leap { x: number; z: number; x1: number; y1: number; z1: number; top: number; over: boolean; pane: number }
+export interface Pane { b: Box; broken: boolean; /** 총알이 지나간 자리: 왼쪽 아래에서 잰 미터 */ hits: { u: number; v: number }[] }
 export class Space {
   readonly doors: Door[];
-  readonly glass: { b: Box; broken: boolean }[];
+  readonly glass: Pane[];
   private bins = new Map<number, number[]>();
   private stamp: Uint32Array;
   private tick = 0;
@@ -23,7 +26,7 @@ export class Space {
       const w = def.w ?? DOOR_W, h = def.h ?? DOOR_H;
       return { i, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, hp: 100, area: carveDoor(def), tried: false };
     });
-    this.glass = map.glass.map((b) => ({ b, broken: false }));
+    this.glass = map.glass.map((b) => ({ b, broken: false, hits: [] }));
   }
   private key(x: number, z: number) { return (x + 500) * 4096 + z + 500; }
   /** 이 네모에 닿는 상자를 훑는다. */
@@ -80,11 +83,14 @@ export class Space {
   private blocked(x: number, y: number, z: number, r: number, h: number): boolean {
     let hit = false;
     this.around(x - r, z - r, x + r, z + r, (s) => { if (!hit && s.x1 > x - r && s.x0 < x + r && s.z1 > z - r && s.z0 < z + r && s.y1 > y + 0.42 && s.y0 < y + h) hit = true; });
-    if (hit) return true;
+    return hit || this.doorway(x, y, z, r);
+  }
+  /** 닫힌 문짝에 닿는가. */
+  private doorway(x: number, y: number, z: number, r: number): boolean {
     for (const d of this.doors) if (Math.abs(d.open) < 0.45 && y > d.def.y - 1 && y < d.def.y + 1.5) {
-      const b = d.area, e = 0.12; // 문짝의 두께만 막는다
+      const b = d.area; // 문짝의 두께만 막는다
       const bx0 = d.def.axis === "x" ? b.x0 : d.def.x - 0.03, bx1 = d.def.axis === "x" ? b.x1 : d.def.x + 0.03, bz0 = d.def.axis === "x" ? d.def.z - 0.03 : b.z0, bz1 = d.def.axis === "x" ? d.def.z + 0.03 : b.z1;
-      if (bx1 > x - r + e * 0 && bx0 < x + r && bz1 > z - r && bz0 < z + r) return true;
+      if (bx1 > x - r && bx0 < x + r && bz1 > z - r && bz0 < z + r) return true;
     }
     return false;
   }
@@ -93,15 +99,50 @@ export class Space {
     this.around(x - r, z - r, x + r, z + r, (s) => { if (s.x1 > x - r && s.x0 < x + r && s.z1 > z - r && s.z0 < z + r && s.y1 <= y + 0.43 && s.y1 > g) g = s.y1; });
     return g;
   }
+  /** 그 자리의 빈 곳에 몸이 들어가는가. */
+  fits(x: number, y: number, z: number, r: number, h: number): boolean {
+    let hit = false; this.around(x - r, z - r, x + r, z + r, (s) => { if (!hit && s.x1 > x - r && s.x0 < x + r && s.z1 > z - r && s.z0 < z + r && s.y1 > y + 0.02 && s.y0 < y + h) hit = true; });
+    return !hit && !this.doorway(x, y, z, r);
+  }
+  /** 앞에 있는 턱을 넘거나 올라설 수 있는가. 너무 높은 데서 떨어지는 쪽이면 "high". */
+  leap(p: { x: number; y: number; z: number }, yaw: number): Leap | "high" | null {
+    const R = 0.2, MAX = 1.36, y = p.y; let dx = -Math.sin(yaw), dz = -Math.cos(yaw), x = p.x, z = p.z;
+    // 창은 똑바로, 유리판의 가운데로 넘는다
+    let near = 1.05;
+    for (const { b } of this.glass) {
+      const ax = b.x1 - b.x0 > b.z1 - b.z0, w = ax ? b.x1 - b.x0 : b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, side = ax ? cz - p.z : cx - p.x, lat = Math.abs(ax ? p.x - cx : p.z - cz), sill = b.y0 - y;
+      if (w < 0.55 || b.y1 - b.y0 < 0.85 || sill < 0.42 || sill > MAX + 0.05 || Math.abs(side) > near || lat > w / 2 + 0.2) continue;
+      if ((ax ? dz : dx) * Math.sign(side) < 0.62) continue;
+      const nx = ax ? cx : p.x, nz = ax ? p.z : cz; if (!this.fits(nx, y + 0.43, nz, R * 0.9, 0.7)) continue;
+      near = Math.abs(side); x = nx; z = nz; if (ax) (dx = 0), (dz = Math.sign(side)); else (dz = 0), (dx = Math.sign(side));
+    }
+    let s0 = -1; for (let s = 0.05; s < 0.72; s += 0.05) if (!this.fits(x + dx * s, y + 0.42, z + dz * s, R, 0.75)) { s0 = s; break; }
+    if (s0 < 0) return null;
+    const tops: number[] = [], qx = x + dx * (s0 + 0.12), qz = z + dz * (s0 + 0.12);
+    this.around(qx - R, qz - R, qx + R, qz + R, (s) => { if (s.x1 > qx - R && s.x0 < qx + R && s.z1 > qz - R && s.z0 < qz + R && s.y1 > y + 0.42 && s.y1 < y + MAX) tops.push(s.y1); });
+    for (const top of tops.sort((a, b) => a - b)) {
+      if (!this.fits(qx, top, qz, R, 0.85) || !this.fits(x, top, z, R, 0.85)) continue;
+      let on: Leap | null = null, high = false;
+      for (let s = s0 + 0.12; s < s0 + 1.9; s += 0.05) {
+        const X = x + dx * s, Z = z + dz * s; if (!this.fits(X, top, Z, R, 0.85)) break;
+        const g = this.ground(X, top - 0.42, Z, R * 0.9);
+        if (g < top - 0.3) { if (!this.fits(X, g, Z, R, 1.7)) continue; if (y - g > 2.7) { high = true; break; } if (s - s0 > 1.25 && on) break; return { x, z, x1: X, y1: g, z1: Z, top, over: true, pane: this.paneOn(x, top, z, X, Z) }; }
+        if (!on && s > s0 + 0.3 && Math.abs(g - top) < 0.05 && this.fits(X, g, Z, R, 1.7)) on = { x, z, x1: X, y1: g, z1: Z, top, over: false, pane: this.paneOn(x, top, z, X, Z) };
+      }
+      if (on) return on; if (high) return "high";
+    }
+    return null;
+  }
+  private paneOn(x: number, y: number, z: number, X: number, Z: number): number { return this.glass.findIndex(({ b, broken }) => { if (broken || b.y0 > y + 0.85 || b.y1 < y) return false; const l = Math.hypot(X - x, Z - z), h = rayBox(x, Math.max(y + 0.3, b.y0 + 0.05), z, (X - x) / l, 0, (Z - z) / l, b, l); return !!h; }); }
   /** 걸음. 축마다 따로 밀어 벽을 타고 미끄러진다. */
-  walk(p: { x: number; y: number; z: number; vy: number }, dx: number, dz: number, r: number, h: number, dt: number): void {
+  walk(p: { x: number; y: number; z: number; vy: number; air?: boolean }, dx: number, dz: number, r: number, h: number, dt: number): void {
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.12));
     for (let i = 0; i < n; i++) {
       if (dx && (!this.blocked(p.x + dx / n, p.y, p.z, r, h) || this.blocked(p.x, p.y, p.z, r, h) && !this.blocked(p.x + dx / n, p.y, p.z, r * 0.6, h))) p.x += dx / n;
       if (dz && (!this.blocked(p.x, p.y, p.z + dz / n, r, h) || this.blocked(p.x, p.y, p.z, r, h) && !this.blocked(p.x, p.y, p.z + dz / n, r * 0.6, h))) p.z += dz / n;
     }
     const g = this.ground(p.x, p.y, p.z, r * 0.8);
-    if (g >= p.y - 0.42 && p.vy <= 0) { p.y = g; p.vy = 0; } else { p.vy = Math.max(-12, p.vy - 12 * dt); p.y = Math.max(g, p.y + p.vy * dt); if (p.y === g) p.vy = 0; }
+    if (g >= p.y - (p.air ? 0.001 : 0.42) && p.vy <= 0) { p.air = false; p.y = g; p.vy = 0; } else { p.vy = Math.max(-12, p.vy - 12 * dt); p.y = Math.max(g, p.y + p.vy * dt); if (p.y === g) { p.vy = 0; p.air = false; } }
     const b = this.map.def.bounds;
     p.x = clamp(p.x, b.x0 + 0.5, b.x1 - 0.5); p.z = clamp(p.z, b.z0 + 0.5, b.z1 - 0.5);
   }

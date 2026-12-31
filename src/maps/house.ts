@@ -51,7 +51,7 @@ for (const [x, z] of [[13.5, 9], [11.6, 3.2], [16, 3.2], [8.4, 5.4], [3.2, 2.8],
 // ---- 바깥
 for (let x = -7; x <= 25; x += 2) { put("fence", x, -6.95); }
 for (let z = -6; z <= 14; z += 2) { put("fence", -7.95, z, 1); put("fence", 25.95, z, 3); }
-put("hedge", 11.4, 12.7); put("hedge", 13.5, 12.75); put("hedge", 15.6, 12.7); put("tree", 21.8, 9, 1, -0.02); put("tree", -4.6, 1, 0, -0.02); put("tree", 21.6, -3.6, 2, -0.02); put("mailbox", 13.2, 15.8); put("street_lamp", 12.4, 20.4, 2); put("street_lamp", 0.4, 20.4, 2); put("van", 6.6, 18.6, 1); put("trash_can", -0.6, 9.2); put("trash_can", -0.6, 8.5); put("lamp_wall", 6.7, 12.08, 0, 2.1); put("lamp_wall", 11.2, -0.08, 2, 2.2); put("pallet", -1.6, 3.2, 1); put("dining_table", 15.5, -2.8); put("chair", 14.8, -3.75); put("chair", 16.2, -1.85, 2); put("cone", 4, 16.8); put("cone", 9.4, 16.9);
+put("hedge", 11.4, 12.7); put("hedge", 15.6, 12.7); put("tree", 21.8, 9, 1, -0.02); put("tree", -4.6, 1, 0, -0.02); put("tree", 21.6, -3.6, 2, -0.02); put("mailbox", 13.2, 15.8); put("street_lamp", 12.4, 20.4, 2); put("street_lamp", 0.4, 20.4, 2); put("van", 6.6, 18.6, 1); put("trash_can", -0.6, 9.2); put("trash_can", -0.6, 8.5); put("lamp_wall", 6.7, 12.08, 0, 2.1); put("lamp_wall", 11.2, -0.08, 2, 2.2); put("pallet", -1.6, 3.2, 1); put("dining_table", 15.5, -2.8); put("chair", 14.8, -3.75); put("chair", 16.2, -1.85, 2); put("cone", 4, 16.8); put("cone", 9.4, 16.9);
 
 const win = (x: number, z: number, axis: "x" | "z", w: number, y = 0, h = 1.25, sill = 0.95) => ({ x, z, y, axis, w, h, sill });
 export const houseMap: MapDef = {
