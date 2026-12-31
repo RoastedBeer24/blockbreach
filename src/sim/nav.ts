@@ -11,14 +11,14 @@ export class Nav {
   private g: Float32Array; private from: Int32Array; private seen: Uint32Array; private shut: Uint32Array; private run = 0;
   private zone: Int32Array; private gates: number[][] = []; readonly hops: Hop[] = []; private hopAt = new Map<number, number[]>(); private via: Int16Array; private bar: Uint32Array; private leaves = new Map<number, number[]>();
   constructor(private sp: Space) {
-    const b = sp.map.def.bounds, X: number[] = [], Y: number[] = [], Z: number[] = [];
+    const b = sp.map.def.bounds, TOP = Math.max(...(sp.map.def.floors ?? [0, 3])) + 0.3, X: number[] = [], Y: number[] = [], Z: number[] = [];
     for (let i = Math.ceil((b.x0 + 0.6) / S); i * S < b.x1 - 0.6; i++) for (let k = Math.ceil((b.z0 + 0.6) / S); k * S < b.z1 - 0.6; k++) {
       const x = i * S + 0.1, z = k * S + 0.1, tops: number[] = [], boxes: [number, number][] = [], mid: [number, number][] = [];
       sp.around(x - R, z - R, x + R, z + R, (s) => {
         if (s.x1 <= x - R || s.x0 >= x + R || s.z1 <= z - R || s.z0 >= z + R) return;
         boxes.push([s.y0, s.y1]);
         if (s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z) mid.push([s.y0, s.y1]);
-        if (s.walk && s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z && s.y1 > -0.05 && s.y1 < 3.3) tops.push(s.y1);
+        if (s.walk && s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z && s.y1 > -0.05 && s.y1 < TOP) tops.push(s.y1);
       });
       for (const h of new Set(tops)) if (!mid.some(([lo, hi]) => lo <= h + 0.01 && hi > h + 0.001) && !boxes.some(([lo, hi]) => hi > h + 0.41 && lo < h + 1.75)) { const n = X.length, key = this.key(i, k); X.push(x); Y.push(h); Z.push(z); const l = this.cells.get(key); if (l) l.push(n); else this.cells.set(key, [n]); }
     }

@@ -24,7 +24,7 @@ const text = (rows: string[], u: number, v: number, x: number, y: number, k: num
 export const POLICE = ["###.###.#...###.###.###", "#.#.#.#.#....#..#...#..", "###.#.#.#....#..#...##.", "#...#.#.#....#..#...#..", "#...###.###.###.###.###"];
 
 export const city: ModelDef[] = [
-  door("door_wood", C.oak), door("door_white", C.white), door("door_front", C.red, { glass: false }), door("door_back", C.white, { glass: true }), door("door_steel", C.grey, { steel: true }),
+  door("door_wood", C.oak), door("door_white", C.white), door("door_front", C.red, { glass: false }), door("door_back", C.white, { glass: true }), door("door_steel", C.grey, { steel: true }), door("door_motel", C.rust),
   prop("garage_door", ({ b }) => { for (let i = 0; i < 5; i++) b([-24, i * 7, -0.6], [24, i * 7 + 6.8, 0.6], sheet(C.white, 0.55, { seam: 3.4 })); b([-3, 3, 0.6], [3, 4, 1.4], handle); }, 4),
   prop("hedge", ({ b }) => { const l = (v: number) => flat(C.leaf, v, { grain: 0.55 }); b([-16, 0, -5], [16, 15, 5], l(0.35)); b([-15, 12, -4], [-3, 18, 4.4], l(0.5)); b([-4, 13, -4.4], [8, 17, 4], l(0.45)); b([7, 11, -3.6], [15, 18.6, 4.2], l(0.55)); }, 4),
   prop("tree", ({ b }) => { const w = wood(C.walnut, 0.55), l = (v: number) => flat(C.leaf, v, { grain: 0.5 }); b([-3, 0, -3], [3, 44, 3], w); b([-4, 0, -4], [4, 5, 4], w); b([-22, 40, -18], [14, 60, 20], l(0.35)); b([-12, 50, -22], [24, 70, 12], l(0.45)); b([-18, 62, -12], [10, 82, 18], l(0.55)); b([-26, 48, -6], [-10, 62, 10], l(0.4)); b([10, 44, 4], [26, 58, 20], l(0.4)); }, 2),

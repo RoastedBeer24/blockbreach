@@ -10,7 +10,13 @@ import { charts, pack, VOLS } from "../src/render/lightmap";
 const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
 function png(w: number, h: number, rgb: Uint8Array): Buffer {
   const chunk = (type: string, d: Buffer) => { const b = Buffer.concat([Buffer.from(type, "ascii"), d]), l = Buffer.alloc(4), e = Buffer.alloc(4); let c = -1; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); l.writeUInt32BE(d.length); e.writeUInt32BE((c ^ -1) >>> 0); return Buffer.concat([l, b, e]); };
-  const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) Buffer.from(rgb.buffer, y * w * 3, w * 3).copy(raw, y * (w * 3 + 1) + 1);
+  // 줄마다 이웃과의 차이가 가장 작은 거르개를 골라 크기를 절반으로 줄인다
+  const L = w * 3, raw = Buffer.alloc((L + 1) * h), out = [0, 1, 2, 3, 4].map(() => new Uint8Array(L));
+  for (let y = 0; y < h; y++) {
+    const sum = [0, 0, 0, 0, 0];
+    for (let i = 0; i < L; i++) { const v = rgb[y * L + i], a = i > 2 ? rgb[y * L + i - 3] : 0, b = y ? rgb[(y - 1) * L + i] : 0, c = y && i > 2 ? rgb[(y - 1) * L + i - 3] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c].forEach((q, k) => { const d = (v - q) & 255; out[k][i] = d; sum[k] += d < 128 ? d : 256 - d; }); }
+    const k = sum.indexOf(Math.min(...sum)); raw[y * (L + 1)] = k; raw.set(out[k], y * (L + 1) + 1);
+  }
   const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }

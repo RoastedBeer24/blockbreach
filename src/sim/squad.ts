@@ -3,24 +3,26 @@ import { GUNS, like, fits870 } from "./arms";
 import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import type { Door } from "./space";
 import { blow, force, NEEDS, plant, risk, standoff, workAt, WORK, type Force } from "./tools";
+import { sendDrop, walkDrop, type Drop } from "./rope";
 import { DT, type Actor, type World } from "./world";
 
 export type Method = "open" | "ram" | "bang" | "cs" | Force;
 export type Order =
-  | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number } | { k: "snipe"; id: number; back: Order; t: number; w: number; p: V3 | null } | { k: "mend"; back: Order; t: number };
+  | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number } | { k: "snipe"; id: number; back: Order; t: number; w: number; p: V3 | null } | { k: "mend"; back: Order; t: number } | { k: "rope"; g: Drop; lat: number };
 export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "gas" | "enter" | "done"; t: number; room: number; tries: number; /** 문을 맡은 사람, 물러설 자리, 폭약을 붙였는가 */ worker?: number; back?: V3; set?: boolean; warn?: number; /** 안 보이는 데를 확인하러 간 횟수 */ sweeps?: number }
 export interface Squad { /** 스스로 할 일을 살피는 때와, 명령을 받고 잠시 미루는 때 */ tendT: number; restT: number; /** 우리가 들어가 본 방 */ seen: Set<number>; /** 적이 버티고 있어 아직 확보하지 못한 방 */ hot: Set<number>; /** 아직이라고 알려 준 문 */ told: Set<number>; pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number; /** 비켜 앉을 자리와 고른 때 */ cov?: V3 | null; covT?: number; /** 대신 지켜볼 쪽 */ watch?: number; watchT?: number; /** 맡은 문이나 모퉁이 */ sector?: number; secT?: number }> }
-export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "go" } | { k: "wait" };
+export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "go" } | { k: "wait" } | { k: "rope"; anchor: number; hole: number; how: Drop["how"] };
 
 export const makeSquad = (w: World): Squad => { for (const a of w.actors) if (a.side === "cop" && a !== w.me) a.order = { k: "follow" }; return { pick: 0, groups: [], mem: new Map(), tendT: 0, restT: 0, seen: new Set(), hot: new Set(), told: new Set() }; };
 /** 지금 고른 팀원. pick: 0 전체, 1 A조, 2 B조, 10+번호는 한 명. */
-export const picked = (w: World): Actor[] => w.actors.filter((a) => a.side === "cop" && a !== w.me && a.hp > 0 && (w.squad.pick === 0 || a.team === w.squad.pick || w.squad.pick === 10 + a.id));
-const leave = (w: World, l: Actor[]) => { for (const g of w.squad.groups) g.ids = g.ids.filter((i) => !l.some((a) => a.id === i)); w.squad.groups = w.squad.groups.filter((g) => g.ids.length); };
+export const picked = (w: World): Actor[] => w.actors.filter((a) => a.side === "cop" && a !== w.me && a.hp > 0 && (w.squad.pick === 0 || a.team === w.squad.pick || w.squad.pick === 10 + a.id) && !a.rope);
+const leave = (w: World, l: Actor[]) => { for (const g of w.drops) g.ids = g.ids.filter((i) => !l.some((a) => a.id === i)); for (const g of w.squad.groups) g.ids = g.ids.filter((i) => !l.some((a) => a.id === i)); w.squad.groups = w.squad.groups.filter((g) => g.ids.length); };
 
 export function command(w: World, c: Cmd): boolean {
+  if (c.k === "go") { const g = w.squad.groups.filter((q) => q.stage === "ready" || (q.stage === "stack" && q.hold)), r = w.drops.filter((q) => q.hold); if (!g.length && !r.length) return false; /* 아직 내려가는 조는 자리에 닿는 대로 들어간다 */ for (const q of [...g, ...r]) q.hold = false; w.say(w.actors[(g[0] ?? r[0]).ids[0]], "enter", true); return true; }
   const l = picked(w); if (!l.length) return false;
+  if (c.k === "rope") { const A = w.anchors[c.anchor]; leave(w, l); if (!sendDrop(w, l, A, A.holes[c.hole], c.how)) { w.say(l[0], "cant", true); return false; } for (const a of l) if (a.order?.k !== "rope") a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw }; w.squad.restT = w.t + 4; w.say(l.find((a) => a.order?.k === "rope") ?? l[0], "rope", true); return true; }
   const near = (p: { x: number; z: number }) => [...l].sort((a, b) => dist2(a, p) - dist2(b, p));
-  if (c.k === "go") { const g = w.squad.groups.filter((q) => q.stage === "ready" || (q.stage === "stack" && q.hold)); if (!g.length) return false; for (const q of g) q.hold = false; w.say(w.actors[g[0].ids[0]], "enter", true); return true; }
   if (c.k === "follow" || c.k === "wait" || c.k === "move") w.squad.restT = w.t + 4; // 방금 내린 명령이 먼저다
   if (c.k === "follow") { leave(w, l); for (const a of l) a.order = { k: "follow" }; w.say(l[0], "follow", true); return true; }
   if (c.k === "wait") { leave(w, l); for (const a of l) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw }; w.say(l[0], "wait", true); return true; }
@@ -130,7 +132,7 @@ export function stepSquad(w: World): void {
   }
   w.squad.groups = w.squad.groups.filter((g) => g.stage !== "done");
 }
-function enter(w: World, g: Breach, l: Actor[], next: (s: Breach["stage"]) => void): void {
+export function enter(w: World, g: Breach, l: Actor[], next: (s: Breach["stage"]) => void): void {
   const pts = corners(w, g.door, g.room, l.length), c = pts.reduce((s, p) => v3(s.x + p.x / pts.length, s.y, s.z + p.z / pts.length), v3());
   if (!pts.length) { const n = -g.side * 1.8, D = g.door.def; pts.push(...spread(w, D.axis === "x" ? v3(D.x, D.y, D.z + n) : v3(D.x - n, D.y, D.z), l.length)); }
   l.forEach((a, i) => { const p = pts[i % Math.max(1, pts.length)] ?? v3(a.x, a.y, a.z); a.order = { k: "enter", pts: [p], i: 0, yaw: yawTo(p.x, p.z, c.x, c.z), wait: i * 0.32, g, t: 0 }; });
@@ -221,6 +223,7 @@ export function stepOfficer(w: World, a: Actor): void {
       else w.go(a, p, L > 5 ? 4.6 : L > 2 ? 3.4 : 2.4, 0.3, !busy);
       return;
     }
+    case "rope": a.crouch = damp(a.crouch, 0, 5, DT); return walkDrop(w, a, o, busy);
     case "hold": a.crouch = damp(a.crouch, 0, 5, DT); if (w.go(a, o.p, 3, 0.25, !busy)) look(w, a, o.yaw, busy); return;
     case "stack": a.crouch = damp(a.crouch, a.tool === "picks" ? 1 : 0, 5, DT); if (w.go(a, o.p, 3.1, 0.25, !busy)) look(w, a, o.yaw, busy); return;
     case "enter": {

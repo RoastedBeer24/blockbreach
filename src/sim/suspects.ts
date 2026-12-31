@@ -1,12 +1,13 @@
 // 용의자의 머리. 보거나 들은 것만 안다. 겁(press)이 배짱(nerve)을 넘으면 손을 들거나 달아난다.
 import { airOut } from "./gas";
 import { GUNS } from "./arms";
+import { rouse, stepJob, type Job } from "./deal";
 import { parley, prey, seize, stepHostage } from "./hostage";
 import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import { DT, type Actor, type World } from "./world";
 
 export interface Brain {
-  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 방패에 막힌 발 */ foiled?: number; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number;
+  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 방패에 막힌 발 */ foiled?: number; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number; /** 모텔: 소리를 듣고 하는 일 */ job?: Job;
 }
 const up = (w: World, a: Actor) => !!w.gunOf(a);
 
@@ -14,6 +15,7 @@ export function hearSuspect(w: World, a: Actor, p: V3, radius: number, by: Actor
   const b = a.brain!; if (a.pose !== "stand") return;
   b.last = v3(p.x, p.y, p.z); if (b.mode === "fight" && b.seen) return;
   b.lastT = w.t;
+  if (w.deal && b.mode !== "hostage" && b.mode !== "take" && !b.seen && rouse(w, a, p, radius)) return;
   if (b.mode === "calm") {
     w.say(a, "hear");
     // 보러 가는 것은 하나뿐이다. 나머지는 문을 겨누고 기다린다
@@ -95,6 +97,7 @@ export function stepSuspect(w: World, a: Actor): void {
   if (b.mode === "hostage") { if (a.grab >= 0) return stepHostage(w, a); b.mode = "fight"; }
   // 들켰다 싶으면 곁의 민간인을 붙잡으러 간다
   if (b.think === 0.1 && b.mode !== "calm" && b.mode !== "take" && b.mode !== "flee" && a.reload <= 0 && (b.taker || (b.press > 0.25 && w.rng.chance(0.01)))) { const c = prey(w, a); if (c && !w.cops().some((q) => dist3(q, c) < dist3(a, c))) { b.mode = "take"; b.target = c.id; b.t = 6; b.goal = null; b.post = false; } }
+  if (b.job && stepJob(w, a)) return;
   const g = w.gunOf(a), knife = g?.id === "knife"; if (g && g.load <= 0 && a.reload <= 0) w.startReload(a);
   a.crouch = damp(a.crouch, (b.mode === "hide" || (b.mode === "alert" && !b.post && b.nerve < 0.75)) && !b.seen ? 1 : a.reload > 0 && b.mode === "fight" ? 1 : 0, 5, DT);
   switch (b.mode) {

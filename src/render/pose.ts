@@ -75,7 +75,7 @@ export class Rig {
     const climb = a.climb && a.climb.t > 0 ? Math.sin(clamp(a.climb.t) * Math.PI) : 0; if (s.first) s.by = a.yaw;
     if (sp > 0.3) { let rel = wrap(Math.atan2(-a.vx, -a.vz) - a.yaw); if (Math.abs(rel) > 1.8) rel = wrap(rel + Math.PI); s.by += wrap(a.yaw + clamp(rel, -0.85, 0.85) * 0.8 - s.by) * (1 - Math.exp(-9 * dt)); s.step = 0; }
     else if (!dead) { const off = wrap(a.yaw - s.by); if (s.step <= 0 && Math.abs(off) > (s.kneel > 0.5 ? 0.2 : 0.62)) { s.step = 1; s.from = s.by; } if (s.step > 0) { s.to = a.yaw; s.step = Math.max(0, s.step - dt / 0.46); const k = 1 - s.step; s.by = s.from + wrap(s.to - s.from) * k * k * (3 - 2 * k); } }
-    if (a.seat) s.by = a.seat.go > 0.6 ? s.by + wrap(a.seat.yaw - s.by) * Math.min(1, dt * 9) : a.yaw; else if (!dead) { const off = wrap(a.yaw - s.by); if (Math.abs(off) > 1.15) s.by = a.yaw - Math.sign(off) * 1.15; } const turn = wrap(a.yaw - s.by), twist = dead ? 0 : a.seat ? clamp(turn, -1.4, 1.4) * 0.25 : turn, by = s.by;
+    if (a.rope && !dead) s.by = a.rope.a.out > 0 ? 0 : Math.PI; else if (a.seat) s.by = a.seat.go > 0.6 ? s.by + wrap(a.seat.yaw - s.by) * Math.min(1, dt * 9) : a.yaw; else if (!dead) { const off = wrap(a.yaw - s.by); if (Math.abs(off) > 1.15) s.by = a.yaw - Math.sign(off) * 1.15; } const turn = wrap(a.yaw - s.by), twist = dead ? 0 : a.seat ? clamp(turn, -1.4, 1.4) * 0.25 : turn, by = s.by;
     { const c = Math.cos(by), n = Math.sin(by), ax = (a.vx - s.px) / Math.max(dt, 0.004), az = (a.vz - s.pz) / Math.max(dt, 0.004); s.px = a.vx; s.pz = a.vz; s.lx = damp(s.lx, clamp((ax * c - az * n) * 0.02, -0.16, 0.16), 8, dt); s.lz = damp(s.lz, clamp((ax * n + az * c) * 0.02, -0.16, 0.16), 8, dt); }
     if (sp > 0.25) { const c = Math.cos(by), n = Math.sin(by), lx = (a.vx * c - a.vz * n) / sp, lz = (a.vx * n + a.vz * c) / sp; s.dx = damp(s.dx, lx, 10, dt); s.dz = damp(s.dz, lz, 10, dt); }
     s.first = false; s.fall = dead ? Math.min(1, s.fall + dt / 0.86) : 0; const ez = (k: number) => k * k * (3 - 2 * k), g1 = ez(clamp(s.fall / 0.42)), f = clamp((s.fall - 0.24) / 0.6) ** 2 * (3 - 2 * clamp((s.fall - 0.24) / 0.6)), up = 1 - g1, slump = g1 * (1 - f);
@@ -91,6 +91,10 @@ export class Rig {
       if (climb) { const u = sd === "R" ? climb : climb * 0.8; raise += u * 0.42; stand.z += (sd === "R" ? -0.2 : 0.16) * u; }
       if (s.sit) { stand.x += g * 0.03 * s.sit; stand.z = stand.z * (1 - s.sit) + (-0.44 - (sd === "R" ? 0.05 : 0)) * s.sit; }
       this.leg(sd, hipY, (stand.x + s.dx * sw * amp) * (1 - kn) + kx * kn, (0.09 + lift + raise) * (1 - kn) + 0.1 * kn + Math.sin(kn * Math.PI) * 0.05, (stand.z + s.dz * sw * amp) * (1 - kn) + kz * kn, kn * -0.9);
+    }
+    if (a.rope && a.rope.s !== "over" && a.rope.s !== "back" && !dead) { // 줄에 매달려 벽을 딛는다: 몸은 뒤로 젖고, 다리는 벽으로 뻗는다
+      const q = a.rope, w = q.walk / 0.62, inn = q.s === "in" ? clamp((q.t / 0.92 - 0.1) / 0.3) : 0; this.root.rotation.set(0.3 * (1 - inn), by, 0, "YXZ"); hip.position.y = 0.86; hip.rotation.set(0, 0, 0);
+      for (const sd of ["R", "L"] as const) { const g = sd === "R" ? 1 : -1, up = Math.sin(w * Math.PI + (g > 0 ? 0 : Math.PI)) * 0.13; this.leg(sd, 0.86, g * 0.17, 0.3 + up + inn * 0.18, -0.56 - inn * 0.1 + Math.abs(up) * 0.2, 0.85); }
     }
     // 상체
     const pitch = a.pitch * (1 - s.kneel), lean = -a.lean * 0.34, hit = a.hit * 0.22, sn = Math.sin(a.hitDir - a.yaw), cs = Math.cos(a.hitDir - a.yaw);
@@ -113,6 +117,7 @@ export class Rig {
       this.tmp.m.compose(hold, q, V(1, 1, 1)); this.arm("R", T.set(0.01, -0.02, 0.045).applyMatrix4(this.tmp.m), ER);
       const l = P.left[1] < -30 ? V(-0.22, 0.05, -0.18) : R >= 0 && P.mag ? this.feed(R, P.mag, one, this.tmp.m) : V(P.left[0] * 0.01 - 0.01, P.left[1] * 0.01 - 0.03, Math.max(P.left[2], -39) * 0.01 + (long ? 0.03 : 0)).applyMatrix4(this.tmp.m); if (s.grab > 0.01) l.lerp(V(0.1, 0.3, -0.47), s.grab); if (s.ache > 0.02) l.lerp(this.sore(a, -1), Math.min(1, s.ache * 1.4)); // 왼손으로 상처를 누른다
       if (this.brace) l.lerp(this.brace.p.clone().applyMatrix4(new THREE.Matrix4().copy(b.spine.matrixWorld).invert()), this.brace.k);
+      if (a.rope) l.copy(V(-0.1, a.rope.s === "hang" ? 0.42 : 0.7, -0.3).applyAxisAngle(V(0, 1, 0), -twist)); // 왼손은 줄을 쥔다
       this.arm("L", l, s.grab > 0.5 ? V(-1, -0.2, -0.3) : EL);
       this.gun.copy(this.tmp.m);
     } else {

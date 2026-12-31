@@ -1,0 +1,91 @@
+// 레펠: 옥상의 고리에 줄을 걸고, 벽을 디디며 내려가, 창을 차고 들어간다. 줄에 매달린 동안에는 한 손이 묶여 권총만 쓴다.
+import { clamp, damp, dist2, dist3, near, turnTo, v3, yawTo } from "./math";
+import type { Door, Space } from "./space";
+import { enter, type Breach } from "./squad";
+import { DT, type Actor, type World } from "./world";
+
+/** 줄이 지나는 창. */
+export interface Hole { pane: number; /** 그 층의 바닥 */ y: number; cx: number }
+export interface Anchor { i: number; x: number; z: number; /** 바깥벽의 자리와 밖을 보는 쪽 */ wall: number; out: 1 | -1; top: number; holes: Hole[] }
+export interface Rope { a: Anchor; s: "over" | "hang" | "in" | "back"; t: number; /** 줄에서 옆으로 벌린 정도 */ lat: number; x0: number; y0: number; z0: number; to?: Hole; vy: number; slot: number; /** 벽을 디딘 걸음 */ walk: number }
+/** 팀원의 레펠: 창 옆에 매달려 기다리다가 신호에 함께 들어간다. */
+export interface Drop { a: Anchor; to: Hole; ids: number[]; how: "in" | "bang"; hold: boolean; stage: "go" | "ready" | "act" | "bang" | "done"; t: number }
+
+export const HANG = 0.46, LAT = 1.02, EDGE = 1.55;
+export function anchorsOf(sp: Space): Anchor[] {
+  const D = sp.map.def, F = D.floors ?? []; if (F.length < 3) return []; const M = D.mass[0].b, top = F[F.length - 1];
+  return D.props.filter((p) => p.m === "anchor").map((p, i) => {
+    const out = p.z > (M.z0 + M.z1) / 2 ? 1 : -1, wall = out > 0 ? M.z1 : M.z0;
+    const holes = sp.glass.map((g, pane) => ({ pane, b: g.b })).filter(({ b }) => Math.abs((b.x0 + b.x1) / 2 - p.x) < 0.35 && Math.abs(b.z0 - wall) < 0.4 && b.y0 > 3).map(({ pane, b }) => ({ pane, cx: (b.x0 + b.x1) / 2, y: F.filter((f) => f < b.y0).pop()! })).sort((a, b) => b.y - a.y);
+    return { i, x: p.x, z: p.z, wall, out: out as 1 | -1, top, holes };
+  });
+}
+/** 고리에 손이 닿는가. */
+export function anchorNear(w: World): number { const m = w.me; if (m.rope || m.air) return -1; return w.anchors.findIndex((a) => Math.abs(m.y - a.top) < 0.6 && dist2(m, a) < 1.5 && !taken(w, a, m)); }
+/** 그 줄에 두 명이 이미 매달려 있다. */
+const taken = (w: World, a: Anchor, me: Actor): boolean => w.actors.filter((q) => q !== me && q.hp > 0 && q.rope?.a === a).length > 1;
+/** 비어 있는 옆자리. 다른 사람이 매달린 쪽을 피한다. */
+const sideOfRope = (w: World, a: Anchor, me: Actor): number => { const o = w.actors.find((q) => q !== me && q.hp > 0 && q.rope?.a === a); return o ? (o.rope!.lat > 0 ? -1 : 1) : me.x < a.x ? -1 : 1; };
+export function hook(w: World, a: Actor, A: Anchor, lat = sideOfRope(w, A, a)): void {
+  a.rope = { a: A, s: "over", t: 0, lat: lat * 0.99, x0: a.x, y0: a.y, z0: a.z, vy: 0, slot: a.slot, walk: 0 }; a.vx = a.vz = a.vy = 0; a.reload = 0; a.crouch = 0; a.run = false; a.nav.path = []; if (a.slot !== 1 && a.guns[1]) { a.slot = 1; a.swap = 0.8; }
+  w.ev.push({ t: "rope", id: a.id, k: "hook", p: v3(A.x, A.top + 0.6, A.z) }); w.noise(a, 4, a);
+}
+/** 지금 차고 들어갈 수 있는 창. */
+export function holeOf(a: Actor): Hole | null { const r = a.rope; if (!r || r.s !== "hang") return null; return r.a.holes.find((h) => a.y > h.y - 0.75 && a.y < h.y + 1.35) ?? null; }
+const ease = (k: number) => { const q = clamp(k); return q * q * (3 - 2 * q); };
+/** v: 내려가는 쪽이 1, h: 바깥에서 벽을 볼 때 오른쪽이 1. */
+export function stepRope(w: World, a: Actor, i: { v: number; h: number; fast: boolean; jump: boolean }): void {
+  const r = a.rope!, A = r.a, was = r.t; r.t += DT; a.vx = a.vz = a.vy = 0; a.air = false; a.run = false; a.lean = near(a.lean, 0, DT * 4); a.crouch = near(a.crouch, 0, DT * 4);
+  const hangZ = A.wall + A.out * HANG, startY = A.top - 0.72;
+  if (r.s === "over" || r.s === "back") { // 난간을 넘어 줄에 몸을 싣는다
+    const L = r.s === "over" ? 1.9 : 1.7, k = clamp(r.t / L), q = r.s === "over" ? k : 1 - k, up = A.top + 0.92, e = ease(q / 0.36), m = ease((q - 0.3) / 0.4), d = ease((q - 0.62) / 0.38);
+    a.x = r.x0 + (A.x + r.lat - r.x0) * e; const inZ = A.wall - A.out * 0.62; a.z = q < 0.36 ? r.z0 + (inZ - r.z0) * e : inZ + (hangZ - inZ) * m; a.y = r.y0 + (up - r.y0) * ease((q - 0.2) / 0.28) * (1 - d) + (startY - r.y0) * d;
+    if (k >= 1) { if (r.s === "back") { a.rope = undefined; a.y = A.top; w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1 }); restore(a, r); } else { r.s = "hang"; r.t = 0; a.y = startY; a.z = hangZ; } } return;
+  }
+  if (r.s === "in") { // 벽을 차고 물러났다가 창으로 뛰어든다
+    const L = 0.92, k = clamp(r.t / L), H = r.to!, inZ = A.wall - A.out * 1.02, q = ease((k - 0.34) / 0.66), back = Math.sin(clamp(k / 0.5) * Math.PI) * 0.62; a.x = r.x0 + (H.cx - r.x0) * ease(k / 0.55); a.z = r.z0 + A.out * back * (1 - q) + (inZ - r.z0) * q; a.y = r.y0 + (H.y + 0.62 - r.y0) * ease(k / 0.5) * (1 - ease((k - 0.74) / 0.26)) + (H.y - r.y0) * ease((k - 0.74) / 0.26); a.crouch = near(a.crouch, 1, DT * 5);
+    if (was / L < 0.6 && k >= 0.6) { const b = w.sp.glass[H.pane].b; if (!w.sp.glass[H.pane].broken) w.hitGlass(H.pane, v3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), v3(0, 0, -A.out), 9, a); }
+    if (k >= 1) { a.rope = undefined; a.y = H.y; a.vz = -A.out * 1.8; w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 1.6 }); w.noise(a, 9, a); restore(a, r); crash(w, a, H); if (a === w.me) { w.trail.length = 0; w.trail.push(v3(a.x, a.y, a.z)); } } return;
+  }
+  const sp = i.fast ? 2.7 : 1.45, H = holeOf(a); r.vy = damp(r.vy, -i.v * sp * (i.v < 0 ? 0.55 : 1), 7, DT); const y = a.y; a.y = Math.min(startY, a.y + r.vy * DT); r.lat = clamp(r.lat + i.h * A.out * DT * 1.15, -LAT, LAT); a.x = A.x + r.lat; const mv = Math.abs(a.y - y) + Math.abs(i.h) * DT * 0.8, st = Math.floor(r.walk / 0.62); r.walk += mv; a.z = hangZ + A.out * Math.abs(Math.sin((r.walk / 0.62) * Math.PI)) * (i.fast ? 0.26 : 0.09);
+  if (Math.floor(r.walk / 0.62) !== st) { w.ev.push({ t: "rope", id: a.id, k: "step", p: v3(a.x, a.y, a.z) }); w.noise(a, i.fast ? 6 : 2.2, a); }
+  const g = w.sp.ground(a.x, a.y, a.z, 0.15); if (g > -5 && a.y <= g + 0.02) { a.y = g; a.rope = undefined; restore(a, r); w.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: 0.8 }, { t: "rope", id: a.id, k: "hook", p: v3(a.x, a.y + 1, a.z) }); if (a === w.me) { w.trail.length = 0; w.trail.push(v3(a.x, a.y, a.z)); } return; }
+  if (i.jump) { if (H) { r.s = "in"; r.t = 0; r.to = H; r.x0 = a.x; r.y0 = a.y; r.z0 = a.z; w.ev.push({ t: "rope", id: a.id, k: "kick", p: v3(a.x, a.y, a.z) }); } else if (a.y > startY - 0.35) { r.s = "back"; r.t = 0; r.x0 = A.x + r.lat; r.y0 = A.top; r.z0 = A.wall - A.out * 0.75; } }
+}
+/** 팀원은 줄을 놓으면 주무기로 돌아간다. 나는 들던 권총을 그대로 든다. */
+function restore(a: Actor, r: Rope): void { if (a.order && a.guns[r.slot]) { a.slot = r.slot; a.swap = 0.55; } }
+/** 창으로 뛰어든 순간: 창가의 사람은 휘청이고, 방 안의 적은 놀란다. */
+function crash(w: World, a: Actor, H: Hole): void {
+  for (const b of w.actors) if (b !== a && b.side !== "cop" && b.hp > 0 && Math.abs(b.y - H.y) < 1) { const d = dist2(a, b); if (d < 1.4) w.stun(b, 1.6); if (b.brain && d < 6 && w.roomOf(b) === w.roomOf(a)) { b.brain.react = Math.max(b.brain.react, 0.55); b.brain.err = 0.1; b.brain.press += 0.15; } }
+}
+// ---- 팀원
+/** 고른 팀원에게 이 고리로 그 층의 창 옆까지 내려가 기다리게 한다. */
+export function sendDrop(w: World, l: Actor[], A: Anchor, to: Hole, how: Drop["how"]): boolean {
+  const who = l.filter((a) => a.hp > 0 && !a.rope).sort((p, q) => dist3(p, v3(A.x, A.top, A.z)) - dist3(q, v3(A.x, A.top, A.z))).slice(0, 2 - w.actors.filter((q) => q.hp > 0 && q.rope?.a === A).length); if (!who.length) return false;
+  const g: Drop = { a: A, to, ids: who.map((a) => a.id), how, hold: true, stage: "go", t: 0 }; w.drops.push(g); who.forEach((a, i) => { a.order = { k: "rope", g, lat: i ? -1 : 1 }; }); if (who.length === 1 && w.me.rope?.a === A) (who[0].order as { lat: number }).lat = w.me.rope.lat > 0 ? -1 : 1; return true;
+}
+/** 고리까지 걸어가 줄을 건다. */
+export function walkDrop(w: World, a: Actor, o: { g: Drop; lat: number }, busy: boolean): void { const A = o.g.a, p = v3(A.x + o.lat * 0.75, A.top, A.wall - A.out * 0.95); if (w.go(a, p, 3.1, 0.3, !busy) && !busy) hook(w, a, A, o.lat); else if (a.nav.fail && o.g.t > 4) { w.say(a, "cant", true); o.g.ids = o.g.ids.filter((i) => i !== a.id); a.order = { k: "follow" }; } }
+/** 줄에 매달린 팀원의 한 틱. */
+export function hangMate(w: World, a: Actor): void {
+  const r = a.rope!, o = a.order?.k === "rope" ? a.order : null, g = o?.g; if (!g) return stepRope(w, a, { v: 1, h: 0, fast: false, jump: false }); // 명령이 사라졌으면 땅까지 내려간다
+  const want = g.to.y + 0.18, off = a.y - want, down = off > 0.05 ? 1 : off < -0.05 ? -1 : 0, wait = g.stage === "ready" || g.stage === "go", lat = o.lat - r.lat, foe = r.s === "hang" ? w.actors.find((b) => b.side === "sus" && b.hp > 0 && !b.safe && b.pose === "stand" && w.t - b.threat < 0.6 && b.grab < 0 && dist3(a, b) < 12 && w.sees(a, b, 3.2, 12)) : undefined; a.aiming = !!foe || g.stage !== "go";
+  if (foe) { if (w.aimAt(a, w.chest(foe), 8) < 0.1 && a.swap <= 0) w.pull(a, w.chest(foe), 0.03); } else { a.yaw = turnTo(a.yaw, wait && r.s === "hang" && !down ? yawTo(a.x, a.z, g.to.cx, r.a.wall - r.a.out * 0.4) : r.a.out > 0 ? 0 : Math.PI, DT * 4); a.pitch = damp(a.pitch, wait && !down ? 0 : -0.35, 4, DT); }
+  const turn = g.ids.indexOf(a.id), go = g.stage === "act" && g.t > turn * 0.5;
+  stepRope(w, a, { v: down, h: Math.abs(lat) > 0.06 ? Math.sign(lat) * r.a.out : 0, fast: off > 1.5, jump: go && !!holeOf(a) && r.s === "hang" });
+}
+export function stepDrops(w: World): void {
+  for (const g of w.drops) {
+    g.t += DT; const l = g.ids.map((i) => w.actors[i]).filter((a) => a.hp > 0 && a.order?.k === "rope" && a.order.g === g), next = (s: Drop["stage"]) => { g.stage = s; g.t = 0; }; if (!l.length) { next("done"); continue; }
+    if (g.stage === "go") { if (l.every((a) => a.rope?.s === "hang" && Math.abs(a.y - g.to.y - 0.18) < 0.12)) { next("ready"); w.say(l[0], "hang", true); } }
+    else if (g.stage === "ready") { if (!g.hold) { if (g.how === "bang" && w.left.bang > 0) { w.say(l[0], "bang", true); const A = g.a, b = w.sp.glass[g.to.pane].b, c = v3(g.to.cx, g.to.y + 1.45, A.wall - A.out * 0.35); if (!w.sp.glass[g.to.pane].broken) w.hitGlass(g.to.pane, v3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), v3(0, 0, -A.out), 9, l[0]); w.left.bang--; w.bangs.push({ ...c, vx: 0, vy: 0.4, vz: -A.out * 2.6, fuse: 1.15, by: l[0].id, spin: 0, kind: "bang" }); w.ev.push({ t: "throw", id: l[0].id }); next("bang"); } else next("act"); } }
+    else if (g.stage === "bang") { if (g.t > 1.3) next("act"); }
+    else if (g.stage === "act" && l.every((a) => !a.rope)) { // 모두 들어왔다: 문으로 들어온 것처럼 방을 훑는다
+      const D = { i: -1, def: { x: g.to.cx, z: g.a.wall, y: g.to.y, axis: "x", model: "door_wood" }, open: 1, to: 1, broken: true, locked: false } as unknown as Door, B: Breach = { door: D, side: g.a.out, ids: l.map((a) => a.id), how: "open", hold: false, stage: "enter", t: 0, room: w.sp.room(g.to.cx, g.to.y, g.a.wall - g.a.out * 1.1), tries: 0 };
+      w.squad.groups.push(B); enter(w, B, l, (s) => { B.stage = s; B.t = 0; }); next("done");
+    }
+  }
+  w.drops = w.drops.filter((g) => g.stage !== "done");
+}
+/** 내가 줄에서 볼 때의 안내. */
+export function ropeHint(a: Actor): string { const r = a.rope; if (!r) return ""; if (r.s !== "hang") return ""; const H = holeOf(a); return H ? "in" : a.y > r.a.top - 1.05 ? "top" : "mid"; }

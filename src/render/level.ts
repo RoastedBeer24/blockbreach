@@ -14,7 +14,7 @@ import { crispTexture, discard, geometry, loadModel, pixels, readPixels, texture
 
 const baked = import.meta.glob("../assets/*.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
 const rgba = (d: ImageData) => new Uint8Array(d.data.buffer);
-const GLOW = /^(ceiling_lamp|tube_lamp|lamp_wall|street_lamp|floor_lamp|nightstand)$/;
+const GLOW = /^(ceiling_lamp|tube_lamp|lamp_wall|street_lamp|floor_lamp|nightstand|motel_sign|office_sign)$/;
 
 /** 문 하나의 상한 그림. 5밀리미터에 한 점. */
 const DW = 192, DH = 416;
@@ -27,7 +27,7 @@ export class Level {
   private doorMesh: { pivot: THREE.Group; room: [number, number]; tex: THREE.DataTexture; px: Uint8Array; fall: number }[] = [];
   private panes: THREE.Mesh[] = [];
   private glow: THREE.ShaderMaterial[] = [];
-  private links: { a: number; b: number; box: THREE.Box3; door: number }[] = [];
+  private links: { a: number; b: number; box: THREE.Box3; door: number; /** 구멍이 놓인 면. a는 좌표가 작은 쪽이다 */ axis?: "x" | "z"; at?: number }[] = [];
   readonly seen = new Set<number>();
   tris = 0;
   private constructor(private map: Built, private sp: Space) {}
@@ -124,7 +124,7 @@ export class Level {
   }
   /** 방과 방을 잇는 구멍들. */
   private portals(): void {
-    const D = this.map.def, f = this.map.shell.roomAt, add = (x: number, y: number, z: number, axis: "x" | "z", w: number, h: number, door: number) => { const k = 0.45, a = axis === "x" ? f(x, y + 0.4, z - k) : f(x - k, y + 0.4, z), b = axis === "x" ? f(x, y + 0.4, z + k) : f(x + k, y + 0.4, z); this.links.push({ a, b, door, box: new THREE.Box3(new THREE.Vector3(x - (axis === "x" ? w / 2 : 0.2), y, z - (axis === "z" ? w / 2 : 0.2)), new THREE.Vector3(x + (axis === "x" ? w / 2 : 0.2), y + h, z + (axis === "z" ? w / 2 : 0.2))) }); };
+    const D = this.map.def, f = this.map.shell.roomAt, add = (x: number, y: number, z: number, axis: "x" | "z", w: number, h: number, door: number) => { const k = 0.45, a = axis === "x" ? f(x, y + 0.4, z - k) : f(x - k, y + 0.4, z), b = axis === "x" ? f(x, y + 0.4, z + k) : f(x + k, y + 0.4, z); this.links.push({ a, b, door, axis, at: axis === "x" ? z : x, box: new THREE.Box3(new THREE.Vector3(x - (axis === "x" ? w / 2 : 0.2), y, z - (axis === "z" ? w / 2 : 0.2)), new THREE.Vector3(x + (axis === "x" ? w / 2 : 0.2), y + h, z + (axis === "z" ? w / 2 : 0.2))) }); };
     this.sp.doors.forEach((d) => add(d.def.x, d.def.y, d.def.z, d.def.axis, d.w, d.h, d.i)); D.windows.forEach((w) => add(w.x, w.y + w.sill, w.z, w.axis, w.w, w.h, -1));
     for (const { b } of D.carve) { const X = b.x1 - b.x0, Z = b.z1 - b.z0; if (!D.props.some((p) => p.m === "garage_door" && Math.abs(p.z - (b.z0 + b.z1) / 2) < 0.4 && p.x > b.x0 && p.x < b.x1)) add((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2, X > Z ? "x" : "z", Math.max(X, Z), b.y1 - b.y0, -1); }
     // 벽 없이 맞닿은 방 (계단과 복도)
@@ -142,7 +142,7 @@ export class Level {
     const inside = this.map.def.mass.slice(0, this.map.def.mass.length).some(({ b }) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < b.y1), q: number[] = [];
     if (here < 0 && inside) { for (const l of this.links) if (this.big.copy(l.box).expandByScalar(0.35).containsPoint(p)) { q.push(l.a, l.b); } } else q.push(here);
     for (const r of q) s.add(r);
-    while (q.length) { const r = q.pop()!; if (r === -1 && (inside || here >= 0)) continue; for (const l of this.links) { if (l.a !== r && l.b !== r) continue; const o = l.a === r ? l.b : l.a; if (s.has(o)) continue; if (l.door >= 0 && Math.abs(this.sp.doors[l.door].open) < 0.004 && !this.sp.doors[l.door].holed) continue; if (!this.fr.intersectsBox(l.box) && !this.big.copy(l.box).expandByScalar(0.6).containsPoint(p)) continue; s.add(o); q.push(o); } }
+    while (q.length) { const r = q.pop()!; if (r === -1 && (inside || here >= 0)) continue; for (const l of this.links) { if (l.a !== r && l.b !== r) continue; const o = l.a === r ? l.b : l.a; if (s.has(o)) continue; if (l.axis) { const c = l.axis === "x" ? p.z : p.x; if (l.a === r ? c > l.at! + 0.4 : c < l.at! - 0.4) continue; } /* 눈은 구멍의 이쪽에 있어야 너머가 보인다 */ if (l.door >= 0 && Math.abs(this.sp.doors[l.door].open) < 0.004 && !this.sp.doors[l.door].holed) continue; if (!this.fr.intersectsBox(l.box) && !this.big.copy(l.box).expandByScalar(0.6).containsPoint(p)) continue; s.add(o); q.push(o); } }
     // 가까운 방의 소품, 그 방의 벽, 다음 방의 차례로 그려, 가려질 곳을 헛되이 칠하지 않는다. 바깥은 안에서 볼 때 맨 나중이다
     for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); if (!v) { for (const m of c.meshes) m.visible = false; continue; } const d = c.room === -2 ? 0.4 : c.room === -1 ? (here >= 0 ? 90 : 0.6) : c.box ? c.box.distanceToPoint(p) : 0; for (const m of c.meshes) { m.visible = true; m.userData.near = d + (m === c.wall ? 0.3 : 0); } }
     this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });

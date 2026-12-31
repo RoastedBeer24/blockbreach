@@ -37,7 +37,7 @@ export function buildShell(map: MapDef): Shell {
   for (const m of map.mass) fill(m.b, mat(m.mat, m.stuff, true));
   // 안쪽 벽(바깥 덩어리의 속)은 석고, 바깥 껍데기는 덩어리의 재질. 벽의 두께로 가린다
   rooms.forEach((r) => fill(r.b, -(r.i + 1)));
-  map.carve.forEach((c) => { const m = mat(c.mat, "wood", true); fill(c.b, -200, m); });
+  map.carve.forEach((c) => { const m = mat(c.mat, "wood", true); mats[m - 1].sill = c.sill; fill(c.b, -200, m); });
   doors.forEach((b) => { const t = mat("trim", "wood", true); mats[t - 1].sill = map.id === "hq" ? "concrete" : "stair"; fill(b, -200, t); });
   wins.forEach((b) => fill(b, -200, mat("trim", "wood", true)));
   for (const e of map.extras) if (!e.ghost) fill(e.b, mat(e.mat, e.stuff, e.walk ?? false));

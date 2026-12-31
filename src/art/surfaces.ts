@@ -50,6 +50,10 @@ export const SURFACES: Record<string, Tex> = {
   ceil: (x, y) => mul(h("#dedbd2"), 1 + grain(x, y, 64, 14) * 0.05 + (rand(x, y, 7) - 0.5) * 0.05), ceil_raw: speck("#77777a", 0.12, 64, 0.05, 15),
   ceil_panel: (x, y) => { const u = stripe(x, 64), v = stripe(y, 64); return u < 2 || v < 2 ? h("#a9adaf") : mul(h("#d5d6d2"), 1 + (rand(x, y, 6) > 0.94 ? -0.14 : 0) + (u === 2 || v === 2 ? -0.08 : 0)); },
   trim: (x, y) => mul(h("#e2ddd0"), 0.97 + grain(x, y, 32, 16) * 0.05), stair: planks(["#8a623b", "#7f5934"], 256, 256), rail: (x, y) => mul(h("#e0dacb"), 0.95 + (stripe(x, 16) < 2 ? -0.12 : 0) + (void y, 0)),
+  wall_motel: wall("#a88f6a", { low: [58, "#6d4a34"], trim: "#5b3c2a", seed: 21, pattern: (x, y) => { const a = stripe(x, 32) - 16, b = stripe(y + (Math.floor(x / 32) % 2) * 16, 32) - 16, d = Math.abs(a) + Math.abs(b); return d < 3 ? 0.16 : d > 6 && d < 8 ? -0.09 : 0; } }),
+  wall_mustard: wall("#b59a58", { trim: "#6b4c33", seed: 22, pattern: (x) => (stripe(x, 16) < 3 ? -0.08 : 0) }), wall_lobby: wall("#8fa79b", { low: [58, "#cfc6b0"], trim: "#7a5c40", seed: 23 }),
+  carpet_motel: (x, y) => { const a = stripe(x, 64) - 32, b = stripe(y, 64) - 32, d = Math.abs(a) + Math.abs(b), k = 1 + (rand(x, y, 8) - 0.5) * 0.16 + grain(x, y, 64, 24) * 0.12; return mul(h(d < 7 ? "#a5793c" : d > 26 && d < 31 ? "#8a5a34" : "#5e2f2c"), k); },
+  stucco: (x, y) => mul(h("#b9a585"), 1 + grain(x, y, 32, 25) * 0.16 + (rand(x, y, 26) - 0.5) * 0.1 + (stripe(y, 192) < 6 ? -0.28 : stripe(y, 192) < 8 ? 0.08 : 0)), stucco_low: (() => { const a = tiles("#86523e", "#5b463e", 16, 8, { bond: true, vary: 0.26 }); return (x: number, y: number) => (y > 184 ? mul(h("#cfc3a8"), y === 185 ? 0.7 : 1) : a(x, y)); })(), gravel: speck("#77746d", 0.3, 32, 0.34, 27),
   roof: (x, y) => { const r = Math.floor(y / 12), u = stripe(x + (r % 2) * 8, 16), v = stripe(y, 12); return mul(h("#4a4550"), (u === 0 || v === 0 ? 0.6 : 1) + (rand(Math.floor((x + (r % 2) * 8) / 16), r, 3) - 0.5) * 0.25); },
 };
 /** 벽과 바닥의 윤기 (0 무광, 1 거울). */

@@ -2,9 +2,10 @@
 import type { World } from "./world";
 export interface Score { grade: string; points: number; rows: [string, string, number][] }
 export function score(w: World): Score {
-  const s = w.stats, sus = w.actors.filter((a) => a.side === "sus").length, civ = w.actors.filter((a) => a.side === "civ").length, done = w.phase === "clear", rows: Score["rows"] = [];
+  const s = w.stats, sus = w.actors.filter((a) => a.side === "sus").length, civ = w.actors.filter((a) => a.side === "civ").length, done = w.phase === "clear", D = w.deal, k = D ? 0.8 : 1, rows: Score["rows"] = [];
   const add = (n: string, v: string, p: number) => rows.push([n, v, p]);
-  add("임무 완료", done ? "성공" : "실패", done ? 40 : 0); add("체포", `${s.arrests} / ${sus}`, Math.round((s.arrests / Math.max(1, sus)) * 30)); add("제압 (중상)", `${s.downs}`, Math.round((s.downs / Math.max(1, sus)) * 18)); add("사살", `${s.kills}`, Math.round((s.kills / Math.max(1, sus)) * 10)); add("민간인 구조", `${s.civSafe} / ${civ}`, Math.round((s.civSafe / Math.max(1, civ)) * 30));
+  add("임무 완료", done ? "성공" : "실패", done ? 40 * k : 0); add("체포", `${s.arrests} / ${sus}`, Math.round((s.arrests / Math.max(1, sus)) * 30 * k)); add("제압 (중상)", `${s.downs}`, Math.round((s.downs / Math.max(1, sus)) * 18 * k)); add("사살", `${s.kills}`, Math.round((s.kills / Math.max(1, sus)) * 10 * k)); add("민간인 구조", `${s.civSafe} / ${civ}`, Math.round((s.civSafe / Math.max(1, civ)) * 30 * k));
+  if (D) { const got = D.proofs.filter((p) => p.state === "got").length; add("증거 확보", `${got} / ${D.proofs.length}`, Math.round((got / D.proofs.length) * 20)); if (D.gone) add("달아난 용의자", `${D.gone}`, -5 * D.gone); }
   if (s.freed) add("인질을 풀려나게 함", `${s.freed}`, 10 * s.freed);
   if (s.civDead) add("민간인 사망", `${s.civDead}`, -40 * s.civDead); if (s.civHurt) add("민간인을 맞힘", `${s.civHurt}`, -10 * s.civHurt); if (s.bad) add("부당한 사격", `${s.bad}`, -15 * s.bad); if (s.friendly) add("동료를 맞힘", `${s.friendly}`, -Math.min(20, 5 * s.friendly)); if (s.mates) add("대원 부상", `${s.mates}`, -8 * s.mates);
   const points = Math.max(0, Math.min(100, rows.reduce((a, r) => a + r[2], 0)));

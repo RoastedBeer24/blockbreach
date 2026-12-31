@@ -13,9 +13,13 @@ export interface Extra { b: Box; mat: string; stuff: Stuff; ghost?: boolean; wal
 export interface Spot { x: number; z: number; y: number; yaw?: number; room: string }
 export interface MapDef {
   id: string;
+  /** 임무의 이름 */
+  name?: string;
+  /** 층마다의 바닥 높이. 없으면 [0, 3] */
+  floors?: number[];
   mass: { b: Box; mat: string; stuff: Stuff }[];
   rooms: RoomDef[];
-  carve: { b: Box; mat: string }[];
+  carve: { b: Box; mat: string; /** 바닥만 다른 재질 */ sill?: string }[];
   extras: Extra[];
   doors: DoorDef[];
   windows: WindowDef[];
@@ -24,6 +28,8 @@ export interface MapDef {
   ground: { b: Box; mat: string }[];
   bounds: Box;
   spawn: { x: number; y: number; z: number; yaw: number }[];
+  /** 옥상에서 시작할 때의 자리 */
+  roof?: MapDef["spawn"];
   sus: Spot[];
   civ: Spot[];
   sky: number;
