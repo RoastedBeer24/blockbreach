@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "model": "tsx tools/model.ts",
+    "grasp": "tsx tools/grasp.ts",
     "bake": "tsx tools/bake.ts",
     "shot": "node tools/shot.mjs",
     "play": "tsx tools/play.ts",

@@ -14,7 +14,7 @@ import { complySuspect, hearSuspect, stepSuspect, type Brain } from "./suspects"
 import { LINES, type Line } from "./talk";
 
 export const DT = 1 / 60;
-export interface GunState { id: GunId; ammo: AmmoId; load: number; chamber: boolean; mags: number[]; /** 총 옆에 꽂힌 탄 (mags에 든 것 가운데) */ side?: number; /** 이번 탄을 옆에서 뽑는가 */ pick?: boolean; /** 단 부품. 없으면 맨 총 */ parts?: Parts }
+export interface GunState { id: GunId; ammo: AmmoId; load: number; chamber: boolean; mags: number[]; /** 총 옆에 꽂힌 탄 (mags에 든 것 가운데) */ side?: number; /** 이번 탄을 옆에서 뽑는가 */ pick?: boolean; /** 단 부품. 없으면 맨 총 */ parts?: Parts; /** 조정간이 연발에 있다 */ full?: boolean }
 /** 턱을 넘는 중. t는 0..1, 유리를 먼저 깨면 음수에서 시작한다. */
 export interface Climb { x0: number; y0: number; z0: number; to: Leap; t: number; len: number; smash: boolean }
 /** 앉는 자리. x, z는 엉덩이, yaw는 바라보는 쪽, k는 앉은 정도, x0부터는 앉기 전에 서 있던 자리. */
@@ -57,7 +57,7 @@ const SIZE: Record<string, number> = { officer: 0.98, officer_b: 1, officer_c: 0
 export class World {
   readonly map: Built; readonly sp: Space; readonly nav: Nav; readonly rng: Rng;
   t = 0; actors: Actor[] = []; me: Actor; ev: Ev[] = []; bangs: Bang[] = []; power = true; squad: Squad; stats: Stats = { shots: 0, hits: 0, kills: 0, bad: 0, arrests: 0, downs: 0, civSafe: 0, civHurt: 0, civDead: 0, mates: 0, time: 0, bangs: 0, friendly: 0, freed: 0 };
-  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; bangsLeft: number; kits = 2; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; semi = false; mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pathT = -1; god = false;
+  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; bangsLeft: number; kits = 2; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { return !this.gunOf(this.me)?.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pathT = -1; god = false;
   targets: { x: number; z: number; up: number; hit: number }[] = [];
   hold = { k: "", id: -1, t: 0, need: 1 }; /** 계단의 자리들 */ private steps: V3[] = []; /** 임무의 쉬움 0..1: 용의자가 늦게 알아채고 덜 맞힌다 */ ease = 0;
 
@@ -78,7 +78,7 @@ export class World {
     if (id === "hq") for (const z of [-2, -6, -11]) for (const x of [18.8, 21.1, 23.4]) this.targets.push({ x: x + (z === -6 ? 0.5 : z === -11 ? -0.4 : 0), z, up: 1, hit: 0 });
   }
   /** 고른 장비를 다시 입는다. 본부에서 장비를 바꾸거나 탄약을 채울 때. */
-  equip(want: Kit): void { Object.assign(this.kit, want); const a = this.me, k = this.kit; a.guns = load(k); a.laser = ""; if (!this.hasNvg) a.nv = false; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.reload = 0; a.swap = 0.6; this.bangsLeft = k.bangs; this.kits = 2; this.speedK = 1.06 - loadOf(k) * 0.0095; this.semi = false; }
+  equip(want: Kit): void { Object.assign(this.kit, want); const a = this.me, k = this.kit; a.guns = load(k); a.laser = ""; if (!this.hasNvg) a.nv = false; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.reload = 0; a.swap = 0.6; this.bangsLeft = k.bangs; this.kits = 2; this.speedK = 1.06 - loadOf(k) * 0.0095; }
   private populate(): void {
     const R = this.rng, D = this.map.def, taken = new Map<string, number>(), pick = (l: Spot[], cap: number) => { const s = l.find((q) => (taken.get(q.room) ?? 0) < cap) ?? l[0]; l.splice(l.indexOf(s), 1); taken.set(s.room, (taken.get(s.room) ?? 0) + 1); return s; };
     const spots = R.shuffle([...D.sus]), T = D.tune ?? { sus: [4, 6], heavy: 1, vest: 0.6, hostage: 0.55, ease: 0 }, n = R.int(T.sus[0], T.sus[1]), kinds = [...(R.chance(T.heavy) ? ["sus_heavy"] : []), ...R.shuffle(["sus_hood", "sus_jacket", "sus_red", "sus_hood_b", "sus_jacket_b"])]; this.ease = T.ease;
@@ -521,7 +521,7 @@ if (hop && !a.air && !this.hold.k) { const l = this.vault(i.yaw); if (l === "hig
         else {
           const mv = Math.hypot(a.vx, a.vz) / 2.5, err = this.spreadOf(a) * (1 + mv * 0.8) * (1 - a.crouch * 0.22) * (1 + a.arms * 0.9) + a.bloom, u = this.rng.next() * 6.283, r = Math.sqrt(this.rng.next()) * err;
           this.shoot(a, fwd(a.yaw + a.kickY + Math.cos(u) * r, a.pitch + a.kickP + Math.sin(u) * r));
-          const k = G.kick * (1 + a.arms * 0.6) * (1 - a.crouch * 0.18) * (1 - a.ads * 0.12 - a.pt * 0.06); a.kickP += k; a.kickY += (this.rng.next() - 0.46) * k * 0.6; a.bloom = Math.min(0.03, a.bloom + G.kick * 0.22);
+          const k = G.kick * (1 + a.arms * 0.6) * (1 - a.crouch * 0.18) * (1 - a.ads * 0.12 - a.pt * 0.06); const c = a.pt * (G.pistol ? 0.53 : 0.64); a.kickP += k * Math.cos(c); a.kickY += k * Math.sin(c) * 0.8 + (this.rng.next() - 0.46) * k * 0.6; /* 눕힌 총은 옆으로 튄다 */ a.bloom = Math.min(0.03, a.bloom + G.kick * 0.22);
           if (G.pump) this.ev.push({ t: "ui", k: "rack" });
         }
       }
