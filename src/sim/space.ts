@@ -6,7 +6,7 @@ import { DOORS } from "./arms";
 import { box, clamp, rayBox, type Box, type V3 } from "./math";
 
 export const SWING = 1.75;
-export interface Door { /** 안쪽: 손으로 잠금을 풀 수 있는 쪽 (1, -1). 0이면 없다 */ inner: number; /** 이때까지는 AI가 열지 않는다 */ rest?: number; i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 구멍이 나서 너머가 보인다 */ holed?: boolean; /** 경첩 셋의 남은 힘 */ hinge: number[]; /** 떨어질 때 넘어가는 쪽 */ fallTo: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
+export interface Door { /** 걸린 함정 (duty.ts) */ trap?: { k: "alarm" | "flash"; side: number; known: boolean; ring: number }; /** 안쪽: 손으로 잠금을 풀 수 있는 쪽 (1, -1). 0이면 없다 */ inner: number; /** 이때까지는 AI가 열지 않는다 */ rest?: number; i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 구멍이 나서 너머가 보인다 */ holed?: boolean; /** 경첩 셋의 남은 힘 */ hinge: number[]; /** 떨어질 때 넘어가는 쪽 */ fallTo: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
 export const CELL_U = 6, CELL_V = 13;
 export interface Hit { t: number; out: number; x: number; y: number; z: number; n: V3; stuff: Stuff; solid?: Solid; door?: Door; glass?: number }
 const N: V3[] = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];

@@ -1,6 +1,7 @@
 // 용의자의 머리. 보거나 들은 것만 안다. 겁(press)이 배짱(nerve)을 넘으면 손을 들거나 달아난다.
 import { airOut } from "./gas";
 import { GUNS } from "./arms";
+import { crawl, nestNear } from "./duty";
 import { rouse, stepJob, type Job } from "./deal";
 import { parley, prey, seize, stepHostage } from "./hostage";
 import { nook, plight, rise, stepCalm, stepNook, type Habit, type Nook } from "./habits";
@@ -8,7 +9,7 @@ import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./m
 import { DT, type Actor, type World } from "./world";
 
 export interface Brain {
-  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 방패에 막힌 발 */ foiled?: number; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number; /** 모텔: 소리를 듣고 하는 일 */ job?: Job; /** 평온할 때 하는 일 */ habit?: Habit; /** 붙어 싸우는 엄폐물과, 다시 찾아볼 때 */ nook?: Nook | null; nookT?: number; /** 처지가 이보다 나빠지면 손을 든다 */ grit?: number; /** 항복을 거절한 때의 처지 */ held?: number }
+  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 방패에 막힌 발 */ foiled?: number; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number; /** 모텔: 소리를 듣고 하는 일 */ job?: Job; /** 평온할 때 하는 일 */ habit?: Habit; /** 숨으러 가는 가구 */ den?: { prop: number; k: "closet" | "bed"; at: V3 } | null; /** 막으러 가는 문과 하고 있는 때 */ bar?: { door: number; t: number } | null; barred?: boolean; /** 붙어 싸우는 엄폐물과, 다시 찾아볼 때 */ nook?: Nook | null; nookT?: number; /** 처지가 이보다 나빠지면 손을 든다 */ grit?: number; /** 항복을 거절한 때의 처지 */ held?: number }
 const up = (w: World, a: Actor) => !!w.gunOf(a);
 
 export function hearSuspect(w: World, a: Actor, p: V3, radius: number, by: Actor | null): void {
@@ -50,6 +51,7 @@ function ambush(w: World, a: Actor): void {
 }
 function hide(w: World, a: Actor): void {
   const b = a.brain!, r = w.roomOf(a), l = w.nav.inRoom(r); if (!l.length) return;
+  if (w.rng.chance(0.62) && !w.cops().some((c) => w.sees(c, a, 1.2))) { const n = nestNear(w, a, 5.5); if (n && !w.actors.some((o) => o.nest?.prop === n.prop || o.brain?.den?.prop === n.prop)) { b.mode = "hide"; b.den = n; b.goal = n.at; b.t = 60; w.searched.delete(n.prop); return; } }
   // 문에서 보이지 않는 구석
   let best = l[0], bs = -1e9;
   for (let i = 0; i < 40; i++) { const n = w.rng.pick(l), p = v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]); let s = -dist2(a, p) * 0.1; for (const d of w.sp.doors) if (dist3(p, v3(d.def.x, d.def.y, d.def.z)) < 9 && !w.sp.clear(v3(p.x, p.y + 1.1, p.z), v3(d.def.x, d.def.y + 1.4, d.def.z))) s += 1.5; if (s > bs) (bs = s), (best = n); }
@@ -82,7 +84,7 @@ export function stepSuspect(w: World, a: Actor): void {
   if (a.pose !== "stand") {
     w.halt(a); a.aiming = false;
     // 거짓 항복: 아무도 보지 않을 때 숨긴 권총을 꺼낸다
-    if (b.fake && !a.safe && a.pose === "kneel" && a.stun <= 0) { const eyes = w.cops().some((c) => c.cuffer === a.id || w.sees(c, a, 0.75, 12)) || (w.hold.k === "cuff" && w.hold.id === a.id); /* 손이 잡혀 있으면 꺼내지 못한다 */ b.fakeT -= eyes ? 0 : DT; if (b.fakeT <= 0) { b.fake = false; a.pose = "stand"; a.guns[0] = { id: "glock17", ammo: "9fmj", load: 9, chamber: true, mags: [] }; b.mode = "fight"; b.react = 0.5; b.nerve = 0.9; b.press = 0; a.threat = w.t; w.say(a, "fake", true); } }
+    if ((b.fake || a.guise) && !a.safe && (a.pose === "kneel" || a.guise) && a.stun <= 0 && (!a.guise || w.cops().some((c) => dist3(c, a) < 7))) { const eyes = w.cops().some((c) => c.cuffer === a.id || w.sees(c, a, 0.75, 12)) || (w.hold.k === "cuff" && w.hold.id === a.id); /* 손이 잡혀 있으면 꺼내지 못한다 */ b.fakeT -= eyes ? 0 : DT; if (b.fakeT <= 0) { b.fake = false; if (a.guise) { a.guise = false; a.name = "용의자"; } a.pose = "stand"; a.guns[0] = { id: "glock17", ammo: "9fmj", load: 9, chamber: true, mags: [] }; b.mode = "fight"; b.react = 0.5; b.nerve = 0.9; b.press = 0; a.threat = w.t; w.say(a, "fake", true); } }
     return;
   }
   if (a.stun > 0) { w.halt(a); a.aiming = false; b.react = Math.max(b.react, 0.5); b.err = 0.14; return; }
@@ -116,6 +118,8 @@ export function stepSuspect(w: World, a: Actor): void {
       return;
     }
     case "alert": {
+      if (!b.barred && !b.bar && w.t - b.lastT > 1.2) { b.barred = true; if (b.nerve > 0.3 && w.rng.chance(0.2 + (1 - w.ease) * 0.35)) { const r = w.roomOf(a), D = w.sp.doors.filter((q) => !q.broken && !q.wedged && q.inner && Math.abs(q.open) < 0.1 && Math.abs(q.def.y - a.y) < 1 && dist2(q.def, a) < 6 && w.sp.room(q.def.x + (q.def.axis === "x" ? 0 : -q.inner * 0.6), q.def.y, q.def.z + (q.def.axis === "x" ? q.inner * 0.6 : 0)) === r)[0]; if (D) { b.bar = { door: D.i, t: 0 }; w.say(a, "block"); } } }
+      if (b.bar) { const D = w.sp.doors[b.bar.door], n = D.inner * 0.6, p = D.def.axis === "x" ? v3(D.def.x + 0.2, D.def.y, D.def.z + n) : v3(D.def.x - n, D.def.y, D.def.z + 0.2); a.aiming = false; if (b.seen || D.broken || Math.abs(D.open) > 0.1 || a.nav.fail) { b.bar = null; a.nav.fail = false; return; } if (b.bar.t <= 0 && !w.go(a, p, 2.6, 0.35)) return; w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, D.def.x, D.def.z), DT * 6); a.crouch = damp(a.crouch, 1, 6, DT); if ((b.bar.t += DT) > 2.2) { D.wedged = D.locked = true; w.ev.push({ t: "door", door: D.i, how: "wedge", p: v3(D.def.x, D.def.y + 1, D.def.z) }); b.bar = null; b.post = false; ambush(w, a); } return; }
       if (b.post && b.goal) { a.aiming = up(w, a); if (!w.go(a, b.goal, 2.5, 0.3) && !a.nav.fail) { if (b.t <= 0) b.post = false; return; } b.post = false; b.goal = null; }
       if (b.think === 0.1 && up(w, a)) { const o = w.actors.find((q) => q !== a && q.brain?.mode === "fight" && q.hp > 0 && w.t - q.brain.lastT < 1.5 && Math.abs(q.y - a.y) < 1 && dist3(q, a) < 13), T = o && w.actors[o.brain!.target]; if (T && T.hp > 0) { flank(w, a, T); if (b.flank) return; } }
       w.halt(a); shutNear(w, a); a.aiming = up(w, a); if (up(w, a)) a.threat = Math.max(a.threat, w.t - 3);
@@ -124,7 +128,7 @@ export function stepSuspect(w: World, a: Actor): void {
       if (b.t <= 0) { b.mode = "calm"; b.goal = v3(b.home.x, b.home.y, b.home.z); }
       return;
     }
-    case "hide": { a.aiming = up(w, a); if (b.goal && !w.go(a, b.goal, 2.4)) { if (a.nav.fail) b.goal = null; return; } b.goal = null; w.halt(a); const p = b.last ? door(w, a, b.last) : null; if (p) w.aimAt(a, p, 3); if (b.t <= 0) b.mode = "alert", (b.t = 12); return; }
+    case "hide": { a.aiming = up(w, a) && !b.den; if (b.den && (b.seen || w.t - a.painT < 1)) b.den = null; if (b.den && dist2(a, b.den.at) < 0.45) { const n = b.den; b.den = null; b.goal = null; b.wait = 0; return crawl(w, a, n); } if (b.goal && !w.go(a, b.goal, 2.4)) { if (a.nav.fail) b.goal = null; return; } b.goal = null; w.halt(a); const p = b.last ? door(w, a, b.last) : null; if (p) w.aimAt(a, p, 3); if (b.t <= 0) b.mode = "alert", (b.t = 12); return; }
     case "flee": { a.aiming = false; if (!b.goal || w.go(a, b.goal, 3.9) || a.nav.fail || b.t <= 0) { b.mode = "alert"; b.t = 15; b.goal = null; b.press *= 0.6; } return; }
     case "take": {
       const c = w.actors[b.target]; a.aiming = up(w, a); if (!c || c.side !== "civ" || c.hp <= 0 || c.safe || c.held >= 0 || b.t <= 0 || a.nav.fail) { b.mode = "alert"; b.t = 12; b.taker = false; return; }
@@ -146,8 +150,8 @@ export function stepSuspect(w: World, a: Actor): void {
     let can = true; if (b.nook) can = stepNook(w, a, b.nook); else if (b.goal) { if (w.go(a, b.goal, 2.3, 0.3, false) || a.nav.fail) b.goal = null; } else { w.halt(a); if (b.moved <= 0) { b.moved = w.rng.range(0.7, 1.7) + w.ease * 0.7; cover(w, a, T); } b.moved -= DT; }
     if (b.press > b.nerve + 0.35 && w.rng.chance(DT * 0.7)) { if (w.rng.chance(0.5)) flee(w, a); else w.yieldTo(a); return; }
     if (b.react <= 0 && off < 0.16 && can) {
-      if (b.burst <= 0) { b.burst = g?.id === "wasr10" ? w.rng.int(2, 5) : w.rng.int(1, 3); b.shotAt = w.t + (b.shotAt < 0 ? w.rng.range(0.02, 0.12) : w.rng.range(0.16, 0.42)) * (0.6 + w.ease * 0.7); }
-      if (w.t >= b.shotAt && w.pull(a, w.rng.chance(0.12) ? w.eye(T) : (b.foiled ?? 0) > 2 && T.guard > 0.5 && T.crouch < 0.5 ? v3(T.x, T.y + 0.45, T.z) : w.sp.clear(w.eye(a), w.chest(T)) ? w.chest(T) : w.eye(T), b.err * (Math.hypot(a.vx, a.vz) > 1.2 ? 1.5 : 1))) { b.burst--; a.bloom = Math.min(0.05, a.bloom + (g?.id === "wasr10" ? 0.013 : 0.004)); }
+      if (b.burst <= 0) { b.burst = g && GUNS[g.id].auto ? w.rng.int(2, 5) : w.rng.int(1, 3); b.shotAt = w.t + (b.shotAt < 0 ? w.rng.range(0.02, 0.12) : w.rng.range(0.16, 0.42)) * (0.6 + w.ease * 0.7); }
+      if (w.t >= b.shotAt && w.pull(a, w.rng.chance(0.12) ? w.eye(T) : (b.foiled ?? 0) > 2 && T.guard > 0.5 && T.crouch < 0.5 ? v3(T.x, T.y + 0.45, T.z) : w.sp.clear(w.eye(a), w.chest(T)) ? w.chest(T) : w.eye(T), b.err * (Math.hypot(a.vx, a.vz) > 1.2 ? 1.5 : 1))) { b.burst--; a.bloom = Math.min(0.05, a.bloom + (g && GUNS[g.id].auto ? 0.013 : 0.004)); }
     }
     return;
   }
@@ -155,7 +159,7 @@ export function stepSuspect(w: World, a: Actor): void {
   if (b.nook && T && T.hp > 0 && w.t - b.lastT < 5) { stepNook(w, a, b.nook); if (b.last) w.aimAt(a, v3(b.last.x, b.last.y + 1.25, b.last.z), 5); if (b.nook.at === "peek" && b.nook.t < 0.05 && w.t - b.lastT > 2.5) b.nook = null; return; }
   b.nook = null;
   // 방금 놓쳤다: 배짱이 있으면 사라진 자리로 몇 발 더 쏜다 (얇은 벽과 문은 뚫린다)
-  if (b.last && T && T.hp > 0 && w.t - b.lastT < 1.6 && g && g.load > 0 && b.nerve > 0.5) { if (!b.spray) b.spray = w.rng.chance(g.id === "wasr10" ? 0.6 : 0.3) ? w.rng.int(2, 5) : -1; if (b.spray > 0) { w.halt(a); const p = v3(b.last.x, b.last.y + 1.1, b.last.z), civ = w.actors.some((o) => o.side === "civ" && o.hp > 0 && dist2(o, p) < 1.6); if (w.aimAt(a, p, 5) < 0.14 && !civ && w.t >= b.shotAt && w.pull(a, p, 0.07)) { b.spray--; if (!b.spray) b.spray = -1; b.shotAt = w.t + w.rng.range(0.16, 0.34); } return; } }
+  if (b.last && T && T.hp > 0 && w.t - b.lastT < 1.6 && g && g.load > 0 && b.nerve > 0.5) { if (!b.spray) b.spray = w.rng.chance(GUNS[g.id].auto ? 0.6 : 0.3) ? w.rng.int(2, 5) : -1; if (b.spray > 0) { w.halt(a); const p = v3(b.last.x, b.last.y + 1.1, b.last.z), civ = w.actors.some((o) => o.side === "civ" && o.hp > 0 && dist2(o, p) < 1.6); if (w.aimAt(a, p, 5) < 0.14 && !civ && w.t >= b.shotAt && w.pull(a, p, 0.07)) { b.spray--; if (!b.spray) b.spray = -1; b.shotAt = w.t + w.rng.range(0.16, 0.34); } return; } }
   // 놓쳤다: 마지막으로 본 자리를 겨누다가, 배짱이 있으면 쫓고 없으면 숨는다
   w.halt(a); if (b.last) w.aimAt(a, v3(b.last.x, b.last.y + 1.25, b.last.z), 4);
   if (w.t - b.lastT > 4.5) { b.err = 0.08; b.burst = 0; if (b.nerve > 0.6 && w.rng.chance(0.4)) { b.mode = "look"; b.goal = b.last; b.t = 8; } else if (b.nerve < 0.35) hide(w, a); else { b.mode = "alert"; b.t = w.rng.range(14, 24); ambush(w, a); } }

@@ -57,4 +57,9 @@ const robot = tool("robot", [{ name: "wheelR", pivot: [0, 0, 0] }, { name: "whee
   strip("body", [[-0.4, 2.2], [-1.6, 7], [-3.6, 13], [-5.2, 17]], [1.5, 1.1, 0.8, 0.6], [1.1, 0.9, 0.7, 0.6], M.rubber); tube("body", "y", 3.2, 1.2, 0.18, 2.2, 13, M.rubber); add("body", [-4.4, 2.3, -0.9], [-1.6, 2.95, 0.9], M.yellow);
   for (const [n, s] of [["wheelR", 1], ["wheelL", -1]] as const) { const a = s > 0 ? 6.9 : -9.9; tube(n, "x", 0, 0, 3.4, a, a + 3, M.poly); ring(n, "x", 0, 0, 3.3, 5.1, a, a + 3, tire); for (let i = 0; i < 8; i++) add(n, [a - 0.2, 4.7, -0.7], [a + 3.2, 5.7, 0.7], tire, [i * 45 + 22.5, 0, 0], [0, 0, 0]); tube(n, "x", 0, 0, 1, s > 0 ? a + 2.9 : a - 0.3, s > 0 ? a + 3.3 : a + 0.1, M.yellow); }
 }, 5);
-export const entry: ModelDef[] = [shield, halligan, picks, charge, clicker, slugs, robot];
+/** 문틀에 붙인 경보기와 문짝까지의 낚싯줄. 문의 손잡이 쪽에서 가로로 걸린다. */
+const trip = tool("tripwire", [{ name: "lamp", pivot: [0, 0, 0] }], (b) => {
+  const { add, tube } = b; add("body", [-2.6, -4.2, 0], [2.6, 4.2, 2.2], M.white); add("body", [-2.9, -4.5, 0], [2.9, -3.7, 2.4], mat(G.white, { v: 0.5, g: 0.1 })); add("body", [-1.7, -2.8, 2.2], [1.7, 0.4, 2.35], M.hole); for (let i = 0; i < 5; i++) add("body", [-1.7, -2.5 + i * 0.6, 2.3], [1.7, -2.3 + i * 0.6, 2.5], M.white);
+  add("body", [-3.4, 3, 0.4], [3.4, 3.7, 1.6], M.yellow); tube("lamp", "z", 0, 2, 0.75, 2.1, 2.9, mat(G.red, { v: 0.75, g: 0.8 })); tube("body", "x", -0.6, 1.2, 0.09, -46, -2.4, mat(G.white, { v: 0.95, g: 0.6 })); add("body", [-48, -1.4, -0.2], [-45.6, 0.4, 1.6], M.steel); add("body", [-49, -1.9, -0.3], [-44.6, 0.9, 0.3], M.yellow);
+}, 4);
+export const entry: ModelDef[] = [shield, halligan, picks, charge, clicker, slugs, robot, trip];

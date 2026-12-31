@@ -12,7 +12,7 @@ const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;
 export interface WheelItem { label: string; run: () => void }
 export class Hud {
   readonly el = document.getElementById("hud")!; private $: Record<string, HTMLElement> = {}; private last: Record<string, string> = {}; private subs: { h: string; t: number }[] = []; private notes: { h: string; t: number }[] = []; private tags = new Map<string, HTMLElement>(); private marks: { p: { x: number; y: number; z: number }; t: number; text: string }[] = []; private hits: { el: HTMLElement; t: number }[] = []; private red = 0; private white = 0;
-  wheel: { title: string; items: WheelItem[]; x: number; y: number; pick: number } | null = null; map = false; fps = "";
+  wheel: { title: string; items: WheelItem[]; tabs?: { name: string; items: WheelItem[] }[]; tab?: number; x: number; y: number; pick: number } | null = null; map = false; fps = "";
   constructor() {
     this.el.innerHTML = `<div class="abs" id="nv" hidden><b class="tube"></b></div><div class="abs" id="gas" hidden></div><div class="abs" id="mask" hidden></div><div class="abs" id="white"></div><div class="abs" id="hurt"></div><div class="abs" id="air"></div><div class="abs" id="low"></div><div class="abs" id="scope" hidden><p><kbd>F</kbd>카메라 빼기</p></div><div class="abs" id="tags"></div><div class="abs" id="cross"></div><div class="abs" id="bar" hidden><b></b></div><div class="abs" id="prompt"></div><div class="abs" id="ammo"></div><div class="abs" id="team"></div><div class="abs" id="body"></div><div class="abs" id="goal"></div><div class="abs" id="note"></div><div class="abs" id="subs"></div><div class="abs" id="wheel"></div><div class="abs" id="map" hidden></div><div class="abs" id="fps"></div>`;
     for (const e of this.el.querySelectorAll<HTMLElement>("[id]")) this.$[e.id] = e;
@@ -44,7 +44,7 @@ export class Hud {
     // ---- 팀
     if (w.mission) {
       const p = w.squad.pick, name = p === 0 ? "전체" : p === 1 ? "A조" : p === 2 ? "B조" : w.actors[p - 10]?.name ?? "";
-      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.set ? "폭파 대기" : q.g.stage === "act" && q.g.worker === b.id ? "문 여는 중" : q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; if (q.k === "rope" && q.g.stage === "ready") return "돌입 대기"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", rope: "레펠", snipe: "틈을 노리는 중", mend: "붕대 감는 중", idle: "" }[q.k]; };
+      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.set ? "폭파 대기" : q.g.stage === "act" && q.g.worker === b.id ? "문 여는 중" : q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; if (q.k === "rope" && q.g.stage === "ready") return "돌입 대기"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", rope: "레펠", snipe: "틈을 노리는 중", mend: "붕대 감는 중", chore: q.k === "chore" ? { peek: "문틈 확인", wedge: "문 막는 중", search: "수색", bang: "투척", disarm: "함정 푸는 중" }[q.what] : "", idle: "" }[q.k]; };
       const l = w.actors.filter((b) => b.side === "cop" && b !== a); this.put("team", l.length ? `<p><kbd>Tab</kbd>명령 받을 사람 <b>${name}</b></p>` + l.map((b) => `<div class="${b.hp <= 0 ? "x" : p === 0 || p === b.team || p === 10 + b.id ? "on" : ""}" style="--c:${TEAM[b.team]}"><b>${b.name}</b><span>${st2(b)}</span></div>`).join("") : "");
     } else this.put("team", "");
     this.put("goal", o.goal);
@@ -67,7 +67,7 @@ export class Hud {
   private night(k: number): void { const s = k.toFixed(2); if (this.last.nv === s) return; this.last.nv = s; const e = this.$.nv, on = k <= 0.02 || k > 0.9; e.hidden = on; if (!on) (e.children[0] as HTMLElement).style.transform = `translateY(${k < 0.5 ? -100 + k * 200 : (k - 0.5) * 230}%)`; }
   private drawWheel(): void {
     const q = this.wheel; if (!q) return this.put("wheel", ""); const n = q.items.length, len = Math.hypot(q.x, q.y); if (len > 26) { const a = (Math.atan2(q.x, -q.y) + Math.PI * 2) % (Math.PI * 2); q.pick = Math.round((a / (Math.PI * 2)) * n) % n; }
-    this.put("wheel", `<div class="r"></div><div class="h">${esc(q.title)}<br>마우스를 밀어 고르기</div>` + q.items.map((it, i) => { const a = (i / n) * Math.PI * 2; return `<div class="o ${i === q.pick ? "on" : ""}" style="left:${(Math.sin(a) * 9.6).toFixed(2)}rem;top:${(-Math.cos(a) * 6.4).toFixed(2)}rem">${esc(it.label)}</div>`; }).join(""));
+    this.put("wheel", `<div class="r"></div><div class="h">${esc(q.title)}<br>마우스를 밀어 고르기</div>${q.tabs ? `<div class="tabs3">${q.tabs.map((t, i) => `<span class="${i === (q.tab ?? 0) ? "on" : ""}">${esc(t.name)}</span>`).join("")}<small>휠로 넘기기</small></div>` : ""}` + q.items.map((it, i) => { const a = (i / n) * Math.PI * 2; return `<div class="o ${i === q.pick ? "on" : ""}" style="left:${(Math.sin(a) * 9.6).toFixed(2)}rem;top:${(-Math.cos(a) * 6.4).toFixed(2)}rem">${esc(it.label)}</div>`; }).join(""));
   }
   /** 지금 있는 층의 평면도. */
   private plan(w: World): void {
