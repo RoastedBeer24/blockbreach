@@ -12,6 +12,6 @@ export const POINTS: Record<string, Points> = {
   m10: { muzzle: [0, 4.6, -18.8], sight: [0, 6.6, 0], left: [-1.6, -2.2, 0.4], eject: [0, 0, 0], pistol: true },
   knife: { muzzle: [0, 0, -20], sight: [0, 4, 0], left: [0, -40, 0], eject: [0, 0, 0] },
   strongarm: { muzzle: [0, 0, -12.5], sight: [0, 4, 0], left: [0, -40, 0], eject: [0, 0, 0], pistol: true },
-  flashbang: { muzzle: [0, 0, 0], sight: [0, 6, 0], left: [0, -40, 0], eject: [0, 0, 0] }, ram: { muzzle: [0, -9, -40], sight: [0, 6, 0], left: [0, 0, -28], eject: [0, 0, 0] }, scope: { muzzle: [0, 0, -42], sight: [0, 7.5, 0], left: [0, -40, 0], eject: [0, 0, 0] },
+  flashbang: { muzzle: [0, 0, 0], sight: [0, 6, 0], left: [0, -40, 0], eject: [0, 0, 0] },  chaser: { muzzle: [0, 0, 0], sight: [0, 6, 0], left: [0, -40, 0], eject: [0, 0, 0] },  stinger: { muzzle: [0, 0, 0], sight: [0, 6, 0], left: [0, -40, 0], eject: [0, 0, 0] },  canister: { muzzle: [0, 0, 0], sight: [0, 6, 0], left: [0, -40, 0], eject: [0, 0, 0] }, ram: { muzzle: [0, -9, -40], sight: [0, 6, 0], left: [0, 0, -28], eject: [0, 0, 0] }, scope: { muzzle: [0, 0, -42], sight: [0, 7.5, 0], left: [0, -40, 0], eject: [0, 0, 0] },
   cuffs: { muzzle: [0, 0, 0], sight: [0, 0, 0], left: [0, 0, 0], eject: [0, 0, 0] }, cat: { muzzle: [0, 0, 0], sight: [0, 0, 0], left: [0, 0, 0], eject: [0, 0, 0] }, wedge: { muzzle: [0, 0, 0], sight: [0, 0, 0], left: [0, 0, 0], eject: [0, 0, 0] }, boot: { muzzle: [0, 0, 0], sight: [0, 0, 0], left: [0, 0, 0], eject: [0, 0, 0] },
 };

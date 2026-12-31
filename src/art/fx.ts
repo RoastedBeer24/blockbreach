@@ -44,7 +44,13 @@ const splinter = mod([140, 140], [70, 74], 0.9, (R) => {
 const zap = mod([48, 48], [24, 24], 0.3, (R) => { const ps = new Particles({ rng: R, ground: () => 99, sparks: ["#1a4a9a", "#4aa0ff", "#c8ecff", "#ffffff"].map(hex) }); for (let i = 0; i < 14; i++) { const a = R.range(0, 6.283), v = R.range(40, 150); ps.spawn(P.SPARK, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.08, 0.26)); } let t = 0; return { update(dt) { t += dt; ps.update(dt); }, draw(p) { ps.draw(p); if (t < 0.12) p.glow(0, 0, 16, hex("#5ab4ff"), 1 - t / 0.12); } }; }, 9);
 const hurt = mod([48, 48], [24, 26], 0.45, (R) => { const ps = new Particles({ rng: R, ground: () => 99 }), A = hex("#4a0c10"), B = hex("#a02424"); for (let i = 0; i < 7; i++) { const a = R.range(0, 6.283), v = R.range(10, 46); ps.spawn(P.DUST, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.16, 0.4), mix(A, B, R.next()), R.range(1.6, 3.6)); } for (let i = 0; i < 9; i++) { const a = R.range(0, 6.283), v = R.range(40, 110); ps.spawn(P.GRIT, 0, 0, Math.cos(a) * v, Math.sin(a) * v - 20, R.range(0.2, 0.42), mix(A, B, R.next()), 1.2); } return { update(dt) { ps.update(dt); }, draw(p) { ps.draw(p); } }; }, 11);
 
+/** 되풀이되는 뭉게구름: 덩이들이 제자리에서 부풀고 돈다. 처음과 끝이 이어진다. */
+const cloud = mod([64, 64], [32, 32], 2, (R) => {
+  const L = Array.from({ length: 34 }, (_, i) => { const a = i * 2.4 + R.range(-0.3, 0.3), d = Math.sqrt(1 - i / 34) * 20; return { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.86, r: R.range(6, 11) * (1 - d / 40), p: R.range(0, 6.283), v: R.range(1.2, 3), c: mix(hex("#9ea19a"), hex("#dedfd6"), R.range(0, 0.8) * (0.55 - (Math.sin(a) * d) / 60)) }; }); let t = 0;
+  return { update(dt) { t += dt; }, draw(p) { const w = (t / 2) * 6.283; for (const q of L) p.circle(q.x + Math.cos(w + q.p) * q.v, q.y + Math.sin(w + q.p) * q.v, q.r + Math.sin(w * 2 + q.p) * 0.8, q.c, 1); } };
+}, 77, 8);
 export const FX: Record<string, FxModule> = {
+  gas: cloud, sting: puff("#2a2b2d", "#8a8c90", 26, 78),
   rifle0: muzzle(3, { tongues: 4, len: 30, core: 9, side: true, sparks: 7 }), rifle1: muzzle(14, { tongues: 3, len: 26, core: 10, side: true, sparks: 6 }), rifle2: muzzle(29, { tongues: 5, len: 33, core: 8, side: true, sparks: 8 }),
   pistol0: muzzle(5, { tongues: 2, len: 15, core: 8, sparks: 3, smoke: 3 }), pistol1: muzzle(16, { tongues: 3, len: 18, core: 7, sparks: 2, smoke: 3 }), pistol2: muzzle(31, { tongues: 2, len: 13, core: 9, sparks: 3, smoke: 4 }),
   shot0: muzzle(41, { tongues: 5, len: 32, core: 12, sparks: 16, smoke: 10 }), shot1: muzzle(52, { tongues: 6, len: 36, core: 11, sparks: 18, smoke: 11 }), wisp0: wisp(61, 1), wisp1: wisp(62, 0.85), wisp2: wisp(63, 1.2),

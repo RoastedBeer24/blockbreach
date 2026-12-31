@@ -1,18 +1,18 @@
 // 화면 위의 정보. 필요한 것만, 가장자리에.
-import { AMMO, VESTS } from "../sim/arms";
+import { AMMO, THROWS, VESTS } from "../sim/arms";
 import { clamp } from "../sim/math";
 import type { Stage } from "../render/stage";
 import { stat, type World } from "../sim/world";
 
 export const TEAM = ["#9aa6b4", "#5aa2e8", "#e8b84a"];
-const SLOT = ["주무기", "권총", "테이저", "섬광탄", "나이프"];
+const SLOT = ["주무기", "권총", "테이저", "투척", "나이프"];
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
 export interface WheelItem { label: string; run: () => void }
 export class Hud {
   readonly el = document.getElementById("hud")!; private $: Record<string, HTMLElement> = {}; private last: Record<string, string> = {}; private subs: { h: string; t: number }[] = []; private notes: { h: string; t: number }[] = []; private tags = new Map<string, HTMLElement>(); private marks: { p: { x: number; y: number; z: number }; t: number; text: string }[] = []; private hits: { el: HTMLElement; t: number }[] = []; private red = 0; private white = 0;
   wheel: { title: string; items: WheelItem[]; x: number; y: number; pick: number } | null = null; map = false; fps = "";
   constructor() {
-    this.el.innerHTML = `<div class="abs" id="nv" hidden><b class="tube"></b></div><div class="abs" id="white"></div><div class="abs" id="hurt"></div><div class="abs" id="low"></div><div class="abs" id="scope" hidden><p><kbd>F</kbd>카메라 빼기</p></div><div class="abs" id="tags"></div><div class="abs" id="cross"></div><div class="abs" id="bar" hidden><b></b></div><div class="abs" id="prompt"></div><div class="abs" id="ammo"></div><div class="abs" id="team"></div><div class="abs" id="body"></div><div class="abs" id="goal"></div><div class="abs" id="note"></div><div class="abs" id="subs"></div><div class="abs" id="wheel"></div><div class="abs" id="map" hidden></div><div class="abs" id="fps"></div>`;
+    this.el.innerHTML = `<div class="abs" id="nv" hidden><b class="tube"></b></div><div class="abs" id="gas" hidden></div><div class="abs" id="mask" hidden></div><div class="abs" id="white"></div><div class="abs" id="hurt"></div><div class="abs" id="air"></div><div class="abs" id="low"></div><div class="abs" id="scope" hidden><p><kbd>F</kbd>카메라 빼기</p></div><div class="abs" id="tags"></div><div class="abs" id="cross"></div><div class="abs" id="bar" hidden><b></b></div><div class="abs" id="prompt"></div><div class="abs" id="ammo"></div><div class="abs" id="team"></div><div class="abs" id="body"></div><div class="abs" id="goal"></div><div class="abs" id="note"></div><div class="abs" id="subs"></div><div class="abs" id="wheel"></div><div class="abs" id="map" hidden></div><div class="abs" id="fps"></div>`;
     for (const e of this.el.querySelectorAll<HTMLElement>("[id]")) this.$[e.id] = e;
   }
   private put(id: string, h: string): void { if (this.last[id] !== h) { this.last[id] = h; this.$[id].innerHTML = h; } }
@@ -30,9 +30,12 @@ export class Hud {
     // ---- 탄약
     if (g) {
       const G = stat(g), left = G.single ? g.mags[0] : g.mags.filter((m) => m > 0).length, bang = o.slot === 3;
-      if (o.slot === 4) this.put("ammo", `<div class="g">${G.name}</div><div class="m">왼쪽 단추나 V로 공격</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === 4 ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.bangsLeft}` : ""}</span>`).join("")}</div>`); else
-      this.put("ammo", `<div class="g">${bang ? "CTS 7290 섬광탄" : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.bangsLeft : g.load}<small>${bang ? "개" : G.single ? `/ ${left}발${g.side ? ` · 옆 ${g.side}` : ""}` : `/ 탄창 ${left}`}</small></div><div class="m">${bang ? "왼쪽 단추로 던지기" : `${AMMO[g.ammo].name}${G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div>${bang ? "" : this.gadgets(w, o.point)}<div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.bangsLeft}` : ""}</span>`).join("")}</div>`);
+      if (o.slot === 4) this.put("ammo", `<div class="g">${G.name}</div><div class="m">왼쪽 단추나 V로 공격</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === 4 ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`); else
+      this.put("ammo", `<div class="g">${bang ? `${THROWS[w.pick].name} ${THROWS[w.pick].kind}` : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.left[w.pick] : g.load}<small>${bang ? "개" : G.single ? `/ ${left}발${g.side ? ` · 옆 ${g.side}` : ""}` : `/ 탄창 ${left}`}</small></div><div class="m">${bang ? `왼쪽 단추로 던지기${w.thrown > w.left[w.pick] ? " · 4 길게: 고르기" : ""}` : `${AMMO[g.ammo].name}${G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div>${bang ? "" : this.gadgets(w, o.point)}<div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`);
     }
+    // ---- 가스와 방독면
+    const G0 = Math.min(1, a.gas), smoke = a.hp > 0 ? st.smoke.inside : 0; $.gas.style.opacity = (Math.max(G0 * 0.95, smoke * 0.35)).toFixed(2); $.gas.style.setProperty("--b", `${(G0 * 0.34).toFixed(2)}rem`); $.gas.hidden = G0 < 0.02 && smoke < 0.02; $.mask.hidden = !a.masked;
+    this.put("air", w.mission && a.mask && !a.masked && (a.gas > 0.1 || smoke > 0.08) ? "<kbd>N</kbd>길게: 방독면 쓰기" : a.masked && !w.gas.any ? "<kbd>N</kbd>길게: 방독면 벗기" : a.gas > 0.35 && !a.mask ? "가스 때문에 앞이 잘 안 보인다. 밖으로 나가세요" : "");
     // ---- 몸
     const v = a.vest; this.put("body", `${a.bleed > 0.1 ? `<div class="bleed">피가 난다 <kbd>H</kbd>붕대 ${w.kits}</div>` : ""}<div class="t"><span>체력</span><b>${Math.max(0, Math.ceil(a.hp))}</b></div><div class="meter"><b style="width:${clamp(a.hp / 100) * 100}%;${a.hp < 35 ? "background:var(--red)" : ""}"></b></div><div class="t"><span>${VESTS[v].name}</span><b>${v === "plate" ? Math.max(0, Math.round(a.plate)) : v === "soft" ? "정상" : ""}</b></div>${v === "plate" ? `<div class="meter v"><b style="width:${clamp(a.plate / 100) * 100}%"></b></div>` : ""}`);
     // ---- 팀

@@ -2,7 +2,7 @@
 // 게임과 같은 화면(canvas)의 가운데 자리에 그리고, 창이 열려 있는 동안만 돈다.
 import * as THREE from "three";
 import { JOINTS, WEAR } from "../art/model/people";
-import type { AmmoId, GunId, VestId } from "../sim/arms";
+import { THROWS, type AmmoId, type GunId, type ThrowId, type VestId } from "../sim/arms";
 import { hidden, SLOTS, type Parts, type Slot } from "../sim/parts";
 import type { Actor } from "../sim/world";
 import { modelMaterial, shared } from "./material";
@@ -11,8 +11,8 @@ import { Rig } from "./pose";
 import { goggle, wears, type Worn } from "./wear";
 
 export type Place = Slot | "ammo";
-export interface Man { name: string; model: string; vest: VestId; helmet: boolean; nvg: boolean; main: GunId; bangs: number }
-export type Show = { k: "gun"; id: GunId; parts: Parts; ammo: AmmoId | null } | { k: "man"; man: Man; look: "all" | "body" | "head" } | { k: "bangs"; n: number };
+export interface Man { name: string; model: string; vest: VestId; helmet: boolean; nvg: boolean; mask: boolean; main: GunId; bangs: number }
+export type Show = { k: "gun"; id: GunId; parts: Parts; ammo: AmmoId | null } | { k: "man"; man: Man; look: "all" | "body" | "head" } | { k: "bangs"; l: ThrowId[] };
 interface Prop { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; names: string[]; box: Map<string, THREE.Box3>; B: THREE.Matrix4[] }
 /** 끼우거나 빼는 한 동작. out은 빠지는 뼈, in은 들어오는 뼈. */
 interface Move { slot: Place; t: number; out: string[]; in: string[]; rung: boolean }
@@ -26,7 +26,7 @@ export class Bench {
   open = false; /** 끼워지는 순간의 소리 */ onSound: (k: "fit" | "screw" | "strap" | "click") => void = () => {}; /** 다 찍힌 사진 */ onShot: (key: string, url: string) => void = () => {};
   readonly cam = new THREE.PerspectiveCamera(20, 1, 0.05, 40); private sc = new THREE.Scene(); private back: THREE.Mesh; private props = new Map<string, Prop>(); private vol: THREE.Data3DTexture;
   private what: Show | null = null; private yaw = SPIN - 0.3; private pitch = 0.12; private yawT = SPIN - 0.3; private pitchT = 0.12; private zoom = 1; private zoomT = 1; private at = V(); private atT = V(); private place: Place | null = null; private far = 1; private fresh = true; private kick = 0; private vk = 0; private t = 0;
-  private moves: Move[] = []; private ghost: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; bones: string[]; hide: string[]; slot: Place } | null = null; private rig = new Rig(); private posed = ""; private worn = new Map<string, number>(); private flip = 1; private bangK = [0, 0, 0, 0]; private round: { id: AmmoId | null; k: number; next: AmmoId | null } = { id: null, k: 0, next: null };
+  private moves: Move[] = []; private ghost: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; bones: string[]; hide: string[]; slot: Place } | null = null; private rig = new Rig(); private posed = ""; private worn = new Map<string, number>(); private flip = 1; private bangK = [0, 0, 0, 0]; private bangId: (ThrowId | null)[] = [null, null, null, null]; private face = 0; private round: { id: AmmoId | null; k: number; next: AmmoId | null } = { id: null, k: 0, next: null };
   private rt: THREE.WebGLRenderTarget | null = null; private shots = new Map<string, string>(); private queue: { key: string; draw: () => boolean }[] = []; private area = { x: 0, y: 0, w: 1, h: 1 };
 
   constructor(private gl: THREE.WebGLRenderer, private actor: () => Actor) {
@@ -36,7 +36,7 @@ export class Bench {
     this.vol = new THREE.Data3DTexture(px as unknown as Uint8Array<ArrayBuffer>, 2, 2, 2); this.vol.format = THREE.RGBAFormat; this.vol.type = THREE.UnsignedByteType; this.vol.minFilter = this.vol.magFilter = THREE.LinearFilter; this.vol.unpackAlignment = 1; this.vol.needsUpdate = true;
   }
   /** 쓰는 모델을 미리 읽는다. */
-  async load(): Promise<void> { await Promise.all(["mp5a5", "m4a1", "r870", "glock17", "taser7", "strongarm", "flashbang", "rounds", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (let i = 1; i < 4; i++) await this.prop("flashbang", `flashbang${i}`); }
+  async load(): Promise<void> { await Promise.all(["mp5a5", "m4a1", "r870", "glock17", "taser7", "strongarm", "flashbang", "rounds", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
   private async prop(name: string, key = name): Promise<void> {
     const m: Model = await loadModel(name), man = name.startsWith("officer"), mat = modelMaterial(textureOf(m), m.bones.length, { rim: man ? 0.3 : 0.12, shine: true }), mesh = new THREE.Mesh(geometry(m), mat), box = new Map<string, THREE.Box3>(); mesh.frustumCulled = false; mesh.visible = false; this.sc.add(mesh);
     m.bones.forEach((b) => box.set(b.name, new THREE.Box3())); const p = V(); for (const i of m.idx) box.get(m.bones[m.bone[i]].name)!.expandByPoint(p.fromArray(m.pos, i * 3)); this.props.set(key, { mesh, mat, names: m.bones.map((b) => b.name), box, B: mat.uniforms.uB.value as THREE.Matrix4[] });
@@ -54,7 +54,7 @@ export class Bench {
       if (!this.place) this.atT.copy(this.whole(s).getCenter(V()));
     } else if (s.k === "man") {
       if (was?.k !== "man" || was.man.name !== s.man.name) { this.worn.clear(); this.flip = s.man.nvg && s.man.helmet ? 1 : 0; this.posed = ""; if (was?.k !== "man") this.fresh = true; this.view(null, was?.k !== "man"); } if (was?.k !== "man" || was.look !== s.look) this.aim();
-    } else { this.atT.x = (Math.max(1, s.n) - 4) * 0.033; if (was?.k !== "bangs") { this.bangK = [0, 1, 2, 3].map((i) => (i < s.n ? 1 : 0)); this.fresh = true; this.view(null, true); } }
+    } else { this.atT.x = (Math.max(1, s.k === "bangs" ? s.l.length : 1) - 4) * 0.0425; if (was?.k !== "bangs") { this.bangK = [0, 1, 2, 3].map((i) => (i < s.l.length ? 1 : 0)); this.bangId = [0, 1, 2, 3].map((i) => s.l[i] ?? null); this.fresh = true; this.view(null, true); } }
   }
   /** 달린 것까지 감싸는 상자. 화면에 다 들어오게 물러날 때 쓴다. */
   private whole(s: Extract<Show, { k: "gun" }>): THREE.Box3 { const p = this.props.get(s.id)!, off = hidden(s.id, s.parts); return this.bounds(p, p.names.filter((n) => !off.has(n) && n !== "shell")); }
@@ -73,7 +73,7 @@ export class Bench {
       const all = this.whole(s).getCenter(V()); if (!this.place) { this.atT.copy(all); this.yawT = SPIN - 0.3; this.pitchT = 0.13; this.zoomT = 1; return; }
       const a = this.anchor(s.id, this.place), right = a.x > 0.008, Y: Record<Place, [number, number, number]> = { optic: [0.86, 0.3, 2.5], muzzle: [2.05, 0.14, 2.5], grip: [1.75, -0.22, 2.4], light: [2, 0.12, 2.5], laser: [1.95, 0.42, 2.5], shells: [1.5, 0.14, 2.4], ammo: [1.42, 0.04, 1.5] }, [y, p, z] = Y[this.place]; this.atT.copy(a).lerp(all, this.place === "ammo" ? 0.35 : 0.12); this.yawT = right ? -y : y; this.pitchT = p; this.zoomT = z * (s.id === "glock17" ? 0.62 : 1);
     } else if (s.k === "man") { const L = s.look; this.atT.set(0, L === "head" ? 1.72 : L === "body" ? 1.34 : 0.95, 0); this.yawT = Math.PI - 0.5; this.pitchT = L === "head" ? 0.02 : 0.06; this.zoomT = L === "head" ? 2.5 : L === "body" ? 1.45 : 1; }
-    else { this.atT.set((Math.max(1, s.n) - 4) * 0.033, 0.012, 0); this.yawT = 0.5; this.pitchT = 0.22; this.zoomT = 1; }
+    else { this.atT.set((Math.max(1, s.k === "bangs" ? s.l.length : 1) - 4) * 0.0425, 0.012, 0); this.yawT = 0.5; this.pitchT = 0.22; this.zoomT = 1; }
   }
   drag(dx: number, dy: number): void { this.yawT += dx * 0.008; this.pitchT = clamp(this.pitchT + dy * 0.006, -0.9, 1.1); }
   wheel(d: number): void { this.zoomT = clamp(this.zoomT * Math.exp(-d * 0.0012), 0.7, 5); }
@@ -92,7 +92,7 @@ export class Bench {
     this.yaw += Math.atan2(Math.sin(this.yawT - this.yaw), Math.cos(this.yawT - this.yaw)) * (1 - Math.exp(-9 * k)); this.pitch = damp(this.pitch, this.pitchT, 9, k); this.zoom = damp(this.zoom, this.zoomT, 8, k); this.at.lerp(this.atT, 1 - Math.exp(-8 * k)); this.vk += (-this.kick * 260 - this.vk * 17) * Math.min(k, 0.033); this.kick += this.vk * Math.min(k, 0.033);
     const aspect = r.w / r.h, half = Math.tan((this.cam.fov * Math.PI) / 360); this.cam.aspect = aspect; let dist = 1;
     if (s.k === "gun") { const b = this.whole(s), L = b.max.z - b.min.z, H = b.max.y - b.min.y; dist = Math.max((L * 0.6) / (half * aspect), (H * 1.2) / half, 0.5); this.drawGun(s, this.pose(), dt); }
-    else if (s.k === "man") { dist = Math.max(1.1 / half, 0.62 / (half * aspect)); this.drawMan(s.man, dt); } else { dist = Math.max(0.12 / half, 0.2 / (half * aspect)); this.drawBangs(s.n, dt); }
+    else if (s.k === "man") { dist = Math.max(1.1 / half, 0.62 / (half * aspect)); this.drawMan(s.man, dt); } else { dist = Math.max(0.14 / half, 0.24 / (half * aspect)); this.drawBangs(s.l, dt); }
     this.far = this.fresh ? dist : damp(this.far, dist, 6, dt); this.fresh = false; dist = this.far; this.cam.position.set(0, 0, dist / this.zoom); this.cam.rotation.set(0, 0, 0); this.cam.near = 0.02; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(true); (this.back.material as THREE.ShaderMaterial).uniforms.uA.value = aspect;
     this.studio(dist / this.zoom, () => { const H = gl.domElement.clientHeight || innerHeight; gl.setRenderTarget(null); gl.setViewport(0, 0, gl.domElement.clientWidth || innerWidth, H); gl.setClearColor(0x0b1016, 1); gl.clear(); gl.setScissorTest(true); gl.setScissor(r.x, H - r.y - r.h, r.w, r.h); gl.setViewport(r.x, H - r.y - r.h, r.w, r.h); gl.render(this.sc, this.cam); gl.setScissorTest(false); gl.setViewport(0, 0, gl.domElement.clientWidth || innerWidth, H); gl.setClearColor(0x05070c, 1); });
     for (let i = 0; i < 2 && this.queue.length; i++) { const q = this.queue[0]; if (!q.draw()) break; this.queue.shift(); }
@@ -135,9 +135,16 @@ export class Bench {
       const on = wears(w.name, o), hair = w.name === "hair", was = this.worn.get(w.name) ?? (on ? 1 : 0), q = first ? (on ? 1 : 0) : hair || w.name === "bare" ? ((this.worn.get(hair ? "helm" : "vest") ?? 0) > 0.55 || (hair ? m.helmet : m.vest !== "none") ? 0 : 1) : clamp(was + (on ? dt / 0.45 : -dt / 0.3)); this.worn.set(w.name, q); if (on && !hair && w.name !== "bare" && was < 0.8 && q >= 0.8) rang = true; if (q <= 0) { p.B[n + i].copy(ZERO); return; }
       const u = 1 - (on ? ease(q) : Math.sqrt(q)), U = 1 / 16, big = w.name === "plate" || w.name === "soft" || w.name === "helm", d = big ? V(0, (w.name === "helm" ? 7 : 13) * u, 0) : w.name.startsWith("bang") ? V(0, -1 * u, 5 * u) : V(0, 0, -6 * u), k = clamp(q / 0.15), c = p.box.get(w.name)!.getCenter(V()), H = p.B[JOINTS.findIndex((j) => j.name === w.parent)]; p.B[n + i].copy(H).multiply(new THREE.Matrix4().makeTranslation(d.x * U + c.x, d.y * U + c.y, d.z * U + c.z)).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
     }); this.worn.set("vest", Math.max(this.worn.get("plate") ?? 0, this.worn.get("soft") ?? 0)); if (rang) this.onSound("strap");
+    const f = this.props.get("c50")!, had = this.face; this.face = first ? (m.mask ? 1 : 0) : clamp(this.face + (m.mask ? dt / 0.45 : -dt / 0.3)); if (m.mask && had < 0.8 && this.face >= 0.8) this.onSound("strap"); if (this.face > 0) { f.mesh.visible = true; const u = 1 - (m.mask ? ease(this.face) : Math.sqrt(this.face)), k = clamp(this.face / 0.15), c = f.box.get("body")!.getCenter(V()); for (const b of f.B) b.copy(p.B[JOINTS.findIndex((j) => j.name === "head")]).multiply(new THREE.Matrix4().makeTranslation(c.x, c.y - u * 0.1, c.z - u * 0.35)).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); }
     const v = this.props.get("pvs31")!, was = this.flip; this.flip = damp(this.flip, m.nvg && m.helmet ? 1 : 0, 8, dt); if (m.nvg && m.helmet && was < 0.6 && this.flip >= 0.6) this.onSound("fit"); if (this.flip > 0.02) { v.mesh.visible = true; goggle(v.B, p.B[JOINTS.findIndex((j) => j.name === "head")], clamp(this.flip * 1.6 - 0.6)); const k = clamp(this.flip * 2.5), T = new THREE.Matrix4().makeTranslation(0, 0, (-(1 - this.flip) * 5) / 16), c = v.box.get("body")!.getCenter(V()); for (const b of v.B) b.multiply(T).multiply(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z)).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); }
   }
-  private drawBangs(n: number, dt: number): void { const P = this.pose(); for (let i = 0; i < 4; i++) { const p = this.props.get(i ? `flashbang${i}` : "flashbang")!, was = this.bangK[i], q = (this.bangK[i] = clamp(was + (i < n ? dt / 0.35 : -dt / 0.22))); if (i < n && was < 0.8 && q >= 0.8) this.onSound("strap"); p.mesh.visible = q > 0; const u = 1 - (i < n ? ease(q) : Math.sqrt(q)), M = new THREE.Matrix4().makeTranslation((i - 1.5) * 0.066, u * 0.09, 0).multiply(new THREE.Matrix4().makeRotationY(0.3 + i * 0.5)).multiply(new THREE.Matrix4().makeScale(clamp(q * 6), clamp(q * 6), clamp(q * 6))); for (const b of p.B) b.multiplyMatrices(P, M); } }
+  /** 주머니 네 칸. 바뀐 칸은 있던 것이 빠지고 새것이 들어온다. */
+  private drawBangs(l: ThrowId[], dt: number): void {
+    const P = this.pose(); for (let i = 0; i < 4; i++) {
+      const want = l[i] ?? null, was = this.bangK[i], same = this.bangId[i] === want && want; let q = (this.bangK[i] = clamp(was + (same ? dt / 0.35 : -dt / 0.2))); if (!same && q <= 0) { this.bangId[i] = want; q = 0; } const id = this.bangId[i]; if (!id || q <= 0) continue; if (same && was < 0.8 && q >= 0.8) this.onSound("strap");
+      const p = this.props.get(i ? `${THROWS[id].model}${i}` : THROWS[id].model)!, u = 1 - (same ? ease(q) : Math.sqrt(q)), k = clamp(q * 6), low = p.box.get("body")!.min.y; p.mesh.visible = true; const M = new THREE.Matrix4().makeTranslation((i - 1.5) * 0.085, u * 0.09 - 0.056 - low, 0).multiply(new THREE.Matrix4().makeRotationY(0.3 + i * 0.5)).multiply(new THREE.Matrix4().makeScale(k, k, k)); for (const b of p.B) b.multiplyMatrices(P, M);
+    }
+  }
   /** 총 위의 자리들이 화면의 어디에 있는가 (가운데 자리의 왼쪽 위에서 잰 CSS 점). */
   marks(): { slot: Place; x: number; y: number }[] {
     const s = this.what; if (s?.k !== "gun" || !SLOTS[s.id]) return []; const P = this.pose(), l: Place[] = [...SLOTS[s.id]!.map((d) => d.slot), "ammo"]; return l.map((slot) => { const v = this.anchor(s.id, slot), body = this.bounds(this.props.get(s.id)!, ["body"]); if (slot !== "ammo" && !(s.parts[slot] ?? "")) v.clamp(body.min, body.max); v.applyMatrix4(P).project(this.cam); return { slot, x: ((v.x + 1) / 2) * this.area.w, y: ((1 - v.y) / 2) * this.area.h }; });
@@ -156,7 +163,7 @@ export class Bench {
       if (q.bones.length) { const only = q.bones.filter((n) => n !== "irDn" || q.bones.length === 1), l = only.length ? only : q.bones; fill(p, (n) => l.includes(n), this.bounds(p, l), x * (b === "muzzle" ? 2 : b === "optic" ? 0.9 : 2.1), b === "grip" ? 0 : 0.24); }
       else { near = true; const off = hidden(id, {}), B = this.bounds(p, ["body"]), at = this.anchor(id, d.slot).clamp(B.min, B.max), r = 0.05, up = b === "grip" ? at.setY(0.035) : at, box = new THREE.Box3(up.clone().addScalar(-r), at.clone().addScalar(r)); fill(p, (n) => !off.has(n) && n !== "shell", box, x * (b === "optic" ? 0.9 : 1.9), 0.2); if (b === "muzzle") M.premultiply(new THREE.Matrix4().makeTranslation(-x * 0.03, 0, 0)); wide = 0.8; p.names.forEach((n, i) => p.B[i].copy(!off.has(n) && n !== "shell" ? M : ZERO)); } // 뗀 자리를 가까이 보여 준다
     } else if (k === "ammo") { const p = this.props.get("rounds")!; fill(p, (n) => n === a, this.bounds(p, [a]), 0, 0.3); M.premultiply(new THREE.Matrix4().makeRotationZ(-0.9)); size = V(this.bounds(p, [a]).getSize(V()).y * 0.95, this.bounds(p, [a]).getSize(V()).y * 0.72, 0.1); p.names.forEach((n, i) => p.B[i].copy(n === a ? M : ZERO)); }
-    else if (k === "wear") { const p = this.props.get("officer")!; fill(p, (n) => n === a, this.bounds(p, [a]), Math.PI - 0.45, 0.1); } else if (k === "man") { const p = this.props.get(a)!, l = ["head", "helm", "spine", "plate"]; fill(p, (n) => l.includes(n), this.bounds(p, ["head", "helm"]), Math.PI - 0.4, 0.04); wide = 1.5; } else { const p = this.props.get(a)!; fill(p, () => true, this.bounds(p, p.names), a === "pvs31" ? Math.PI - 0.6 : a === "flashbang" ? 0.6 : SPIN - 0.3, 0.16); }
+    else if (k === "wear") { const p = this.props.get("officer")!; fill(p, (n) => n === a, this.bounds(p, [a]), Math.PI - 0.45, 0.1); } else if (k === "man") { const p = this.props.get(a)!, l = ["head", "helm", "spine", "plate"]; fill(p, (n) => l.includes(n), this.bounds(p, ["head", "helm"]), Math.PI - 0.4, 0.04); wide = 1.5; } else { const p = this.props.get(a)!; fill(p, () => true, this.bounds(p, p.names), a === "pvs31" || a === "c50" ? Math.PI - 0.6 : /^(flashbang|chaser|stinger)$/.test(a) ? 0.6 + SPIN : SPIN - 0.3, 0.16); }
     const W = 384, H = 216, gl = this.gl, rt = (this.rt ??= new THREE.WebGLRenderTarget(W, H, { samples: 4 })), cam = this.cam, h = Math.tan((cam.fov * Math.PI) / 360), d = Math.max((size.y * wide) / 2 / h, (size.x * wide) / 2 / (h * (W / H))) + size.z / 2, px = new Uint8Array(W * H * 4); cam.aspect = W / H; cam.position.set(0, 0, d); cam.rotation.set(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); this.back.visible = false; const G = this.ghost?.mesh, gv = G?.visible; if (G) G.visible = false;
     this.studio(d, () => { gl.setRenderTarget(rt); gl.setClearColor(0x000000, 0); gl.clear(); gl.render(this.sc, cam); gl.readRenderTargetPixels(rt, 0, 0, W, H, px); gl.setRenderTarget(null); gl.setClearColor(0x05070c, 1); }); this.back.visible = true; if (G) G.visible = gv!; for (const [p, v] of all) p.mesh.visible = v;
     const e = document.createElement("canvas"), im = new ImageData(W, H); e.width = W; e.height = H;

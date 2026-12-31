@@ -3,10 +3,10 @@ import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from
 import type { Door } from "./space";
 import { DT, type Actor, type World } from "./world";
 
-export type Method = "open" | "ram" | "bang";
+export type Method = "open" | "ram" | "bang" | "cs";
 export type Order =
   | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number } | { k: "snipe"; id: number; back: Order; t: number; w: number; p: V3 | null } | { k: "mend"; back: Order; t: number };
-export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "enter" | "done"; t: number; room: number; tries: number; /** 안 보이는 데를 확인하러 간 횟수 */ sweeps?: number }
+export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "gas" | "enter" | "done"; t: number; room: number; tries: number; /** 안 보이는 데를 확인하러 간 횟수 */ sweeps?: number }
 export interface Squad { /** 스스로 할 일을 살피는 때와, 명령을 받고 잠시 미루는 때 */ tendT: number; restT: number; /** 우리가 들어가 본 방 */ seen: Set<number>; /** 적이 버티고 있어 아직 확보하지 못한 방 */ hot: Set<number>; /** 아직이라고 알려 준 문 */ told: Set<number>; pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number; /** 비켜 앉을 자리와 고른 때 */ cov?: V3 | null; covT?: number; /** 대신 지켜볼 쪽 */ watch?: number; watchT?: number; /** 맡은 문이나 모퉁이 */ sector?: number; secT?: number }> }
 export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "go" } | { k: "wait" };
 
@@ -95,9 +95,10 @@ export function stepSquad(w: World): void {
       if (!open) {
         if (d.locked && g.how !== "ram") { w.openDoor(d, lead, "open"); g.how = g.how === "bang" ? "bang" : "ram"; g.tries++; w.say(lead, "locked", true); d.tried = true; if (g.how === "bang") { g.t = -0.6; d.locked = false; w.openDoor(d, lead, "ram"); } else g.t = -0.4; }
         else if (g.t > (g.how === "ram" ? 1.1 : 0.35)) w.openDoor(d, lead, g.how === "ram" ? "ram" : "open");
-      } else if (g.how === "bang") { if (g.t > 0.3) { const T = l[1] ?? lead, c = corners(w, d, g.room, 1)[0], n = -g.side, mid = d.def.axis === "x" ? v3(d.def.x, d.def.y + 1.4, d.def.z + n * 0.5) : v3(d.def.x - n * 0.5, d.def.y + 1.4, d.def.z), to = c ?? mid, L = Math.max(1.5, dist2(mid, to)); w.say(T, "bang", true); w.bangs.push({ ...mid, vx: ((to.x - mid.x) / L) * Math.min(4.2, L * 1.3), vy: 0.6, vz: ((to.z - mid.z) / L) * Math.min(4.2, L * 1.3), fuse: 1.25, by: T.id, spin: 0 }); w.ev.push({ t: "throw", id: T.id }); next("bang"); } }
+      } else if (g.how === "bang" || g.how === "cs") { if (g.t > 0.3) { const cs = g.how === "cs" && w.left.cs > 0; const T = l[1] ?? lead, c = corners(w, d, g.room, 1)[0], n = -g.side, mid = d.def.axis === "x" ? v3(d.def.x, d.def.y + 1.4, d.def.z + n * 0.5) : v3(d.def.x - n * 0.5, d.def.y + 1.4, d.def.z), to = c ?? mid, L = Math.max(1.5, dist2(mid, to)); w.say(T, cs ? "gas" : "bang", true); if (cs) w.left.cs--; w.bangs.push({ ...mid, vx: ((to.x - mid.x) / L) * Math.min(4.2, L * 1.3), vy: 0.6, vz: ((to.z - mid.z) / L) * Math.min(4.2, L * 1.3), fuse: 1.25, by: T.id, spin: 0, kind: cs ? "cs" : "bang" }); w.ev.push({ t: "throw", id: T.id }); next(cs ? "gas" : "bang"); } }
       else if (g.t > 0.15) enter(w, g, l, next);
     } else if (g.stage === "bang") { if (g.t > 1.4) enter(w, g, l, next); }
+    else if (g.stage === "gas") { if (g.t > 9) enter(w, g, l, next); } // 가스가 방에 차기를 기다린다
     else if (g.stage === "enter") {
       const all = l.every((a) => a.order?.k !== "enter" || a.order.i >= a.order.pts.length), calm = !l.some((a) => (w.squad.mem.get(a.id)?.target ?? -1) >= 0);
       const foe = g.room >= 0 ? armed(w, g.room, l) : undefined;

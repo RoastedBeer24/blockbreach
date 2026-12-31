@@ -8,6 +8,7 @@ import { bloodMaterial, FLASHES, looseMaterial, shardMaterial, shared, spriteMat
 
 interface Sheet { tex: THREE.DataTexture; n: number; cols: number; rows: number; w: number; h: number; ox: number; oy: number; fps: number }
 const sheets = new Map<string, Sheet>();
+export const sheetOf = (name: string): Sheet | undefined => sheets.get(name);
 function draw(name: string): Sheet {
   const m = FX[name], [w, h] = m.meta.size, [ox, oy] = m.meta.origin, fps = m.meta.fps ?? 24, n = Math.ceil(m.meta.duration * fps), cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), W = w * cols, H = h * rows, px = new Uint8Array(W * H * 4), f = createFrame(w, h, -ox, -oy), fx = createFx(m);
   for (let i = 0; i < n; i++) {
@@ -94,6 +95,8 @@ export class FxLayer {
   /** 튀는 핏방울. */
   spray(p: V3, d: V3, n: number): void { const R = (k: number) => (Math.random() - 0.5) * k; for (let i = 0; i < n; i++) { const v = 0.5 + Math.random() * 2.6, s = 0.004 + Math.random() ** 2 * 0.012; this.drops.add(new THREE.Vector3(p.x, p.y, p.z), new THREE.Vector3(d.x * v + R(1.5), d.y * v + R(1.3) + 0.5, d.z * v + R(1.5)), 6, new THREE.Vector3(s, s * (1 + Math.random()), s), new THREE.Euler(R(6), R(6), 0)); } }
   /** 맞은 자리에서 조각이 튄다. */
+  /** 사방으로 튀는 고무공. */
+  burst(p: V3): void { for (let i = 0; i < 70; i++) { const a = Math.random() * 6.283, u = Math.random() * 1.1 - 0.1, v = 5 + Math.random() * 7, h = Math.sqrt(Math.max(0, 1 - u * u)); this.chips.add(new THREE.Vector3(p.x, p.y + 0.15, p.z), new THREE.Vector3(Math.cos(a) * h * v, u * v * 0.8 + 0.6, Math.sin(a) * h * v), 20, new THREE.Vector3(0.012, 0.012, 0.012), new THREE.Euler(0, 0, 0), 1, new THREE.Color(0.045, 0.045, 0.05)); } }
   debris(p: V3, n: V3, stuff: string, many = 1): void { const [c, k] = CHIP[stuff] ?? CHIP.plaster, R = (q: number) => (Math.random() - 0.5) * q; for (let i = 0; i < k * many; i++) { const v = 0.6 + Math.random() * 2.4, s = 0.004 + Math.random() ** 3 * 0.02, q = c * (0.75 + Math.random() * 0.5), wood = stuff === "wood"; this.chips.add(new THREE.Vector3(p.x + n.x * 0.02, p.y + n.y * 0.02, p.z + n.z * 0.02), new THREE.Vector3(n.x * v + R(1.6), n.y * v + R(1.8) + 0.5, n.z * v + R(1.6)), 40, new THREE.Vector3(s, s * 0.7, s * (wood ? 3.2 : 1.1)), new THREE.Euler(R(6), R(6), R(6)), 1, stuff === "wood" ? new THREE.Color(q, q * 0.62, q * 0.32) : stuff === "brick" ? new THREE.Color(q, q * 0.5, q * 0.4) : new THREE.Color(q, q * 0.97, q * 0.9)); } }
   reset(): void { for (const c of this.cases.values()) c.clear(); this.bits.clear(); this.chips.clear(); this.drops.clear(); this.holeN = this.holes.count = this.stainN = this.stains.count = 0; }
   update(dt: number, cam: THREE.Camera, sp: Space): void {

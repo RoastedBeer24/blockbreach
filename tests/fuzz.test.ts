@@ -15,7 +15,7 @@ function wild(seed: number, ticks: number): string {
   for (let t = 0; t < ticks; t++) {
     if (t % 20 === 0) { i.mx = R.int(-1, 1); i.mz = R.int(-1, 1); i.run = R.chance(0.3); i.crouch = R.chance(0.2); i.lean = R.int(-1, 1); i.fire = R.chance(0.25); i.ads = R.chance(0.4); i.yaw += R.range(-1.4, 1.4); i.pitch = R.range(-0.6, 0.4); }
     if (t % 45 === 0) switch (R.int(0, 11)) {
-      case 0: w.shout(me); break; case 1: w.startReload(me); break; case 2: if (w.bangsLeft > 0) { w.bangsLeft--; w.toss(me, fwd(me.yaw, 0.1)); } break; case 3: me.slot = R.int(0, 2); me.swap = 0.4; me.reload = 0; break; case 4: { const d = R.pick(w.sp.doors); w.openDoor(d, me, R.pick(["open", "close", "peek", "kick", "ram"] as const)); break; } case 5: w.squad.pick = R.pick([0, 1, 2]); break;
+      case 0: w.shout(me); break; case 1: w.startReload(me); break; case 2: if (w.bangsLeft > 0) { w.left.bang--; w.toss(me, fwd(me.yaw, 0.1)); } break; case 3: me.slot = R.int(0, 2); me.swap = 0.4; me.reload = 0; break; case 4: { const d = R.pick(w.sp.doors); w.openDoor(d, me, R.pick(["open", "close", "peek", "kick", "ram"] as const)); break; } case 5: w.squad.pick = R.pick([0, 1, 2]); break;
       case 6: command(w, { k: "door", door: R.int(0, w.sp.doors.length - 1), how: R.pick(["open", "ram", "bang"] as const), hold: R.chance(0.3) }); break; case 7: command(w, { k: "follow" }); break; case 8: command(w, { k: "go" }); break; case 9: command(w, { k: "move", p: v3(R.range(0, 18), R.pick([0, 3]), R.range(0, 12)), yaw: 0 }); break;
       case 10: { const b = R.pick(w.actors); if (w.canCuff(b)) { if (R.chance(0.5)) w.cuff(b, me); else command(w, { k: "cuff", id: b.id }); } break; } case 11: w.setPower(!w.power); break;
     }

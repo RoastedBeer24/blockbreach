@@ -90,6 +90,29 @@ const pvs31 = tool("pvs31", [{ name: "tubes", pivot: [0, 29.5, -3.9] }], (b) => 
   const { add, tube } = b, k = M.poly, l = mat([[8, 26, 22], [14, 44, 38], [24, 76, 64], [60, 140, 118], [150, 220, 196]] as never, { v: 0.4, g: 1, n: 0 }); add("body", [-0.6, 28.9, -3.95], [0.6, 30, -3.2], k); add("body", [-0.8, 29.2, -4.1], [0.8, 29.8, -3.7], M.aluDark);
   add("tubes", [-0.4, 27.6, -4.3], [0.4, 29.6, -3.85], M.aluDark); add("tubes", [-1.7, 27.3, -4.5], [1.7, 27.8, -3.9], k); for (const x of [-1, 1]) { tube("tubes", "z", x * 0.98, 26.85, 0.6, -5.2, -3.6, k); tube("tubes", "z", x * 0.98, 26.85, 0.7, -5.5, -4.9, M.rubber); tube("tubes", "z", x * 0.98, 26.85, 0.48, -5.55, -5.3, l); tube("tubes", "z", x * 0.98, 26.85, 0.66, -3.7, -3.25, M.rubber); }
 }, 9);
+/** 투척물의 신관과 손잡이. y는 몸통의 윗면. */
+const fuze = (b: Parameters<Parameters<typeof tool>[2]>[0], y: number, back: number, low: number) => { b.tube("body", "y", 0, 0, 0.95, y, y + 1.3, M.bright); b.add("body", [-0.75, y + 1.2, -1.1], [0.75, y + 2.2, 0.9], M.bright); b.add("lever", [-0.62, y + 2.1, -1.2], [0.62, y + 2.35, 1.6], M.bright); b.strip("lever", [[y + 2.2, 1.4], [y + 0.8, back - 0.3], [y - 3.6, back], [low, back + 0.05]], 0.2, 0.62, M.bright); b.tube("pin", "x", y + 0.9, -0.5, 0.12, -1.3, 1.5, M.bright); b.ring("pin", "x", y - 0.2, -0.5, 1, 1.2, 1.4, 1.62, M.bright); };
+const PINS = (y: number): BoneDef[] => [{ name: "pin", pivot: [0, y + 0.8, 0] }, { name: "lever", pivot: [0, y + 2, 0] }];
+/** Defense Technology Triple-Chaser: 세 토막으로 갈라지는 알루미늄 깡통. */
+const chaser = tool("chaser", PINS(7.6), (b) => {
+  const { add, tube, ring } = b, can = mat(G.bright, { v: 0.42, g: 0.6, w: 0.24, n: 0.06 }), blue = [24, 62, 118, 254] as RGBA, lab = (s: string, y: number) => mat(G.white, { v: 0.6, g: 0.2 }, engrave([{ s, side: -1, z: -2.1, y, k: 0.165, c: blue }, { s, side: 1, z: 2.1, y, k: 0.165, c: blue }]));
+  for (const [i, y] of [-7.4, -2.4, 2.6].entries()) { tube("body", "y", 0, 0, 3.35, y, y + 4.7, can); ring("body", "y", 0, 0, 2.7, 3.5, y + 0.05, y + 0.5, M.steel); ring("body", "y", 0, 0, 2.7, 3.5, y + 4.25, y + 4.65, M.steel); add("body", [-3.42, y + 1.1, -2.4], [3.42, y + 3.6, 2.4], lab(["CS", "TRIPLE", "CHASER"][2 - i] ?? "CS", y + 3)); for (const x of [-1, 1]) add("body", [x * 1.6 - 0.25, y + 1.6, -3.5], [x * 1.6 + 0.25, y + 2.1, -3.3], M.hole); }
+  tube("body", "y", 0, 0, 2.9, -2.72, -2.35, M.blued); tube("body", "y", 0, 0, 2.9, 2.28, 2.65, M.blued); tube("body", "y", 0, 0, 2.6, 7.2, 7.7, M.steel); fuze(b, 7.6, 3.7, -3);
+}, 7);
+/** 갈라진 한 토막. 옆 구멍으로 가스가 나온다. */
+const canister = tool("canister", [], (b) => { const { tube, ring, add } = b, can = mat(G.bright, { v: 0.36, g: 0.5, w: 0.3, n: 0.12 }); tube("body", "y", 0, 0, 3.35, -2.35, 2.35, can); for (const y of [-2.3, 1.85]) ring("body", "y", 0, 0, 2.7, 3.5, y, y + 0.45, M.steel); add("body", [-3.42, -1.25, -2.4], [3.42, 1.25, 2.4], mat(G.white, { v: 0.55, g: 0.2 }, engrave([{ s: "CS", side: -1, z: -0.8, y: 0.6, k: 0.24, c: [24, 62, 118, 254] }]))); for (const s of [-1, 1]) for (const x of [-1.6, 0, 1.6]) add("body", [x - 0.3, -0.3, s * 3.42 - 0.08], [x + 0.3, 0.3, s * 3.42 + 0.08], M.hole); }, 6);
+/** Defense Technology Stinger: 둥근 고무 몸통. */
+const stinger = tool("stinger", PINS(3.9), (b) => {
+  const { add, tube, ring } = b, rb = mat(G.rubber, { v: 0.62, g: 0.1, w: 0.12, n: 0.1 }), R = 3.95; for (let i = 0; i < 9; i++) { const y0 = -R + (i * R * 2) / 9, m = y0 + R / 9, r = Math.sqrt(Math.max(0.6, R * R - m * m)); tube("body", "y", 0, 0, r, y0, y0 + (R * 2) / 9 + 0.02, rb); }
+  ring("body", "y", 0, 0, 3.6, 4.08, -0.35, 0.35, mat(G.rubber, { v: 0.3, g: 0.1 })); add("body", [-3.98, 0.7, -1.7], [3.98, 1.75, 1.7], mat(G.rubber, { v: 0.62, g: 0.1 }, engrave([{ s: "STINGER", side: -1, z: -1.55, y: 1.5, k: 0.11, c: [226, 190, 60, 254] }, { s: "STINGER", side: 1, z: 1.55, y: 1.5, k: 0.11, c: [226, 190, 60, 254] }]))); tube("body", "y", 0, 0, 1.5, 3.4, 4.1, M.steel); fuze(b, 3.9, 3.3, -1);
+}, 7);
+/** Avon C50 방독면. 사람 모델의 머리에 맞춘다. 창은 하나로 넓고 정화통은 왼쪽 볼에 단다. */
+const c50 = tool("c50", [], (b) => {
+  const { add, tube } = b, k = mat(G.rubber, { v: 0.52, g: 0.18, w: 0.1, n: 0.06 }), d = mat(G.rubber, { v: 0.32, g: 0.14 }), gl = mat([[10, 14, 16], [22, 30, 34], [40, 54, 60], [92, 116, 124], [190, 212, 218]] as never, { v: 0.38, g: 1, n: 0.02, w: 0 }, (_t, p) => (p.u > 0.7 && p.u < 1.3 ? 0.22 : 0));
+  add("body", [-2.95, 23.9, -3.3], [2.95, 28.2, -2.2], k); add("body", [-3.15, 24.4, -2.9], [3.15, 28, -0.9], k); add("body", [-2.62, 26, -3.62], [2.62, 27.95, -3.1], d); add("body", [-2.4, 26.2, -3.74], [2.4, 27.75, -3.3], gl); add("body", [-2.98, 26.25, -3.3], [-2.55, 27.7, -2.1], gl); add("body", [2.55, 26.25, -3.3], [2.98, 27.7, -2.1], gl);
+  add("body", [-1.35, 23.7, -4.1], [1.35, 25.7, -3], k); add("body", [-0.95, 24.1, -4.42], [0.95, 25.35, -3.9], d); for (let i = 0; i < 3; i++) add("body", [-0.75, 24.3 + i * 0.35, -4.5], [0.75, 24.48 + i * 0.35, -4.35], M.hole);
+  tube("body", "x", 24.7, -2.5, 1.28, 2.4, 4, mat(G.poly, { v: 0.6, g: 0.16, w: 0.16 })); tube("body", "x", 24.7, -2.5, 0.95, 3.95, 4.12, d); tube("body", "x", 24.7, -2.5, 0.75, -3.45, -2.6, d); add("body", [-3.2, 27.2, -1.2], [3.2, 27.7, 3.2], d); add("body", [-3.2, 25, -1.2], [3.2, 25.45, 3.2], d);
+}, 9);
 /** 장비 창에서 보여 줄 실탄. 작아서 네 배로 키웠다. FMJ는 매끈한 구리 끝, JHP는 앞이 파인 끝이다. */
 const rounds = tool("rounds", ["556jhp", "556fmj", "9jhp", "9fmj", "buck"].map((name) => ({ name, pivot: [0, 0, 0] as [number, number, number] })), (b) => {
   const { tube, ring } = b, cu = M.copper, br = M.brass, base = (n: string, x: number, r: number) => { tube(n, "y", x, 0, r, 0, 0.55, br); tube(n, "y", x, 0, r * 0.86, 0.55, 1.1, mat(G.brass, { v: 0.3, g: 0.6 })); tube(n, "y", x, 0, r * 0.4, -0.06, 0.1, M.steel); };
@@ -100,4 +123,4 @@ const rounds = tool("rounds", ["556jhp", "556fmj", "9jhp", "9fmj", "buck"].map((
   // 산탄: 붉은 통과 접어 오므린 앞
   { const n = "buck", x = 24, hull = mat(G.red, { v: 0.5, g: 0.35 }, (_t, p) => (p.u % 0.9 < 0.16 ? -0.12 : 0)); tube(n, "y", x, 0, 4.35, 0, 0.6, br); tube(n, "y", x, 0, 4.05, 0.6, 6.2, br); tube(n, "y", x, 0, 0.9, -0.06, 0.1, M.steel); tube(n, "y", x, 0, 3.96, 6.2, 22.6, hull); tube(n, "y", x, 0, 3.6, 22.6, 23.2, hull); tube(n, "y", x, 0, 1.1, 23.1, 23.3, mat(G.red, { v: 0.2, g: 0.2 })); }
 }, 6);
-export const gear: ModelDef[] = [rounds, pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];
+export const gear: ModelDef[] = [rounds, chaser, canister, stinger, c50, pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];

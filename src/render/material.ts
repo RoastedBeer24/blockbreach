@@ -144,6 +144,14 @@ export const shardMaterial = () => new THREE.ShaderMaterial({
   fragmentShader: /* glsl */ `varying vec3 vP, vN; varying float vD; ${LIGHT} void main() { vec3 V = normalize(cameraPosition - vP), N = dot(V, vN) > 0.0 ? vN : -vN, l = volume(vP + vec3(0.0, 0.2, 0.0)) + live(vP, N); float s = pow(max(0.0, reflect(-V, N).y), 6.0); gl_FragColor = vec4(finish(l * (vec3(0.42, 0.56, 0.56) + s * 1.5), vD), 0.38 + 0.5 * s); }`,
 });
 
+/** 연기 덩어리: 카메라를 보는 판. 빛은 덩어리마다 한 번만 셈한다. info는 [장, 진하기, 기울기]. */
+export const gasMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { ...shared, tMap: { value: null }, uGrid: { value: new THREE.Vector3(1, 1, 1) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: /* glsl */ `attribute vec4 info; varying vec2 vUv, vN2, vQ; varying float vA, vD, vMix; varying vec3 vL; uniform vec3 uGrid; precision highp sampler3D; ${LIGHT}
+    vec2 cell(float f) { float c = mod(f, uGrid.x), r = floor(f / uGrid.x); vec2 q = vec2(uv.x, 1.0 - uv.y); return (vec2(c, r) + clamp(q, 0.01, 0.99)) / uGrid.xy; }
+    void main() { vQ = position.xy * 2.0; vec3 at = instanceMatrix[3].xyz; vec2 s = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)); float a = info.z, k = sin(a) * 0.35; vec2 p = position.xy * s; p = vec2(p.x * cos(k) - p.y * sin(k), p.x * sin(k) + p.y * cos(k)); vec4 m = viewMatrix * vec4(at, 1.0); vD = -m.z; m.xy += p; float f = floor(info.x); vMix = fract(info.x); vUv = cell(f); vN2 = cell(mod(f + 1.0, uGrid.z)); vA = info.y * smoothstep(0.25, 1.3, vD); vL = volume(at) * 1.15 + live(at, normalize(cameraPosition - at)) * 0.5 + vec3(0.02, 0.022, 0.026); gl_Position = projectionMatrix * m; }`,
+  fragmentShader: /* glsl */ `uniform sampler2D tMap; varying vec2 vUv, vN2, vQ; varying float vA, vD, vMix; varying vec3 vL; ${LIGHT} void main() { vec4 c = mix(texture2D(tMap, vUv), texture2D(tMap, vN2), vMix); float r = length(floor(vQ * 16.0 + 0.5) / 16.0), a = c.a * vA * 0.5 * smoothstep(0.86, 0.2, r); /* 가운데가 짙고 가로 갈수록 옅다. 네모난 결은 남긴다 */ if (a < 0.01) discard; vec3 col = c.rgb / max(c.a, 0.05); gl_FragColor = vec4(finish(lin(col) * vL, vD), a); }`,
+});
 /** 이펙트 판. uLit이 1이면(연기, 먼지) 그 자리의 빛을 받는다. */
 export const spriteMaterial = () => new THREE.ShaderMaterial({
   uniforms: { ...shared, tMap: { value: null }, uCell: { value: new THREE.Vector4() }, uMul: { value: 1 }, uLit: { value: 0 }, uAt: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, depthTest: true, premultipliedAlpha: true, side: THREE.DoubleSide,

@@ -1,5 +1,5 @@
 // 설정과 장비를 이 브라우저에 담아 둔다. 저장이 막힌 곳에서도 돌아야 하므로 실패는 넘긴다.
-import { GUNS, KIT, VESTS, type GunId, type Kit } from "../sim/arms";
+import { GUNS, KIT, POUCH, VESTS, type GunId, type Kit } from "../sim/arms";
 import { clean, crewOf, MAINS, SLOTS, STOCK } from "../sim/parts";
 import { MATES } from "../sim/world";
 export interface Settings { sens: number; adsSens: number; fov: number; volume: number; quality: "auto" | "high" | "low"; fps: boolean; invert: boolean; /** 조준: 누르는 동안만 */ adsHold: boolean; /** 앉기: 누르는 동안만 */ crouchHold: boolean; blood: boolean }
@@ -9,7 +9,7 @@ export const settings = read("bb-settings", DEF), kit: Kit = read("bb-kit", KIT)
 /** 지난 판이 남긴 값이나 망가진 값은 처음 것으로 되돌린다. */
 export function mend(k: Kit): Kit {
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 4 ? v : d); if (!MAINS.includes(k.main)) k.main = KIT.main; if (!GUNS[k.main].ammo.includes(k.ammo)) k.ammo = GUNS[k.main].ammo[0]; if (!GUNS.glock17.ammo.includes(k.sideAmmo)) k.sideAmmo = KIT.sideAmmo;
-  if (!(k.vest in VESTS)) k.vest = KIT.vest; k.helmet = k.helmet !== false; if (k.aux !== "none" && k.aux !== "nvg") k.aux = KIT.aux; k.bangs = n(k.bangs, KIT.bangs); k.mates = n(k.mates, KIT.mates);
+  if (!(k.vest in VESTS)) k.vest = KIT.vest; k.helmet = k.helmet !== false; if (k.aux !== "none" && k.aux !== "nvg") k.aux = KIT.aux; k.bangs = n(k.bangs, KIT.bangs); k.cs = n(k.cs, 0); k.sting = n(k.sting, 0); k.mask = !!k.mask; while (k.bangs + k.cs + k.sting > POUCH) { if (k.sting) k.sting--; else if (k.cs) k.cs--; else k.bangs--; } k.mates = n(k.mates, KIT.mates);
   // 부품: 적힌 적이 없으면 처음 것으로, 모르는 이름은 버린다. 팀원의 것도 같다
   k.parts = Object.fromEntries((Object.keys(SLOTS) as GunId[]).map((g) => [g, clean(g, k.parts?.[g] ?? STOCK[g])])); const c = k.crew && typeof k.crew === "object" ? k.crew : {}; k.crew = Object.fromEntries(MATES.filter((m) => c[m.name]).map((m) => [m.name, crewOf({ ...k, crew: c }, m.name, m.gun)])); return k;
 }

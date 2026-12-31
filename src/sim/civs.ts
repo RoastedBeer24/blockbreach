@@ -1,4 +1,5 @@
 // 민간인: 겁에 질려 웅크리거나 얼어붙는다. 총소리에 놀라 다른 방으로 달아나기도 하고, 위험이 가신 듯하면 경찰에게 달려온다.
+import { airOut } from "./gas";
 import { DT, type Actor, type World } from "./world";
 import { clamp, damp, dist2, dist3, turnTo, v3, yawTo, type V3 } from "./math";
 
@@ -22,6 +23,7 @@ export function stepCiv(w: World, a: Actor): void {
     if (c.k === "run") { const q = w.cops().filter((b) => dist3(a, b) < 9).sort((x, y) => dist2(a, x) - dist2(a, y))[0]; if (q) c.to = v3(q.x, q.y, q.z); if (q && dist2(a, q) < 1.5) { c.k = "freeze"; a.pose = "cower"; w.halt(a); return; } }
     if (w.go(a, c.to!, c.k === "bolt" ? 3.6 : 2.7, 0.4)) { c.k = "freeze"; a.pose = "cower"; } return;
   }
+  if (a.gas > 0.28 && a.stun <= 0) { const p = airOut(w, a); if (p) { c.k = "bolt"; c.to = p; c.t = 7; a.nav.fail = false; return; } }
   // 조용해지고 가까이에 경찰만 보이면, 용기 있는 이는 달려온다
   if (a.pose === "cower" && c.brave > 0.55 && !armed) { const q = w.cops().find((b) => dist3(a, b) < 6.5 && dist3(a, b) > 2 && w.sees(a, b, 3.2)); if (q && !w.actors.some((b) => w.t - b.lastShot < 2.5 && dist3(a, b) < 14)) { c.t += DT; if (c.t > 1.4 + (1 - c.brave) * 2) { c.k = "run"; c.t = 6; c.to = v3(q.x, q.y, q.z); c.brave = 0; a.nav.fail = false; w.say(a, "runTo", true); return; } } else c.t = 0; }
   if (a.pose !== "stand") { a.pitch = damp(a.pitch, 0, 4, DT); return; }

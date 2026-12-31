@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { KIT } from "../src/sim/arms";
+import { command } from "../src/sim/squad";
+import { v3 } from "../src/sim/math";
+import { IDLE, World } from "../src/sim/world";
+/** 부엌 가운데에 최루탄을 터뜨린다. 문은 닫혀 있다. */
+const set = (seed = 1, kit = {}) => { const w = new World("house", { ...KIT, cs: 2, ...kit }, seed); w.god = true; const [b, ...rest] = w.actors.filter((a) => a.side === "sus"); for (const a of rest) Object.assign(a, { hp: 0, pose: "dead" }); for (const a of w.actors) if (a.side === "civ") { a.safe = true; a.x = 30; a.z = 26; } for (const a of w.actors) if (a.side === "cop") Object.assign(a, { x: 29, y: 0, z: 25, order: a === w.me ? undefined : { k: "idle", yaw: 0 } }); return { w, b }; };
+const cs = (w: World, x: number, z: number, y = 0.3) => w.bangs.push({ x, y, z, vx: 0, vy: 0, vz: 0, fuse: 0.02, by: 0, spin: 0, kind: "cs" }), run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < s * 60; i++) { w.step({ ...IDLE }); w.ev.length = 0; f?.(); } };
+describe("최루 가스", () => {
+  it("방 안에 차고, 닫힌 문 너머로는 새지 않으며, 결국 흩어진다", () => { const { w, b } = set(); Object.assign(b, { hp: 0, pose: "dead" }); cs(w, 14, 3); run(w, 20); const at = (x: number, z: number) => w.gas.at(w, v3(x, 1.5, z)); expect(at(14, 3)).toBeGreaterThan(0.35); expect(at(8.2, 3.2)).toBeLessThan(0.02); expect(at(14, 8)).toBeLessThan(0.02); const n = w.gas.puffs.length; expect(n).toBeGreaterThan(40); expect(w.gas.puffs.every((q) => w.roomName(q.room) === "부엌")).toBe(true); run(w, 75); expect(w.gas.puffs.length).toBe(0); });
+  it("열린 문으로는 흘러 나간다", () => { const { w, b } = set(); Object.assign(b, { hp: 0, pose: "dead" }); const d = w.sp.doors.find((q) => q.def.name === "부엌문")!; d.to = d.open = 1; d.speed = 9; cs(w, 10.6, 3); run(w, 24); expect(w.gas.puffs.some((q) => w.roomName(q.room) !== "부엌" && q.room >= 0)).toBe(true); });
+  it("숨어 있던 용의자는 방을 나오거나 항복한다", () => { let out = 0; for (let s = 1; s <= 12; s++) { const { w, b } = set(s); Object.assign(b, { x: 14.5, y: 0, z: 3, hp: 100, pose: "stand" }); b.brain!.mode = "hide"; b.brain!.taker = false; cs(w, 13, 3); run(w, 26); if (b.pose !== "stand" || w.roomName(w.roomOf(b)) !== "부엌") out++; } expect(out).toBeGreaterThanOrEqual(10); });
+  it("방독면을 쓰면 괜찮고, 없으면 조준이 흔들린다", () => { const go = (mask: boolean) => { const { w, b } = set(1, { mask }); Object.assign(b, { hp: 0, pose: "dead" }); w.setMask(true); Object.assign(w.me, { x: 14, y: 0, z: 3 }); const s0 = w.spreadOf(w.me); cs(w, 13, 3); run(w, 14); return [w.me.gas, w.spreadOf(w.me) / s0]; }; const a = go(true), b = go(false); expect(a[0]).toBe(0); expect(a[1]).toBeCloseTo(1, 3); expect(b[0]).toBeGreaterThan(0.6); expect(b[1]).toBeGreaterThan(1.6); });
+  it("팀은 최루탄을 넣고 기다렸다가 방독면을 쓰고 들어간다", () => {
+    const crew = Object.fromEntries(["모건", "카터", "베크", "레이스"].map((n) => [n, { main: "mp5a5" as const, ammo: "9jhp" as const, vest: "plate" as const, helmet: true, mask: true, parts: {} }])), { w, b } = set(3, { mask: true, crew }); Object.assign(b, { hp: 0, pose: "dead" }); w.actors.filter((a) => a.side === "cop").forEach((a, i) => Object.assign(a, { x: 7.6 + (i % 2) * 0.6, y: 0, z: 3 + i * 0.6, order: a === w.me ? undefined : { k: "follow" } }));
+    command(w, { k: "door", door: w.sp.doors.find((q) => q.def.name === "부엌문")!.i, how: "cs", hold: false }); let seen = false; run(w, 40, () => { if (w.gas.any) seen = true; }); expect(seen).toBe(true); expect(w.left.cs).toBe(1); const l = w.actors.filter((a) => a.side === "cop" && a !== w.me); expect(l.every((a) => a.masked && a.gas < 0.1)).toBe(true); expect(l.some((a) => w.roomName(w.roomOf(a)) === "부엌")).toBe(true);
+  });
+});
+describe("고무탄 수류탄", () => {
+  it("가까운 용의자를 움츠러들게 하지만 죽이지 않고, 벽 너머에는 닿지 않는다", () => { const { w, b } = set(); Object.assign(b, { x: 14, y: 0, z: 3, hp: 12, pose: "stand" }); const c = w.actors.find((a) => a.side === "civ")!; Object.assign(c, { x: 14, y: 0, z: 8, hp: 100, safe: false }); w.bangs.push({ x: 13, y: 0.3, z: 3, vx: 0, vy: 0, vz: 0, fuse: 0.02, by: 0, spin: 0, kind: "sting" }); w.step(IDLE); w.step(IDLE); expect(b.hp).toBeGreaterThan(0); expect(b.hp).toBeLessThan(12); expect(b.stun).toBeGreaterThan(1.5); expect(c.hp).toBe(100); expect(w.canCuff(b)).toBe(true); });
+});

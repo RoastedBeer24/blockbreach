@@ -5,11 +5,12 @@ import { DRINKS } from "../art/model/drinks";
 import { POINTS } from "../art/model/points";
 import { hidden } from "../sim/parts";
 import { seatOf } from "./fit";
-import { GUNS } from "../sim/arms";
+import { GUNS, THROWS } from "../sim/arms";
 import { clamp, damp, fwd, lerp, v3, wrap, type V3 } from "../sim/math";
 import { stat, type Actor, type Ev, type World } from "../sim/world";
 import { CASING, FxLayer } from "./fx";
 import { Canteen } from "./canteen";
+import { GasLayer } from "./gas";
 import { Level, nearFirst } from "./level";
 import { ambient, FLASHES, modelMaterial, shared, SPOTS } from "./material";
 import { Bottle } from "./bottle";
@@ -30,14 +31,14 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); this.gl.setOpaqueSort(nearFirst); this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; THREE.ColorManagement.enabled = false; this.gl.autoClear = false; this.gl.setClearColor(0x05070c);
     const px = new Uint8Array(32 * 32 * 4); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const d = Math.hypot(x - 15.5, y - 15.5) / 15.5, k = Math.max(0, 1 - d), v = Math.floor((k * k * 0.75 + (d < 0.16 ? 0.6 : 0)) * 8) / 8; px.set([235 * v, 242 * v, 255 * v, 255], (y * 32 + x) * 4); } const t = new THREE.DataTexture(px.map((v) => Math.min(255, v)), 32, 32, THREE.RGBAFormat); t.magFilter = THREE.NearestFilter; t.needsUpdate = true; this.glowTex = t;
-    this.view = new ViewModel(this.fx.viewRoot); this.scene.add(this.fx.root, this.wet.root);
+    this.view = new ViewModel(this.fx.viewRoot); this.scene.add(this.fx.root, this.wet.root, this.smoke.mesh);
   }
   async load(w: World, step: (k: number) => void): Promise<void> {
-    for (const m of this.men.values()) { discard(m.mesh, m.glow); this.scene.remove(m.shade); if (m.gmesh) { this.scene.remove(m.gmesh); m.gmat?.dispose(); } } this.men.clear(); for (const q of this.goggles.values()) this.scene.remove(q.m); this.goggles.clear(); for (const q of this.slung.values()) this.scene.remove(q.m); this.slung.clear(); this.dim = 0; this.around.x = this.around.y = 0; for (const l of this.loose) this.scene.remove(l.m); this.loose = []; for (const b of this.bangs) this.scene.remove(b); this.bangs = []; discard(...this.targets.map((q) => q.m)); this.targets = [];
+    for (const m of this.men.values()) { discard(m.mesh, m.glow); this.scene.remove(m.shade); if (m.gmesh) { this.scene.remove(m.gmesh); m.gmat?.dispose(); } } this.men.clear(); for (const q of this.goggles.values()) this.scene.remove(q.m); this.goggles.clear(); for (const q of this.masks.values()) this.scene.remove(q.m); this.masks.clear(); for (const q of this.bangs) this.scene.remove(q); this.bangs.length = 0; for (const q of this.slung.values()) this.scene.remove(q.m); this.slung.clear(); this.dim = 0; this.around.x = this.around.y = 0; for (const l of this.loose) this.scene.remove(l.m); this.loose = []; for (const b of this.bangs) this.scene.remove(b); this.bangs = []; discard(...this.targets.map((q) => q.m)); this.targets = [];
     if (this.level) { this.scene.remove(this.level.root); this.level.dispose(); }
     this.level = await Level.load(w.map, w.sp, (k) => step(k * 0.6)); this.scene.add(this.level.root); this.power = w.power ? 1 : 0; this.eyeSet = false; this.fx.reset(); this.floor = (p) => w.sp.ground(p.x, p.y + 0.1, p.z, 0.03); this.pools.clear(); this.wounds.clear(); this.heat = 0; this.eject = []; for (const q of this.mags) this.scene.remove(q.m); this.mags = []; this.view.onMag = (g) => this.dropMag(w, g);
     this.wet.clear(); await this.makeLids(w); this.canteen?.dispose(); this.zoom = 0; this.near = false; this.canteen = await Canteen.make(w.map.def.props); if (this.canteen) { this.scene.add(this.canteen.root); this.canteen.onSteam = (p) => this.fx.spawn("wisp1", p, 0.12, { lit: true, mul: 0.35 }); for (const d of ["cup", ...DRINKS.map((q) => `drink_${q.id}`)]) await this.gun(d); }
-    for (const g of ["m4a1", "mp5a5", "r870", "glock17", "wasr10", "m500", "m10", "knife", "strongarm", "flashbang", "ram", "cuffs", "cat", "pvs31"]) await this.gun(g); step(0.8);
+    for (const g of ["m4a1", "mp5a5", "r870", "glock17", "wasr10", "m500", "m10", "knife", "strongarm", "flashbang", "chaser", "canister", "stinger", "c50", "ram", "cuffs", "cat", "pvs31"]) await this.gun(g); step(0.8);
     this.third = false; this.back3 = 0; this.holding = null; for (const a of w.actors) if (a !== w.me || !w.mission) await this.man(a);
     for (const q of w.targets) { const m = await loadModel("target"), g = new THREE.Group(), mesh = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0)); g.position.set(q.x, 0, q.z); g.add(mesh); this.scene.add(g); this.targets.push({ m: g }); }
     step(1); this.resize();
@@ -69,6 +70,8 @@ export class Stage {
     } else if (e.t === "body") { if (e.armor) this.fx.spawn("cloth", v3(e.p.x - e.d.x * 0.12, e.p.y, e.p.z - e.d.z * 0.12), 0.6, { mul: 0.8, lit: true }); else if (this.blood && e.dmg > 0) { this.fx.spray(v3(e.p.x - e.d.x * 0.1, e.p.y, e.p.z - e.d.z * 0.1), v3(-e.d.x * 0.5, 0.2, -e.d.z * 0.5), 5); this.fx.spray(v3(e.p.x + e.d.x * 0.3, e.p.y, e.p.z + e.d.z * 0.3), e.d, 6 + Math.min(12, e.dmg / 5)); } if (!e.armor && e.dmg > 4 && this.blood) this.bleed(w, w.actors[e.id], e); }
     else if (e.t === "drip") { if (this.blood) { const g = w.sp.ground(e.p.x, e.p.y - 0.2, e.p.z, 0.02); this.fx.stain(w.sp, v3(e.p.x, g, e.p.z), v3(0, 1, 0), 0, 0.02 + Math.random() * 0.035); } }
     else if (e.t === "hole") { this.level.hurtDoor(e.door, e.u, e.v, e.r, e.gone); if (e.gone.length) { const d = w.sp.doors[e.door]; if (e.gone.length > 2) this.fx.spawn("splinter", v3(d.def.x, d.def.y + e.v, d.def.z), 0.7 + e.gone.length * 0.05, { mul: 0.9, lit: true }); for (let k = 0; k < Math.min(9, 1 + e.gone.length); k++) this.fx.debris(v3(d.def.x + (Math.random() - 0.5) * 0.3, d.def.y + e.v + (Math.random() - 0.5) * 0.3, d.def.z + (Math.random() - 0.5) * 0.3), v3((Math.random() - 0.5) * 1.6, 0.3, (Math.random() - 0.5) * 1.6), d.def.model === "door_steel" ? "metal" : "wood", 1.6); } }
+    else if (e.t === "split") { this.fx.spawn("wood", v3(e.p.x, e.p.y + 0.15, e.p.z), 0.8, { lit: true }); }
+    else if (e.t === "sting") { this.fx.spawn("sting", v3(e.p.x, e.p.y + 0.3, e.p.z), 1.9); this.fx.flash(v3(e.p.x, e.p.y + 0.4, e.p.z), 0xffd9a0, 6, 3, 0.16); const d = Math.hypot(e.p.x - me.x, e.p.z - me.z); this.shake = Math.min(1.2, this.shake + clamp(1.6 / (d + 1))); this.fx.burst(e.p); }
     else if (e.t === "bang") { this.fx.spawn("bang", v3(e.p.x, e.p.y + 0.25, e.p.z), 2.2); const d = Math.hypot(e.p.x - me.x, e.p.z - me.z), see = w.sp.clear(v3(this.cam.position.x, this.cam.position.y, this.cam.position.z), v3(e.p.x, e.p.y + 0.15, e.p.z)); if (see || d < 4) this.fx.flash(v3(e.p.x, e.p.y + 0.5, e.p.z), 0xffffff, 11, 6, 0.32); this.shake = Math.min(1.5, this.shake + clamp(2.4 / (d + 1))); }
     else if (e.t === "door" && (e.how === "burst" || e.how === "ram" || e.how === "kick")) { if (e.how === "burst") { this.fx.spawn("splinter", e.p, 1.5, { mul: 0.9, lit: true }); for (let i = 0; i < 5; i++) this.fx.debris(v3(e.p.x + (Math.random() - 0.5) * 0.5, e.p.y + (Math.random() - 0.5) * 1.2, e.p.z + (Math.random() - 0.5) * 0.5), v3(Math.random() - 0.5, 0.4, Math.random() - 0.5), "wood"); } const d = Math.hypot(e.p.x - me.x, e.p.z - me.z); this.shake = Math.min(1, this.shake + clamp(1 / (d + 1)) * 0.7); }
     else if (e.t === "glass") {
@@ -88,6 +91,7 @@ export class Stage {
     const c = this.cam, s = a.lean * 0.36, dead = a.hp <= 0, sp = Math.hypot(a.vx, a.vz), bob = Math.sin(a.dist * (a.run ? 7 : 8.8)) * 0.012 * clamp(sp / 2.5) * (1 - a.ads * 0.7), h = dead ? Math.max(0.3, 1.5 - (w.t - a.deadT) * 2.4) : w.eyeH(a); this.shake = damp(this.shake, 0, 7, dt); this.dip = damp(this.dip, 0, 8, dt); const cl = a.climb ? Math.sin(clamp(a.climb.t) * Math.PI) : 0; this.lean3 = damp(this.lean3, cl, 12, dt); const j = () => (Math.random() - 0.5) * this.shake * 0.02;
     c.position.set(x + Math.cos(a.yaw) * s, this.eyeY + h + bob - this.dip - Math.abs(a.lean) * 0.05, z - Math.sin(a.yaw) * s); this.camRoll = damp(this.camRoll, -a.lean * 0.16 + (dead ? 0.9 : 0) - this.lean3 * 0.1, 10, dt);
     c.rotation.set(a.pitch + a.kickP + j() - this.dip * 0.5 - this.lean3 * 0.2, a.yaw + a.kickY + j(), this.camRoll + j() * 0.6, "YXZ"); const g = w.gunOf(a), zoom = g ? lerp(1, GUNS[g.id].zoom, a.ads) : 1; let f = (2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / zoom) * 180) / Math.PI;
+    if (a.gas > 0.2 && !dead) { const q = Math.min(1, a.gas), T = w.t; c.rotation.z += Math.sin(T * 1.7) * 0.03 * q; c.rotation.x += Math.sin(T * 2.3 + 1) * 0.014 * q; } // 눈물이 나서 어질어질하다
     if (this.scope >= 0) { // 문 밑으로 넣은 카메라
       const d = w.sp.doors[this.scope], sd = w.sp.side(d, a.x, a.z), ax = d.def.axis === "x"; c.position.set(d.def.x - (ax ? 0 : -sd * 0.24), d.def.y + 0.13, d.def.z - (ax ? sd * 0.24 : 0)); c.rotation.set(clamp(a.pitch + 0.12, -0.2, 0.7), a.yaw, 0, "YXZ"); f = 96;
     }
@@ -100,11 +104,11 @@ export class Stage {
     this.power = damp(this.power, w.power ? 1 : 0, 9, dt); this.level.update(c, this.power); this.flashK = Math.max(0, a.blind);
     this.night(w, dt); this.actors(w, k, dt, t);
     // ---- 날아가는 섬광탄
-    while (this.bangs.length < w.bangs.length) { const { m, mat } = this.gunMesh("flashbang"); m.userData.mat = mat; this.scene.add(m); this.bangs.push(m); }
+    w.bangs.forEach((b, i) => { const n = b.kind === "can" ? "canister" : THROWS[b.kind].model, o = this.bangs[i]; if (o?.userData.n === n) return; if (o) this.scene.remove(o); const { m, mat } = this.gunMesh(n); m.userData.mat = mat; m.userData.n = n; this.scene.add(m); this.bangs[i] = m; });
     this.bangs.forEach((m, i) => { const b = w.bangs[i]; m.visible = !!b; if (b) { const M = new THREE.Matrix4().compose(new THREE.Vector3(b.x, b.y, b.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(b.spin, b.spin * 0.6, 0)), new THREE.Vector3(1, 1, 1)); for (const q of (m.userData.mat as THREE.ShaderMaterial).uniforms.uB.value as THREE.Matrix4[]) q.copy(M); } });
     this.targets.forEach((q, i) => { q.m.rotation.x = -(1 - w.targets[i].up) * 1.45; });
     if (dead || this.scope >= 0 || this.back3 > 0.3) this.view.hide(); else this.view.update(w, a, dt, look, act, w.safe, c); this.lights(w, dt); this.lasers(w);
-    this.vapour(dt, a); this.drop(dt); this.wet.update(dt, this.floor); for (const l of this.lids) { l.m.visible = this.level.seen.has(w.sp.room(l.x, l.y - 0.3, l.z)); l.m.matrix.copy(this.lidMatrix(l)); l.m.matrixWorldNeedsUpdate = true; } this.soak(w, dt); this.fx.update(dt, c, w.sp);
+    this.vapour(dt, a); this.drop(dt); this.wet.update(dt, this.floor); for (const l of this.lids) { l.m.visible = this.level.seen.has(w.sp.room(l.x, l.y - 0.3, l.z)); l.m.matrix.copy(this.lidMatrix(l)); l.m.matrixWorldNeedsUpdate = true; } this.soak(w, dt); this.smoke.update(w, c, w.t, (x, y, z) => { const r = w.sp.room(x, y, z); return r < 0 || this.level.seen.has(r); }, dt); this.fx.update(dt, c, w.sp);
     const first = this.scope < 0 && this.back3 <= 0.3; if (this.nv > 0.5) { // 투시경: 장면과 손을 따로 받아 증폭한다
       const n = (this.tubes ??= new Night()), z = this.gl.getDrawingBufferSize(new THREE.Vector2()); n.size(z.x, z.y); this.gl.setClearColor(0x000000, 1); this.gl.setRenderTarget(n.world); this.gl.clear(); this.gl.render(this.scene, c); this.gl.setRenderTarget(n.near); this.gl.setClearColor(0x000000, 0); this.gl.clear(); if (first) this.gl.render(this.view.scene, this.view.cam); n.finish(this.gl, c, this.gain, this.warm, this.glare, t); this.gl.setRenderTarget(null); this.gl.setClearColor(0x05070c, 1);
     } else { this.gl.clear(); this.gl.render(this.scene, c); this.gl.clearDepth(); if (first) this.gl.render(this.view.scene, this.view.cam); }
@@ -137,6 +141,9 @@ export class Stage {
   private mine: Actor | null = null;
   /** 내 손이 뻗는 곳 (3인칭에서 보인다) */ reaching: { L: THREE.Vector3 | null; R: THREE.Vector3 | null; l: number; r: number } | null = null;
   private pet: Bottle | null = null;
+  readonly smoke = new GasLayer(); private masks = new Map<number, { m: THREE.Mesh; mat: THREE.ShaderMaterial }>();
+  /** 얼굴에 쓴 방독면. */
+  private masked(a: Actor, m: Man): void { let q = this.masks.get(a.id); if (!a.masked) { if (q) q.m.visible = false; return; } if (!q) { const { m: g, mat } = this.gunMesh("c50"); this.scene.add(g); this.masks.set(a.id, (q = { m: g, mat })); } q.m.visible = m.mesh.visible && !(a === this.mine && this.back3 <= 0.3); for (const b of q.mat.uniforms.uB.value as THREE.Matrix4[]) b.copy(m.rig.mats[HEAD]); }
   /** 헬멧에 단 야간투시경. */
   private wear(w: World, a: Actor, m: Man, dt: number): void {
     const on = a.side === "cop" && a.helm && w.hasNvg && this.gunGeo.has("pvs31"); let q = this.goggles.get(a.id); if (!on) { if (q) q.m.visible = false; return; } if (!q) { const { m: g, mat } = this.gunMesh("pvs31"); this.scene.add(g); this.goggles.set(a.id, (q = { m: g, mat, k: a.nv ? 1 : 0 })); }
@@ -192,9 +199,9 @@ export class Stage {
       const r = this.level.seen, rm = w.roomOf(a), body = mine && !this.third && !!a.seat && a.seat.k > 0.6, vis = (rm >= 0 ? r.has(rm) : true) && (!mine || this.back3 > 0.3); m.mesh.visible = vis || body; m.mesh.userData.near = Math.hypot(x - this.cam.position.x, y + 1 - this.cam.position.y, z - this.cam.position.z) - 1; m.rig.sipping = mine && !!this.holding?.sip; { const lie = a.pose === "dead" || a.pose === "down", g = w.sp.ground(x, y - 0.2, z, 0.12); m.shade.visible = vis && g > -5; m.shade.position.set(x, g + 0.014, z); m.shade.rotation.y = a.rag ? Math.atan2(a.rag.p[12] - (a.rag.p[27] + a.rag.p[30]) / 2, a.rag.p[14] - (a.rag.p[29] + a.rag.p[32]) / 2) : a.yaw; m.shade.scale.set(lie ? 1.1 : 0.86, 1, lie ? 2.1 : a.pose === "kneel" || a.pose === "cuffed" || a.pose === "cower" ? 1.15 : 0.8); }
       if (m.gun !== id) { if (m.gmesh) { this.scene.remove(m.gmesh); m.gmesh = null; } m.gun = id; if (id && this.gunGeo.has(id)) { const q = this.gunMesh(id); m.gmesh = q.m; m.gmat = q.mat; this.scene.add(q.m); } }
       m.rig.mend = id === "cat"; m.rig.want = mine ? this.reaching : null; { const c = w.hold.k === "cuff" && w.hold.id === a.id ? w.hold.t / w.hold.need : w.actors.reduce((q, o) => (o.cuffer === a.id && o.hp > 0 ? Math.max(q, o.hands / 2) : q), 0); m.rig.bind = a.side === "sus" && a.pose !== "cuffed" ? (c > 0 ? c : damp(m.rig.bind, 0, 8, dt)) : 0; } m.rig.update(a, x, y, z, t, dt, m.gun === "cuffs" || m.gun === "cat" ? null : m.gun || null); if (w.haul?.id === a.id) { const q = w.me, dx = (q.px - q.x) * (1 - k), dy = (q.py - q.y) * (1 - k), dz = (q.pz - q.z) * (1 - k); for (const o of m.rig.mats) { o.elements[12] += dx; o.elements[13] += dy; o.elements[14] += dz; } } // 멘 몸은 카메라와 함께 흐른다
-      dress(m.mat.uniforms.uB.value as THREE.Matrix4[], m.rig.mats, { vest: a.vest, helmet: a.helm, main: (m.main = a.guns[0]?.id ?? m.main), bangs: mine ? w.bangsLeft : a.side === "cop" ? 2 : 0 }, body && !vis ? /spine|head|arm|fore|hand/ : undefined);
+      dress(m.mat.uniforms.uB.value as THREE.Matrix4[], m.rig.mats, { vest: a.vest, helmet: a.helm, main: (m.main = a.guns[0]?.id ?? m.main), bangs: mine ? w.thrown : a.side === "cop" ? 2 : 0 }, body && !vis ? /spine|head|arm|fore|hand/ : undefined);
       if (m.gmesh && m.gmat) { m.gmesh.visible = vis && (m.rig.gunOn || id === "cuffs" || id === "cat"); if (id === "cuffs") m.rig.wrists(m.rig.gun); else if (id === "cat") m.rig.band(m.rig.gun); const nm = this.gunGeo.get(id)?.names, off = g && id === g.id ? hidden(id, g.parts) : null; (m.gmat.uniforms.uB.value as THREE.Matrix4[]).forEach((q, i) => { q.copy(m.rig.gun); const b = nm?.[i] ?? ""; const inBox = /^(mag|s\d|r\d)$/.test(b); if (inBox && m.rig.out && m.rig.inHand) q.copy(m.rig.box); else if ((m.rig.out && inBox) || b === "shell" || off?.has(b) || (mine && this.holding && ((b === "open" && !this.holding.open) || (b === "cap" && this.holding.open && id === "drink_gatorace")))) q.makeScale(0, 0, 0); }); if (mine) { const H = this.holding, pet = !!H && id === "drink_gatorace"; if (pet && !this.pet) { this.pet = new Bottle(DRINKS.find((d) => d.id === "gatorace")!.liquid); this.scene.add(this.pet.root); } if (this.pet) { this.pet.root.visible = pet && m.gmesh.visible; if (pet) this.pet.set(m.rig.gun, new THREE.Vector3(-H!.slosh[0], 1, -H!.slosh[1]), H!.left, dt, H!.gulp, 0.2); } } } else if (mine && this.pet) this.pet.root.visible = false;
-      this.wear(w, a, m, dt); this.sling(a, m);
+      this.wear(w, a, m, dt); this.masked(a, m); this.sling(a, m);
     }
     this.step++;
   }

@@ -1,4 +1,5 @@
 // 용의자의 머리. 보거나 들은 것만 안다. 겁(press)이 배짱(nerve)을 넘으면 손을 들거나 달아난다.
+import { airOut } from "./gas";
 import { GUNS } from "./arms";
 import { parley, prey, seize, stepHostage } from "./hostage";
 import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./math";
@@ -81,6 +82,7 @@ export function stepSuspect(w: World, a: Actor): void {
     return;
   }
   if (a.stun > 0) { w.halt(a); a.aiming = false; b.react = Math.max(b.react, 0.5); b.err = 0.14; return; }
+  if (a.gas > 0.28 && a.grab < 0 && b.think <= 0.02 && (b.mode !== "flee" || !b.goal)) { const p = airOut(w, a); if (p) { b.mode = "flee"; b.goal = p; b.t = 7; a.nav.fail = false; b.seen = false; } } // 매운 방에서는 버티지 못하고 나온다
   b.t -= DT; b.think -= DT; b.react = Math.max(0, b.react - DT);
   if (b.think <= 0) { b.think = 0.1; look(w, a, b); }
   // 맞고 난 뒤: 버리고 항복하거나, 피하거나, 이를 악물고 싸운다
@@ -133,7 +135,7 @@ export function stepSuspect(w: World, a: Actor): void {
     if (knife) { if (b.react > 0) { w.halt(a); w.aimAt(a, w.chest(T)); return; } w.go(a, T, 3.8, 0.75); w.aimAt(a, w.chest(T), 8); if (dist2(a, T) < 1.05 && a.cool <= 0 && w.strike(a)) a.cool = 0.95; return; }
     if (b.think === 0.1) flank(w, a, T);
     if (a.reload > 0 && !b.goal && b.moved > 0.2) { b.moved = 0; cover(w, a, T, true); }
-    b.spray = 0; const off = w.aimAt(a, v3(T.x, T.y + w.eyeH(T) * 0.8, T.z), 5.5); b.err = damp(b.err, 0.033 + w.ease * 0.014 + a.arms * 0.03 + dist3(a, T) * 0.0014 + a.bloom + (w.power ? 0 : 0.02), 0.9, DT);
+    b.spray = 0; const off = w.aimAt(a, v3(T.x, T.y + w.eyeH(T) * 0.8, T.z), 5.5); b.err = damp(b.err, 0.033 + w.ease * 0.014 + a.arms * 0.03 + dist3(a, T) * 0.0014 + a.gas * 0.06 + a.bloom + (w.power ? 0 : 0.02), 0.9, DT);
     // 물러서거나 옆으로 비키며 쏜다
     if (b.goal) { if (w.go(a, b.goal, 1.9, 0.3, false) || a.nav.fail) b.goal = null; } else { w.halt(a); if (b.moved <= 0) { b.moved = w.rng.range(1.6, 3.4); cover(w, a, T); } b.moved -= DT; }
     if (b.press > b.nerve + 0.35 && w.rng.chance(DT * 0.7)) { if (w.rng.chance(0.5)) flee(w, a); else w.yieldTo(a); return; }
