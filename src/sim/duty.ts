@@ -1,4 +1,5 @@
 // 팀원에게 맡기는 일(문틈 확인, 쐐기, 수색, 섬광탄 던지기, 함정 풀기)과, 문의 함정, 가구에 숨은 사람.
+import { readClue } from "./clues";
 import { proofsLeft, takeProof } from "./deal";
 import { rise } from "./habits";
 import { damp, dist2, dist3, fwd, turnTo, v3, yawTo, type V3 } from "./math";
@@ -22,7 +23,7 @@ export function stepTraps(w: World): void {
     else { const n = -t.side * 0.55, ax = d.def.axis === "x"; w.bangs.push({ x: d.def.x + (ax ? 0 : -n), y: d.def.y + 1.1, z: d.def.z + (ax ? n : 0), vx: 0, vy: 0, vz: 0, fuse: 0.04, by: w.actors.findIndex((a) => a.side === "sus"), spin: 0, kind: "bang" }); d.trap = undefined; w.ev.push({ t: "ui", k: "note", text: "섬광 덫이 터졌다!" }); }
   }
 }
-export function spot(w: World, d: Door): void { if (!d.trap || d.trap.known) return; d.trap.known = true; w.ev.push({ t: "ui", k: "note", text: `문에 ${TRAP[d.trap.k]}가 걸려 있다. F를 길게 눌러 풀 수 있다` }); }
+export function spot(w: World, d: Door, quiet = false): void { if (!d.trap || d.trap.known) return; d.trap.known = true; if (!quiet) w.ev.push({ t: "ui", k: "note", text: `문에 ${TRAP[d.trap.k]}가 걸려 있다. F를 길게 눌러 풀 수 있다` }); }
 export function disarm(w: World, d: Door): boolean { if (!d.trap || d.trap.ring > 0) return false; d.trap = undefined; w.ev.push({ t: "door", door: d.i, how: "picked", p: v3(d.def.x, d.def.y + 1, d.def.z) }, { t: "ui", k: "order", text: "함정을 풀었다" }); return true; }
 /** 일당의 방문에 함정을 건다. 어려울수록 많다. */
 export function layTraps(w: World, doors: Door[], odds: number): void { for (const d of doors) if (w.rng.chance(odds)) d.trap = { k: w.rng.chance(0.6) ? "alarm" : "flash", side: d.inner || 1, known: false, ring: 0 }; }
@@ -65,10 +66,10 @@ export function stepChore(w: World, a: Actor, o: Chore, busy: boolean): void {
   }
   if (o.what === "bang") { const p = o.p!, e = w.eye(a), L = dist2(a, p); a.crouch = damp(a.crouch, 0, 5, DT); if (w.left.bang <= 0) return done("던질 게 없다."); if (L > 9 || !w.sp.clear(e, v3(p.x, p.y + 0.5, p.z))) { if (w.go(a, p, 3, 1.5)) o.work = 9; else return; } w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, p.x, p.z), DT * 8); if ((o.work += DT) < 0.55) return; w.left.bang--; const v = Math.min(9, 2.4 + L * 0.95), q = Math.max(0.3, L); w.say(a, "bang", true); w.toss(a, v3((p.x - a.x) / q, 0.12 - Math.max(0, L - 5) * 0.004, (p.z - a.z) / q), v); return done(); }
   // 수색: 방을 돌며 숨을 데를 뒤지고 증거를 챙긴다
-  if (!o.spots) { const R = w.map.def.rooms[o.room]; o.spots = []; w.map.def.props.forEach((q, i) => { if (!NESTS[q.m] || w.searched.has(i) || !R || Math.abs((q.y ?? 0) - a.y) > 0.6 || w.sp.room(q.x, a.y, q.z) !== o.room && !R.rects.some((r) => q.x > r[0] && q.x < r[2] && q.z > r[1] && q.z < r[3])) return; const n = nestAt(w, i, a.y); if (n) o.spots!.push({ ...n, prop: i } as V3); }); for (const p of w.deal?.proofs ?? []) if (p.state === "there" && p.room === o.room) { const n = w.nav.near(p.x, a.y, p.z, 9); if (n >= 0) o.spots.push(v3(w.nav.x[n], w.nav.y[n], w.nav.z[n])); } const l = w.nav.inRoom(o.room).filter((n) => Math.abs(w.nav.y[n] - a.y) < 0.6); for (let i = 1; i < 4 && l.length; i++) { const n = l[Math.floor((l.length * i) / 4)]; o.spots.push(v3(w.nav.x[n], w.nav.y[n], w.nav.z[n])); } }
+  if (!o.spots) { const R = w.map.def.rooms[o.room]; o.spots = []; w.map.def.props.forEach((q, i) => { if (!NESTS[q.m] || w.searched.has(i) || !R || Math.abs((q.y ?? 0) - a.y) > 0.6 || w.sp.room(q.x, a.y, q.z) !== o.room && !R.rects.some((r) => q.x > r[0] && q.x < r[2] && q.z > r[1] && q.z < r[3])) return; const n = nestAt(w, i, a.y); if (n) o.spots!.push({ ...n, prop: i } as V3); }); for (const p of w.deal?.proofs ?? []) if (p.state === "there" && p.room === o.room) { const n = w.nav.near(p.x, a.y, p.z, 9); if (n >= 0) o.spots.push(v3(w.nav.x[n], w.nav.y[n], w.nav.z[n])); } for (const c of w.clues) if (!c.read && c.room === o.room) { const n = w.nav.near(c.x, a.y, c.z, 7); if (n >= 0) o.spots.push(v3(w.nav.x[n], w.nav.y[n], w.nav.z[n])); } const l = w.nav.inRoom(o.room).filter((n) => Math.abs(w.nav.y[n] - a.y) < 0.6); for (let i = 1; i < 4 && l.length; i++) { const n = l[Math.floor((l.length * i) / 4)]; o.spots.push(v3(w.nav.x[n], w.nav.y[n], w.nav.z[n])); } }
   const s = o.spots[0] as (V3 & { prop?: number }) | undefined; a.crouch = damp(a.crouch, 0, 5, DT); if (!s) { const left = proofsLeft(w); return done(o.p ? `${w.roomName(o.room)} 수색 끝. 찾은 것이 있다.${left ? "" : " 증거는 다 모았다."}` : `${w.roomName(o.room)} 수색 끝. 더 없다.`); }
   if (o.work <= 0 && !w.go(a, s, 2.4, 0.4) && !a.nav.fail) return; a.nav.fail = false; w.halt(a); o.work += DT; if (s.prop !== undefined) { const q = w.map.def.props[s.prop]; a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, q.x, q.z), DT * 7); } if (o.work < (s.prop !== undefined ? 1.1 : 0.7)) return; o.work = 0; o.spots.shift(); o.t = 0;
-  if (s.prop !== undefined && rummage(w, s.prop)) o.p = s; w.deal?.proofs.forEach((p, i) => { if (p.state === "there" && dist3(a, p) < 2.3) { takeProof(w, i); o.p = s; } });
+  if (s.prop !== undefined && rummage(w, s.prop)) o.p = s; w.clues.forEach((c, i) => { if (!c.read && c.room === o.room && dist3(a, c) < 2.3) { readClue(w, i); o.p = s; } }); w.deal?.proofs.forEach((p, i) => { if (p.state === "there" && dist3(a, p) < 2.3) { takeProof(w, i); o.p = s; } });
 }
 function nestAt(w: World, i: number, y: number): V3 | null { const q = w.map.def.props[i], f = fwd([Math.PI, -Math.PI / 2, 0, Math.PI / 2][q.turn ?? 0]), n = w.nav.near(q.x + f.x * 0.75, y, q.z + f.z * 0.75, 8); return n < 0 ? null : v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]); }
 function tell(w: World, a: Actor, text: string): void { a.talkT = w.t; w.ev.push({ t: "say", id: a.id, text, loud: true }); }

@@ -1,0 +1,12 @@
+// 브리핑에 넣을 현장 사진과 얼굴 사진을 빌드한 게임에서 찍는다: node tools/photos.mjs   결과 src/assets/brief/*.jpg (맵이나 사람 모델을 크게 고쳤을 때 다시)
+import { mkdirSync } from "node:fs"; import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright"), out = "src/assets/brief"; mkdirSync(out, { recursive: true });
+const SITE = {
+  house: [["front", 14.5, 2.4, 21.5, 0.25, 0.04], ["back", 4.5, 3.4, -9.5, 3.5, -0.08], ["yard", -8.5, 2.6, 17.5, -0.95, 0.03]],
+  motel: [["front", 25.5, 3.2, 30, 0.72, 0.1], ["lobby", 7.2, 1.9, 10.9, -1.05, -0.12], ["roof", 0.4, 13.2, 12.4, -0.85, -0.3]],
+}, FACE = ["sus_hood", "sus_jacket", "sus_heavy", "sus_dealer", "sus_tank", "sus_track", "civ_woman", "civ_man", "civ_elder", "civ_man_b"];
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), only = process.argv[2];
+const open = async (map, W, H) => { const p = await b.newPage({ viewport: { width: W, height: H } }); await p.goto(`file://${process.cwd()}/dist/index.html?test&map=${map}&look=${map === "hq" ? 2 : 1}`); await p.waitForFunction(() => window.bb && !window.bb.busy, null, { timeout: 90000 }); await p.addStyleTag({ content: "#hud{display:none!important}" }); return p; };
+const site = async (map) => { const p = await open(map, 640, 400); for (const [n, x, y, z, yaw, pitch] of SITE[map]) { await p.evaluate(({ x, y, z, yaw, pitch }) => { const { bb } = window, w = bb.w, a = w.me; for (const q of w.actors) if (q !== a) { q.x = q.px = -80; q.gone = true; } bb.stage.view.scene.visible = false; bb.stage.fov = 62; a.torch = false; Object.assign(a, { x, px: x, y: y - 1.6, py: y - 1.6, z, pz: z, yaw, pitch, kickY: 0, kickP: 0 }); bb.inp.yaw = yaw; bb.inp.pitch = pitch; bb.stage.eyeSet = false; for (let i = 0; i < 6; i++) bb.draw(0.1); }, { x, y, z, yaw, pitch }); await p.screenshot({ path: `${out}/${map}_${n}.jpg`, type: "jpeg", quality: 60 }); } await p.close(); };
+const face = async () => { const p = await open("hq", 144, 168); for (const n of FACE) { await p.evaluate((n) => window.bb.stage.studio(n, Math.PI / 2 - 0.3, 0.03, 4.6, {}, [0, 0.79, 0]), n); await p.screenshot({ path: `${out}/${n}.jpg`, type: "jpeg", quality: 72 }); } await p.close(); };
+await Promise.all([!only || only === "house" ? site("house") : 0, !only || only === "motel" ? site("motel") : 0, !only || only === "face" ? face() : 0]); await b.close();

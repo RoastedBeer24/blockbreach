@@ -10,7 +10,7 @@ import { DT, type Actor, type World } from "./world";
 
 export interface Proof { k: "crate" | "ledger"; x: number; y: number; z: number; turn: number; room: number; state: "there" | "held" | "got" | "lost"; by: number }
 export interface Stay { g: Guest; who: "gang" | "guest" | "none" }
-export interface Deal { stays: Stay[]; /** 숙박부를 보았다 */ known: boolean; proofs: Proof[]; /** 일당이 열고 다니는 문 */ keys: Set<number>; /** 달아난 수 */ gone: number; /** 들린 큰 소리 */ loud: number; loudT: number }
+export interface Deal { stays: Stay[]; /** 숙박부를 보았다 */ known: boolean; /** 단서로 알게 된 방 */ hint: Set<string>; proofs: Proof[]; /** 일당이 열고 다니는 문 */ keys: Set<number>; /** 달아난 수 */ gone: number; /** 들린 큰 소리 */ loud: number; loudT: number }
 /** 소리를 듣고 하려는 일. */
 export interface Job { k: "burn" | "run" | "join"; to: V3; t: number; stage: number; wait: number }
 
@@ -20,7 +20,7 @@ const onBed = (g: Guest): { x: number; z: number; turn: number } => { const [x, 
 /** 사람과 증거를 놓는다. */
 export function castDeal(w: World): void {
   const R = w.rng, D = w.map.def, order = R.shuffle([...GUESTS]), pair = R.chance(0.5) ? ["201", "202"] : ["304", "305"], n = R.int(3, 4), gang = [...GUESTS.filter((g) => pair.includes(g.no)), ...order.filter((g) => !pair.includes(g.no) && g.y > 0)].slice(0, n), rest = order.filter((g) => !gang.includes(g)), stay = rest.slice(0, 3);
-  const deal: Deal = (w.deal = { stays: GUESTS.map((g) => ({ g, who: gang.includes(g) ? "gang" : stay.includes(g) ? "guest" : "none" })), known: false, proofs: [], keys: new Set(), gone: 0, loud: 0, loudT: -9 });
+  const deal: Deal = (w.deal = { stays: GUESTS.map((g) => ({ g, who: gang.includes(g) ? "gang" : stay.includes(g) ? "guest" : "none" })), known: false, hint: new Set(), proofs: [], keys: new Set(), gone: 0, loud: 0, loudT: -9 });
   // 잠긴 방: 일당은 대개, 손님은 자주, 빈방은 가끔
   for (const s of deal.stays) { w.sp.doors[s.g.door].locked = R.chance(s.who === "gang" ? 0.8 : s.who === "guest" ? 0.6 : 0.3); if (s.who === "gang") { deal.keys.add(s.g.door); deal.keys.add(s.g.door + 1); } }
   w.sp.doors.forEach((d) => { if (/옆문|뒷문|사잇문/.test(d.def.name ?? "")) deal.keys.add(d.i); });
@@ -33,9 +33,9 @@ export function castDeal(w: World): void {
   }
   layTraps(w, deal.stays.filter((s) => s.who === "gang").map((s) => w.sp.doors[s.g.door]), 0.3 + (1 - w.ease) * 0.35);
   // 손님과 직원
-  const who = R.shuffle(["civ_woman", "civ_woman_b", "civ_man", "civ_man_b", "civ_elder"]), clerk = R.pick(D.civ.filter((s) => s.room === "lobby" || s.room === "office")), civ: Spot[] = [clerk, ...stay.map((g) => R.pick(D.civ.filter((s) => s.room === `r${g.no}` || s.room === `b${g.no}`)))], m = R.int(4, 6);
+  const who = R.shuffle(["civ_woman", "civ_woman_b", "civ_man", "civ_elder"]), clerk = R.pick(D.civ.filter((s) => s.room === "lobby" || s.room === "office")), civ: Spot[] = [clerk, ...stay.map((g) => R.pick(D.civ.filter((s) => s.room === `r${g.no}` || s.room === `b${g.no}`)))], m = R.int(4, 6);
   if (m > 4) civ.push(R.pick(D.civ.filter((s) => s.room === `r${stay[0].no}` && !civ.includes(s)))); if (m > 5) civ.push(R.pick(D.civ.filter((s) => s.room === "laundry")));
-  civ.forEach((s, i) => { const a = w.add({ side: "civ", model: i ? who[(i - 1) % who.length] : R.pick(["civ_man_b", "civ_woman_b"]), name: i ? "투숙객" : "야간 직원", x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) }); a.pose = i && R.chance(0.35) ? "cower" : "stand"; a.torch = false; });
+  civ.forEach((s, i) => { const a = w.add({ side: "civ", model: i ? who[(i - 1) % who.length] : "civ_man_b", name: i ? "투숙객" : "야간 직원", x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) }); a.pose = i && R.chance(0.35) ? "cower" : "stand"; a.torch = false; });
   // 때로는 투숙객 하나가 일당의 방에 붙들려 있다: 권총을 든 하나가 인질로 삼으려 든다
   if (R.chance(T.hostage)) { const l = w.actors.filter((a) => a.brain && !a.gone && GUNS[a.guns[0]!.id].pistol && gang.some((g) => g.room === w.roomOf(a))), c = w.actors.filter((a) => a.side === "civ" && a.name === "투숙객").pop(); if (l.length && c) { const a = R.pick(l), s = D.civ.find((q) => q.room === D.rooms[w.roomOf(a)].id && !w.actors.some((o) => dist3(o, q) < 0.8)); if (s) { Object.assign(c, { x: s.x, y: s.y, z: s.z, px: s.x, py: s.y, pz: s.z, pose: "cower" }); const b = a.brain!; b.taker = true; b.rover = false; b.nerve = R.range(0.3, 0.75); } } }
   // 투숙객인 척 웅크린 일당: 등을 돌리면 권총을 꺼낸다
