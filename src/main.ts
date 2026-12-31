@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { loadFx } from "./render/fx";
 import { modelMaterial, shared } from "./render/material";
 import { geometry, loadModel, textureOf } from "./render/models";
+import { Pace } from "./render/pace";
 import { Stage } from "./render/stage";
 import { Rig } from "./render/pose";
 import { dress, goggle } from "./render/wear";
@@ -34,16 +35,16 @@ const screens = new Screens({ resume: () => resume(), mission: () => void start(
 let act: Act = { k: "none", t: 0 }, actLen = 1, actEnd: (() => void) | null = null;
 /** 총을 내리고 손으로 하는 일. 끝나면 end를 부른다. */
 function doing(k: Act["k"], len: number, end: (() => void) | null = null): void { if (k === "scope" || k === "wedge" || k === "bin" || k === "reach") w.me.reload = 0; act = { k, t: 0 }; actLen = len; actEnd = end; }
-let slow = 0, scale = 1, acc = 0, frames = 0, ft = 0;
-function quality(): void { scale = settings.quality === "low" ? 0.6 : 1; stage.setScale(scale); }
-function pace(dt: number): void { frames++; ft += dt; if (ft < 0.5) return; const fps = frames / ft; if (settings.fps) hud.fps = `${Math.round(fps)} fps · ${Math.round(scale * 100)}%`; else hud.fps = ""; if (settings.quality === "auto" && !TEST) { slow = fps < 50 ? slow + 1 : fps > 57 ? Math.max(0, slow - 1) : slow; if (slow >= 4 && scale > 0.55) { scale = Math.max(0.55, scale - 0.15); stage.setScale(scale); slow = 0; } } frames = 0; ft = 0; }
+const auto = new Pace(); let scale = 1, acc = 0, frames = 0, ft = 0;
+function quality(): void { scale = settings.quality === "low" ? 0.6 : settings.quality === "auto" ? auto.scale : 1; stage.setScale(scale); }
+function pace(dt: number): void { frames++; ft += dt; if (ft < 0.5) return; const fps = frames / ft; if (settings.fps) hud.fps = `${Math.round(fps)} fps · ${Math.round(scale * 100)}%`; else hud.fps = ""; if (settings.quality === "auto" && !TEST) { const k = auto.tick(fps); if (k !== scale) stage.setScale((scale = k)); } frames = 0; ft = 0; }
 
 async function start(id: string): Promise<void> {
   busy = true; keep(); if (document.pointerLockElement) document.exitPointerLock(); hud.reset(); hud.el.className = "off";
   const step = screens.loading(id === "hq" ? "본부로 가는 중" : "현장으로 가는 중"); await new Promise((r) => setTimeout(r, 30));
   w = new World(id, { ...kit }, TEST ? +(query.get("seed") ?? 1) : (Date.now() ^ (Math.random() * 1e9)) >>> 0); step(0.15);
   await stage.load(w, (k) => step(0.15 + k * 0.7)); if (!started) { await stage.view.load(); await loadFx((k) => step(0.85 + k * 0.12)); await shots(); } step(1);
-  inp = { ...IDLE, yaw: w.me.yaw, pitch: 0 }; slot = 0; toss = -1; crouch = false; carry = null; if (stage.canteen) stage.canteen.onSound = (k, p) => snd.small(k as "ui", { p: { x: p.x, y: p.y, z: p.z }, far: 6 }); act = { k: "none", t: 0 }; grabbing = null; binning = null; stage.reaching = null; if (stage.canteen) stage.canteen.taking = false; worn = JSON.stringify(kit); endT = 0; stage.scope = -1; press = null; keys.clear(); acc = 0; busy = false; hud.el.className = "";
+  inp = { ...IDLE, yaw: w.me.yaw, pitch: 0 }; slot = 0; toss = -1; crouch = false; carry = null; if (stage.canteen) stage.canteen.onSound = (k, p) => snd.small(k as "ui", { p: { x: p.x, y: p.y, z: p.z }, far: 6 }); act = { k: "none", t: 0 }; grabbing = null; binning = null; stage.reaching = null; if (stage.canteen) stage.canteen.taking = false; worn = JSON.stringify(kit); endT = 0; stage.scope = -1; press = null; keys.clear(); acc = 0; auto.fresh(); busy = false; hud.el.className = "";
   if (!started && !TEST) { started = true; screens.title(); } else { started = true; if (TEST) screens.close(); else resume(false); }
 }
 /** 장비 창에 쓸 총의 사진. 고른 부품이 그대로 보인다. */

@@ -7,7 +7,7 @@ export const SPOTS = 6, FLASHES = 4;
 export const shared = {
   uWarm: { value: new THREE.Color(1.0, 0.8, 0.56) }, uCool: { value: new THREE.Color(0.82, 0.93, 1.0) }, uSky: { value: new THREE.Color(0.34, 0.47, 0.78) }, uPower: { value: 1 }, uExpo: { value: 1.25 },
   uSpotP: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, -99, 0, 0)) }, uSpotD: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, -1, 0, 0.9)) }, uSpotC: { value: Array.from({ length: SPOTS }, () => new THREE.Color(0, 0, 0)) },
-  uFlashP: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4(0, -99, 0, 0.01)) }, uFlashC: { value: Array.from({ length: FLASHES }, () => new THREE.Color(0, 0, 0)) },
+  /** 켜진 불빛의 수 */ uSpotN: { value: 0 }, uFlashN: { value: 0 }, uFlashP: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4(0, -99, 0, 0.01)) }, uFlashC: { value: Array.from({ length: FLASHES }, () => new THREE.Color(0, 0, 0)) },
   tVol: { value: null as THREE.Data3DTexture | null }, uVolO: { value: new THREE.Vector3() }, uVolS: { value: new THREE.Vector3(1, 1, 1) }, uFog: { value: new THREE.Vector4(0.02, 0.032, 0.06, 0.012) },
   /** 불을 끈 곳 (x0, z0, x1, z1)과 어두운 정도 */ uDim: { value: new THREE.Vector4(0, 0, 0, 0) }, uDimK: { value: 0 }, /** 야간투시경: 켜짐, 증폭, 잡티의 때 */ uNv: { value: new THREE.Vector3(0, 1, 0) },
 };
@@ -27,19 +27,20 @@ const LIGHT = /* glsl */ `
   uniform vec3 uWarm, uCool, uSky, uVolO, uVolS; uniform float uPower, uExpo; uniform vec4 uFog, uDim; uniform float uDimK; uniform vec3 uNv;
   float lamps(vec3 p) { return 1.0 - 0.985 * uDimK * step(uDim.x, p.x) * step(p.x, uDim.z) * step(uDim.y, p.z) * step(p.z, uDim.w); }
   uniform vec4 uSpotP[${SPOTS}], uSpotD[${SPOTS}], uFlashP[${FLASHES}]; uniform vec3 uSpotC[${SPOTS}], uFlashC[${FLASHES}];
-  uniform mediump sampler3D tVol;
+  uniform int uSpotN, uFlashN; uniform mediump sampler3D tVol;
   vec3 baked(vec3 s) { vec3 l = s * s * ${PEAK.toFixed(2)}; return l.r * uWarm * uPower + l.g * uCool + l.b * uSky; }
   vec3 volume(vec3 p) { vec3 q = (p - uVolO) * uVolS; return baked(texture(tVol, clamp(q.xzy, 0.002, 0.998)).rgb) * lamps(p); }
   vec3 live(vec3 p, vec3 n) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < ${SPOTS}; i++) {
-      if (uSpotP[i].w <= 0.0) continue;
-      vec3 v = p - uSpotP[i].xyz; float d = length(v); if (d > uSpotP[i].w) continue; v /= d;
-      float c = dot(v, uSpotD[i].xyz), e = uSpotD[i].w, k = smoothstep(e, mix(e, 1.0, 0.55), c) * 0.75 + smoothstep(mix(e, 1.0, 0.62), 1.0, c) * 0.85;
+      if (i >= uSpotN) break;
+      vec3 v = p - uSpotP[i].xyz; float q = dot(v, uSpotD[i].xyz), s = dot(v, v), e = uSpotD[i].w; if (q <= 0.0 || s > uSpotP[i].w * uSpotP[i].w || q * q <= e * e * s) continue; // 뿔 밖은 제곱근을 구하기 전에 거른다
+      float d = sqrt(s), c = q / d, k; v /= d; k = smoothstep(e, mix(e, 1.0, 0.55), c) * 0.75 + smoothstep(mix(e, 1.0, 0.62), 1.0, c) * 0.85;
       sum += uSpotC[i] * k * (0.25 + 0.75 * max(0.0, -dot(v, n))) / (1.0 + d * d * 0.055) * smoothstep(uSpotP[i].w, uSpotP[i].w - 0.5, d);
     }
     for (int i = 0; i < ${FLASHES}; i++) {
-      vec3 v = uFlashP[i].xyz - p; float d = length(v), r = uFlashP[i].w; if (d > r) continue;
+      if (i >= uFlashN) break;
+      vec3 v = uFlashP[i].xyz - p; float r = uFlashP[i].w, s = dot(v, v); if (s > r * r) continue; float d = sqrt(s);
       float a = 1.0 - d / r; sum += uFlashC[i] * a * a * (0.35 + 0.65 * max(0.0, dot(v / max(d, 0.001), n)));
     }
     return sum;
@@ -63,7 +64,7 @@ export const shellMaterial = (arr: THREE.DataArrayTexture, light: THREE.Texture)
       // 줄눈과 결의 골을 빛이 타고 넘는다: 이웃한 점의 밝기 차이로 면을 살짝 기울인다
       float e = 1.0 / 256.0, h0 = dot(tx.rgb, vec3(0.33)), hu = dot(texture(tMap, vec3(vUv + vec2(e, 0.0), vLayer)).rgb, vec3(0.33)) - h0, hv = dot(texture(tMap, vec3(vUv + vec2(0.0, e), vLayer)).rgb, vec3(0.33)) - h0; vec3 U = abs(vN.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), W = abs(vN.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); n = normalize(vN - (U * hu + W * hv) * 1.5 * smoothstep(9.0, 2.0, vD));
       vec3 l = baked(texture2D(tLight, vLm).rgb) * lamps(vP) * (vN.y < -0.5 ? 1.25 : 1.0) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n), c = a * (l + dyn);
-      if (gl > 0.02 && vD < 14.0) { vec3 V = normalize(cameraPosition - vP), R = reflect(-V, n); float F = 0.04 + 0.7 * pow(1.0 - max(dot(V, n), 0.0), 4.0); vec3 env = volume(vP + vN * 0.25 + R * 0.9); c += env * F * gl * (0.5 + 0.9 * smoothstep(0.1, 0.9, abs(R.y))); for (int i = 0; i < ${SPOTS}; i++) { if (uSpotP[i].w <= 0.0) continue; vec3 L = uSpotP[i].xyz - vP; float q = length(L); if (q > uSpotP[i].w) continue; L /= q; c += uSpotC[i] * smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)) * pow(max(dot(R, L), 0.0), 40.0) * gl * 0.35 / (1.0 + q * 0.25); } }
+      if (gl > 0.02 && vD < 14.0) { vec3 V = normalize(cameraPosition - vP), R = reflect(-V, n); float F = 0.04 + 0.7 * pow(1.0 - max(dot(V, n), 0.0), 4.0); vec3 env = volume(vP + vN * 0.25 + R * 0.9); c += env * F * gl * (0.5 + 0.9 * smoothstep(0.1, 0.9, abs(R.y))); for (int i = 0; i < ${SPOTS}; i++) { if (i >= uSpotN) break; vec3 L = uSpotP[i].xyz - vP; float q = length(L); if (q > uSpotP[i].w) continue; L /= q; if (-dot(L, uSpotD[i].xyz) <= uSpotD[i].w) continue; c += uSpotC[i] * smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)) * pow(max(dot(R, L), 0.0), 40.0) * gl * 0.35 / (1.0 + q * 0.25); } }
       gl_FragColor = vec4(finish(c, vD), 1.0); }`,
 });
 /** 윤기: 천장의 등과 벽을 흉내 낸 둘레를 되비춘다. 총을 돌리면 빛줄기가 면을 따라 흐른다. */
@@ -90,7 +91,7 @@ export function modelMaterial(map: THREE.Texture, bones: number, o: { rim?: numb
         ${o.door ? `if (!gl_FrontFacing) n = -n; { float h = texture2D(tHurt, vB.xy / uDoor).r; if (h > 0.8) discard; float g = fract(sin(dot(floor(vB.xy * vec2(260.0, 60.0)), vec2(12.9, 78.2))) * 43758.5); if (!gl_FrontFacing) { a = uRaw * (0.35 + 0.3 * g); tex.a = 1.0; } else if (h > 0.3) { a = uRaw * (0.7 + 0.6 * g); tex.a = 1.0; } }` : ""}
         ${o.blood ? `for (int i = 0; i < 6; i++) { if (uW[i].w <= 0.0) continue; vec3 q = vB - uW[i].xyz; float wv = sin(vB.x * 61.0 + float(i) * 2.0) * sin(vB.y * 47.0 + 1.3) * sin(vB.z * 53.0 + 0.7), fine = sin(vB.x * 171.0) * sin(vB.y * 143.0 + float(i)), run = q.y < 0.0 ? 0.42 + 0.3 * abs(sin(vB.x * 88.0 + vB.z * 70.0)) : 1.0, d = length(q * vec3(1.0, run, 1.0)) + wv * 0.016 + fine * 0.004, w = uW[i].w, k = smoothstep(w, w * 0.72, d); if (k > 0.0) { a = mix(a, mix(a * vec3(0.55, 0.04, 0.035) + vec3(0.05, 0.0, 0.0), vec3(0.075, 0.002, 0.003), smoothstep(w * 0.9, w * 0.35, d)), k * 0.95); tex.a = mix(tex.a, 0.885, k * smoothstep(w * 0.9, w * 0.3, d)); } }` : ""}
         ${o.glow ? "vec3 l = volume(vP + n * 0.3); float e = smoothstep(0.80, 0.95, min(a.r, a.g)); vec3 q = a * (l + live(vP, n)) ; gl_FragColor = vec4(finish(mix(q, a * 1.9, e * uTint.a * lamps(vP)), vD), 1.0);" : `
-        ${o.view ? `vec3 l = volume(uAt) * (0.92 + 0.34 * n.y - 0.16 * n.x) + vec3(0.03, 0.034, 0.042); vec3 dyn = vec3(0.0); for (int i = 0; i < ${FLASHES}; i++) { float d = length(uFlashP[i].xyz - uAt), r = uFlashP[i].w; if (d < r) { float k = 1.0 - d / r; dyn += uFlashC[i] * k * k * 0.3; } }` : `vec3 l = volume(vP + n * 0.3) * (0.95 + 0.2 * n.y + 0.07 * n.x - 0.05 * n.z) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n);`}
+        ${o.view ? `vec3 l = volume(uAt) * (0.92 + 0.34 * n.y - 0.16 * n.x) + vec3(0.03, 0.034, 0.042); vec3 dyn = vec3(0.0); for (int i = 0; i < ${FLASHES}; i++) { if (i >= uFlashN) break; float d = length(uFlashP[i].xyz - uAt), r = uFlashP[i].w; if (d < r) { float k = 1.0 - d / r; dyn += uFlashC[i] * k * k * 0.3; } }` : `vec3 l = volume(vP + n * 0.3) * (0.95 + 0.2 * n.y + 0.07 * n.x - 0.05 * n.z) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n);`}
         vec3 c = a * (l + dyn);
         float r = pow(1.0 - max(0.0, dot(n, normalize(vE))), 2.5); c += r * uRim * (l * 0.55 + vec3(0.025, 0.03, 0.04));
         ${o.view || o.shine ? GLOSS(!!o.view) : ''}
@@ -128,7 +129,7 @@ export function glassMaterial(size: [number, number], seed: number): THREE.Shade
         // 밝은 쪽에서 어두운 쪽을 보면 거울에 가까워진다
         float mirror = clamp(F * 1.5 + 0.16 * smoothstep(0.0, 0.5, lum - far), 0.0, 0.8);
         float wall = floor((R.y * 3.0 + 0.4 * R.x) * 3.0) / 3.0; vec3 refl = room * (0.42 + 0.34 * smoothstep(-0.6, 1.2, wall)) + uSky * 0.03;
-        vec3 glare = vec3(0.0); for (int i = 0; i < ${SPOTS}; i++) { if (uSpotP[i].w <= 0.0) continue; vec3 L = uSpotP[i].xyz - vP; float d = length(L); L /= d; if (dot(L, N) < 0.0 || d > uSpotP[i].w) continue; float on = smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)); glare += uSpotC[i] * on * (pow(max(dot(R, L), 0.0), 260.0) * 2.6 + pow(max(dot(R, L), 0.0), 26.0) * 0.16) / (1.0 + d * 0.12); }
+        vec3 glare = vec3(0.0); for (int i = 0; i < ${SPOTS}; i++) { if (i >= uSpotN) break; vec3 L = uSpotP[i].xyz - vP; float d = length(L); L /= d; if (dot(L, N) < 0.0 || d > uSpotP[i].w) continue; float on = smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)); glare += uSpotC[i] * on * (pow(max(dot(R, L), 0.0), 260.0) * 2.6 + pow(max(dot(R, L), 0.0), 26.0) * 0.16) / (1.0 + d * 0.12); }
         // 닦다 만 얼룩과 모서리의 먼지
         vec2 e = min(g, uSize - g); float dirt = smoothstep(0.09, 0.0, min(e.x, e.y)) * 0.1 + step(0.82, h1(floor(g.x * 9.0 + g.y * 5.0) + 40.0)) * 0.025;
         vec3 lit = room * 0.6 + live(vP, N) * 0.8; vec3 c = refl * mirror + glare + lit * (crack * 0.95 + frost * 0.8 + dirt) + vec3(0.02, 0.045, 0.05) * 0.4;

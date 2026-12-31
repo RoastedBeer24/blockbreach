@@ -18,7 +18,9 @@ const GLOW = /^(ceiling_lamp|tube_lamp|lamp_wall|street_lamp|floor_lamp|nightsta
 
 /** 문 하나의 상한 그림. 5밀리미터에 한 점. */
 const DW = 192, DH = 416;
-interface Chunk { room: number; meshes: THREE.Object3D[] }
+interface Chunk { room: number; meshes: THREE.Object3D[]; /** 방의 둘레와 벽 */ box?: THREE.Box3; wall?: THREE.Object3D }
+/** 불투명한 것을 가까운 것부터 그리는 차례. 가려진 점은 셰이더를 돌리지 않는다. near는 카메라에서의 거리이고, 없으면(문, 손에 든 것) 먼저 그린다. */
+export const nearFirst = (a: { renderOrder: number; object: THREE.Object3D; material: THREE.Material; id: number }, b: typeof a): number => a.renderOrder - b.renderOrder || (a.object.userData.near ?? 0) - (b.object.userData.near ?? 0) || a.material.id - b.material.id || a.id - b.id;
 export class Level {
   readonly root = new THREE.Group();
   private chunks: Chunk[] = [];
@@ -62,20 +64,22 @@ export class Level {
         for (let b = 0; b < B.length - 1; b++) for (let a = 0; a < A.length - 1; a++) { const v = o + b * A.length + a, w = v + A.length; if (flip) idx.push(v, v + 1, w + 1, v, w + 1, w); else idx.push(v, w + 1, v + 1, v, w, w + 1); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("lm", new THREE.Float32BufferAttribute(lm, 2)); g.setAttribute("layer", new THREE.Float32BufferAttribute(lay, 1)); g.setIndex(idx); this.tris += idx.length / 3;
-      this.put(room, new THREE.Mesh(g, mat));
+      const m = new THREE.Mesh(g, mat); this.put(room, m); if (room >= 0) { g.computeBoundingBox(); Object.assign(this.chunk(room), { box: g.boundingBox, wall: m }); }
     }
   }
   /** 소품을 그림 한 장과 방마다의 도형으로 합친다. */
   private async props(): Promise<void> {
     const list = this.map.def.props, names = [...new Set(list.map((p) => p.m))], ms = new Map<string, Model>(); await Promise.all(names.map(async (n) => void ms.set(n, await loadModel(n))));
-    const at = new Map<string, [number, number]>(), S = 2048; let x = 0, y = 0, h = 0;
-    for (const m of [...ms.values()].sort((a, b) => b.img.height - a.img.height)) { if (x + m.img.width > S) (x = 0), (y += h), (h = 0); at.set(m.name, [x, y]); x += m.img.width; h = Math.max(h, m.img.height); }
-    let H = 256; while (H < y + h) H *= 2;
-    const px = new Uint8Array(S * H * 4); for (const m of ms.values()) { const d = pixels(m.img), [X, Y] = at.get(m.name)!; for (let r = 0; r < d.height; r++) px.set(d.data.subarray(r * d.width * 4, (r + 1) * d.width * 4), ((Y + r) * S + X) * 4); }
-    const map = crispTexture(S, H, px), solid = modelMaterial(map, 0, { shine: true }), lampIn = modelMaterial(map, 0, { glow: true }), lampOut = modelMaterial(map, 0, { glow: true }); lampOut.uniforms.uTint.value.w = 1; this.glow = [lampIn];
-    const by = new Map<string, PropDef[]>(); for (const p of list) { const r = this.roomOfProp(p), k = `${r}|${GLOW.test(p.m) ? 1 : 0}`, l = by.get(k); if (l) l.push(p); else by.set(k, [p]); }
+    // 그림은 2048x4096까지 한 장에 담고, 넘치면 다음 장으로 넘긴다. 높이는 쓴 만큼만 잡는다 (두 번 줄이므로 4의 배수)
+    const at = new Map<string, [number, number, number]>(), S = 2048, tall: number[] = []; let x = 0, y = 0, h = 0, page = 0;
+    for (const m of [...ms.values()].sort((a, b) => b.img.height - a.img.height)) { if (x + m.img.width > S) (x = 0), (y += h), (h = 0); if (y + m.img.height > 4096) (x = y = h = 0), page++; at.set(m.name, [x, y, page]); x += m.img.width; h = Math.max(h, m.img.height); tall[page] = Math.ceil((y + h) / 4) * 4; }
+    const sheets = tall.map((H, n) => {
+      const map = crispTexture(S, H, () => { const px = new Uint8Array(S * H * 4); for (const m of ms.values()) { const [X, Y, P] = at.get(m.name)!; if (P !== n) continue; const d = pixels(m.img); for (let r = 0; r < d.height; r++) px.set(d.data.subarray(r * d.width * 4, (r + 1) * d.width * 4), ((Y + r) * S + X) * 4); } return px; });
+      const lampOut = modelMaterial(map, 0, { glow: true }); lampOut.uniforms.uTint.value.w = 1; return { H, solid: modelMaterial(map, 0, { shine: true }), lampIn: modelMaterial(map, 0, { glow: true }), lampOut };
+    }); this.glow = sheets.map((q) => q.lampIn);
+    const by = new Map<string, PropDef[]>(); for (const p of list) { const r = this.roomOfProp(p), k = `${r}|${GLOW.test(p.m) ? 1 : 0}|${at.get(p.m)![2]}`, l = by.get(k); if (l) l.push(p); else by.set(k, [p]); }
     for (const [k, l] of by) {
-      const [room, lit] = k.split("|").map(Number); let nv = 0, ni = 0; for (const p of l) { const m = ms.get(p.m)!; nv += m.pos.length / 3; ni += m.idx.length; }
+      const [room, lit, n] = k.split("|").map(Number), { H, solid, lampIn, lampOut } = sheets[n]; let nv = 0, ni = 0; for (const p of l) { const m = ms.get(p.m)!; nv += m.pos.length / 3; ni += m.idx.length; }
       const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni); let o = 0, q = 0;
       for (const p of l) {
         const m = ms.get(p.m)!, [X, Y] = at.get(p.m)!, a = ((p.turn ?? 0) * Math.PI) / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), n = m.pos.length / 3;
@@ -111,12 +115,12 @@ export class Level {
     const g: THREE.BufferGeometry[] = [], bar = (w: MapDef["windows"][0], a0: number, a1: number, y0: number, y1: number, d: number) => { const b = new THREE.BoxGeometry(w.axis === "x" ? a1 - a0 : d, y1 - y0, w.axis === "x" ? d : a1 - a0); b.translate(w.x + (w.axis === "x" ? (a0 + a1) / 2 : 0), (y0 + y1) / 2, w.z + (w.axis === "z" ? (a0 + a1) / 2 : 0)); g.push(b); };
     for (const w of this.map.def.windows) { const h = w.w / 2, y0 = w.y + w.sill, y1 = y0 + w.h, F = FRAME; bar(w, -h, h, y0, y0 + F, 0.07); bar(w, -h, h, y1 - F, y1, 0.07); bar(w, -h, -h + F, y0 + F, y1 - F, 0.07); bar(w, h - F, h, y0 + F, y1 - F, 0.07); if (w.w >= 1.5) bar(w, -F / 2, F / 2, y0 + F, y1 - F, 0.06); bar(w, w.w >= 1.5 ? F / 2 + 0.06 : h - F - 0.1, w.w >= 1.5 ? F / 2 + 0.14 : h - F - 0.02, y0 + F * 0.3, y0 + F * 0.9, 0.11); }
     const px = new Uint8Array(4 * 4 * 4); for (let i = 0; i < 16; i++) { const v = 206 + ((i * 7) % 5) * 5; px.set([v, v - 3, v - 10, 255], i * 4); }
-    if (g.length) this.put(-2, new THREE.Mesh(mergeGeometries(g), modelMaterial(crispTexture(4, 4, px), 0)));
+    if (g.length) this.put(-2, new THREE.Mesh(mergeGeometries(g), modelMaterial(crispTexture(4, 4, () => px), 0)));
     this.sp.glass.forEach(({ b }, i) => { const ax = b.x1 - b.x0 > b.z1 - b.z0, w = ax ? b.x1 - b.x0 : b.z1 - b.z0, h = b.y1 - b.y0, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMaterial([w, h], i + 1)); m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); if (!ax) m.rotation.y = -Math.PI / 2; m.renderOrder = 5; m.updateMatrix(); m.matrixAutoUpdate = false; this.root.add(m); this.panes.push(m); });
   }
   private sky(): void {
     const m = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = p.xyww; }", fragmentShader: "varying vec3 d; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); } void main(){ vec3 n = normalize(d); float y = max(n.y, 0.); vec3 c = mix(vec3(0.16,0.19,0.29), vec3(0.03,0.05,0.12), pow(y, 0.5)); vec2 g = floor(vec2(atan(n.x, n.z) * 90., n.y * 110.)); c += step(0.9935, h(g)) * vec3(0.5,0.55,0.65) * smoothstep(0.05, 0.4, y) * h(g + 3.); vec2 q = vec2(atan(n.x, n.z), n.y); vec2 mo = floor((q - vec2(2.6, 0.45)) * 60.); if (abs(mo.x + .5) + abs(mo.y + .5) < 5.) c = vec3(0.86,0.88,0.82); float b = floor(atan(n.x, n.z) * 14.); float top = 0.03 + h(vec2(b, 2.)) * 0.07; if (n.y < top) { c = vec3(0.045,0.055,0.085); vec2 w = floor(vec2(atan(n.x, n.z) * 140., n.y * 130.)); if (n.y > 0.012 && h(w) > 0.9 && mod(w.x, 3.) > 0.5) c = vec3(0.55,0.42,0.2); } gl_FragColor = vec4(c, 1.); }" }));
-    m.frustumCulled = false; m.renderOrder = -5; this.root.add(m); this.chunk(-1).meshes.push(m);
+    m.frustumCulled = false; m.renderOrder = 4; this.root.add(m); this.chunk(-1).meshes.push(m);
   }
   /** 방과 방을 잇는 구멍들. */
   private portals(): void {
@@ -139,8 +143,12 @@ export class Level {
     if (here < 0 && inside) { for (const l of this.links) if (this.big.copy(l.box).expandByScalar(0.35).containsPoint(p)) { q.push(l.a, l.b); } } else q.push(here);
     for (const r of q) s.add(r);
     while (q.length) { const r = q.pop()!; if (r === -1 && (inside || here >= 0)) continue; for (const l of this.links) { if (l.a !== r && l.b !== r) continue; const o = l.a === r ? l.b : l.a; if (s.has(o)) continue; if (l.door >= 0 && Math.abs(this.sp.doors[l.door].open) < 0.004 && !this.sp.doors[l.door].holed) continue; if (!this.fr.intersectsBox(l.box) && !this.big.copy(l.box).expandByScalar(0.6).containsPoint(p)) continue; s.add(o); q.push(o); } }
-    for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); for (const m of c.meshes) m.visible = v; }
+    // 가까운 방의 소품, 그 방의 벽, 다음 방의 차례로 그려, 가려질 곳을 헛되이 칠하지 않는다. 바깥은 안에서 볼 때 맨 나중이다
+    for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); if (!v) { for (const m of c.meshes) m.visible = false; continue; } const d = c.room === -2 ? 0.4 : c.room === -1 ? (here >= 0 ? 90 : 0.6) : c.box ? c.box.distanceToPoint(p) : 0; for (const m of c.meshes) { m.visible = true; m.userData.near = d + (m === c.wall ? 0.3 : 0); } }
     this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });
   }
+  /** 이 불빛의 뿔이 화면에 드는가. 뿔을 감싸는 공으로 본다. */
+  shines(p: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, far: number, cone: number): boolean { const r = far / (2 * cone); this.ball.center.set(p.x + d.x * r, p.y + d.y * r, p.z + d.z * r); this.ball.radius = r + 0.5; return this.fr.intersectsSphere(this.ball); }
+  private ball = new THREE.Sphere();
   dispose(): void { discard(this.root); }
 }
