@@ -114,13 +114,15 @@ const c50 = tool("c50", [], (b) => {
   tube("body", "x", 24.7, -2.5, 1.28, 2.4, 4, mat(G.poly, { v: 0.6, g: 0.16, w: 0.16 })); tube("body", "x", 24.7, -2.5, 0.95, 3.95, 4.12, d); tube("body", "x", 24.7, -2.5, 0.75, -3.45, -2.6, d); add("body", [-3.2, 27.2, -1.2], [3.2, 27.7, 3.2], d); add("body", [-3.2, 25, -1.2], [3.2, 25.45, 3.2], d);
 }, 9);
 /** 장비 창에서 보여 줄 실탄. 작아서 네 배로 키웠다. FMJ는 매끈한 구리 끝, JHP는 앞이 파인 끝이다. */
-const rounds = tool("rounds", ["556jhp", "556fmj", "9jhp", "9fmj", "buck"].map((name) => ({ name, pivot: [0, 0, 0] as [number, number, number] })), (b) => {
+const rounds = tool("rounds", ["556jhp", "556fmj", "9jhp", "9fmj", "buck", "bag", "pava"].map((name) => ({ name, pivot: [0, 0, 0] as [number, number, number] })), (b) => {
   const { tube, ring } = b, cu = M.copper, br = M.brass, base = (n: string, x: number, r: number) => { tube(n, "y", x, 0, r, 0, 0.55, br); tube(n, "y", x, 0, r * 0.86, 0.55, 1.1, mat(G.brass, { v: 0.3, g: 0.6 })); tube(n, "y", x, 0, r * 0.4, -0.06, 0.1, M.steel); };
   // 뾰족한 소총탄: 병목 탄피와 탄두
   for (const [n, x, jhp] of [["556jhp", -24, true], ["556fmj", -12, false]] as const) { base(n, x, 1.92); tube(n, "y", x, 0, 1.9, 1.1, 14.4, br); for (let i = 0; i < 4; i++) tube(n, "y", x, 0, 1.78 - i * 0.14, 14.4 + i * 0.32, 14.72 + i * 0.32, br); tube(n, "y", x, 0, 1.28, 15.6, 17.9, br); tube(n, "y", x, 0, 1.12, 17.9, 19.4, cu); for (let i = 0; i < (jhp ? 4 : 6); i++) tube(n, "y", x, 0, 1.02 - i * 0.15, 19.4 + i * 0.62, 20.02 + i * 0.62, cu); if (jhp) { ring(n, "y", x, 0, 0.28, 0.5, 21.85, 22.3, cu); tube(n, "y", x, 0, 0.26, 21.8, 21.95, M.hole); } }
   // 뭉툭한 권총탄
   for (const [n, x, jhp] of [["9jhp", 0, true], ["9fmj", 12, false]] as const) { base(n, x, 1.98); tube(n, "y", x, 0, 1.96, 1.1, 7.7, jhp ? M.bright : br); tube(n, "y", x, 0, 1.76, 7.7, 8.9, cu); if (jhp) { tube(n, "y", x, 0, 1.6, 8.9, 9.8, cu); ring(n, "y", x, 0, 0.78, 1.36, 9.8, 10.9, cu); tube(n, "y", x, 0, 0.8, 9.7, 10.1, M.hole); } else for (let i = 0; i < 5; i++) tube(n, "y", x, 0, [1.66, 1.5, 1.26, 0.94, 0.55][i], 8.9 + i * 0.56, 9.46 + i * 0.56, cu); }
   // 산탄: 붉은 통과 접어 오므린 앞
-  { const n = "buck", x = 24, hull = mat(G.red, { v: 0.5, g: 0.35 }, (_t, p) => (p.u % 0.9 < 0.16 ? -0.12 : 0)); tube(n, "y", x, 0, 4.35, 0, 0.6, br); tube(n, "y", x, 0, 4.05, 0.6, 6.2, br); tube(n, "y", x, 0, 0.9, -0.06, 0.1, M.steel); tube(n, "y", x, 0, 3.96, 6.2, 22.6, hull); tube(n, "y", x, 0, 3.6, 22.6, 23.2, hull); tube(n, "y", x, 0, 1.1, 23.1, 23.3, mat(G.red, { v: 0.2, g: 0.2 })); }
+  for (const [n, x, rp] of [["buck", 24, G.red], ["bag", 38, G.yellow]] as const) { const hull = mat(rp, { v: 0.5, g: 0.35 }, (_t, p) => (p.u % 0.9 < 0.16 ? -0.12 : 0)); tube(n, "y", x, 0, 4.35, 0, 0.6, br); tube(n, "y", x, 0, 4.05, 0.6, 6.2, br); tube(n, "y", x, 0, 0.9, -0.06, 0.1, M.steel); tube(n, "y", x, 0, 3.96, 6.2, 22.6, hull); tube(n, "y", x, 0, 3.6, 22.6, 23.2, hull); tube(n, "y", x, 0, 1.1, 23.1, 23.3, mat(rp, { v: 0.2, g: 0.2 })); }
+  // 가루탄: 두 조각을 붙인 붉은 공
+  { const n = "pava", x = 52, sh = mat(G.red, { v: 0.6, g: 0.6 }); for (let i = 0; i < 7; i++) { const R = 4.3, y0 = -R + (i * 2 * R) / 7, m = y0 + R / 7; tube(n, "y", x, 0, Math.sqrt(R * R - m * m), y0 + R, y0 + R + (2 * R) / 7 + 0.02, sh); } ring(n, "y", x, 0, 4, 4.42, 4.3 - 0.2, 4.3 + 0.2, mat(G.red, { v: 0.25, g: 0.4 })); }
 }, 6);
 export const gear: ModelDef[] = [rounds, chaser, canister, stinger, c50, pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];

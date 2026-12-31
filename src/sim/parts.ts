@@ -1,7 +1,7 @@
 // 총의 부품. 자리마다 하나씩 고르고, 모두 뗄 수도 있다. 고른 것에 따라 무게, 반동, 조준, 소리가 달라진다.
 import { GUNS, KIT, VESTS, weightOf, type Crew, type Gun, type GunId, type Kit } from "./arms";
 /** 고를 수 있는 주무기. */
-export const MAINS: GunId[] = ["mp5a5", "m4a1", "r870"];
+export const MAINS: GunId[] = ["mp5a5", "m4a1", "r870", "r870bb", "vks"];
 export type Slot = "optic" | "muzzle" | "grip" | "light" | "laser" | "shells";
 export type Parts = Partial<Record<Slot, string>>;
 export interface Part {
@@ -41,6 +41,11 @@ export const SLOTS: Partial<Record<GunId, SlotDef[]>> = {
     { slot: "light", name: "라이트", none: { name: "없음", note: "가볍다. 어두운 곳에서는 보이지 않는다.", bones: [] }, list: { x300: { name: "SureFire X300", note: "흰 빛.", w: 0.11, bones: ["light"], lamp: [0, -0.85, -16.9] }, x400: { name: "SureFire X400", note: "흰 빛과 붉은 레이저.", w: 0.14, bones: ["light", "peq"], lamp: [0, -0.85, -16.9], laser: [0, -2.9, -14] } } },
   ],
 };
+SLOTS.r870bb = SLOTS.r870!.map((s) => (s.slot === "shells" ? { ...s, list: { side: { ...s.list.side, name: "빈백 여섯 발" } } } : s));
+SLOTS.vks = [
+  { slot: "optic", name: "조준경", none: { name: "기본 가늠자", note: "가볍다.", bones: ["iron"], sight: [0, 10.6, 2.4], eye: 13 }, list: { t2: { name: "Aimpoint Micro T-2", note: "작고 가벼운 붉은 점.", w: 0.13, bones: ["t2"], sight: [0, 13.02, -6.4], glass: [2.36, 2.36, -2.4], round: true, ads: 0.8, time: -0.01 } } },
+  { slot: "light", name: "라이트", none: { name: "없음", note: "가볍다. 어두운 곳에서는 보이지 않는다.", bones: [] }, list: { m600: { name: "SureFire M600", note: "멀리 비추는 흰 빛.", w: 0.16, bones: ["light"], lamp: [-4.15, 6.2, -39] } } },
+];
 /** 처음 달려 있는 것. 총의 숫자(arms.ts)는 이 상태가 기준이다. */
 export const STOCK = KIT.parts as Partial<Record<GunId, Parts>>;
 const BUILT: Partial<Record<GunId, Part>> = { taser7: { name: "", note: "", w: 0, bones: [], lamp: [0, -0.3, -13.8], laser: [0, -0.3, -13.8] } };

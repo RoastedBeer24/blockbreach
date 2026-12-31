@@ -5,7 +5,7 @@ import type { Stage } from "../render/stage";
 import { stat, type World } from "../sim/world";
 
 export const TEAM = ["#9aa6b4", "#5aa2e8", "#e8b84a"];
-const SLOT = ["주무기", "권총", "테이저", "투척", "나이프"];
+const SLOT = ["주무기", "권총", "비살상", "투척", "나이프"];
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
 export interface WheelItem { label: string; run: () => void }
 export class Hud {
@@ -31,7 +31,7 @@ export class Hud {
     if (g) {
       const G = stat(g), left = G.single ? g.mags[0] : g.mags.filter((m) => m > 0).length, bang = o.slot === 3;
       if (o.slot === 4) this.put("ammo", `<div class="g">${G.name}</div><div class="m">왼쪽 단추나 V로 공격</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === 4 ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`); else
-      this.put("ammo", `<div class="g">${bang ? `${THROWS[w.pick].name} ${THROWS[w.pick].kind}` : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.left[w.pick] : g.load}<small>${bang ? "개" : G.single ? `/ ${left}발${g.side ? ` · 옆 ${g.side}` : ""}` : `/ 탄창 ${left}`}</small></div><div class="m">${bang ? `왼쪽 단추로 던지기${w.thrown > w.left[w.pick] ? " · 4 길게: 고르기" : ""}` : `${AMMO[g.ammo].name}${G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div>${bang ? "" : this.gadgets(w, o.point)}<div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`);
+      this.put("ammo", `<div class="g">${bang ? `${THROWS[w.pick].name} ${THROWS[w.pick].kind}` : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.left[w.pick] : g.id === "spray" ? Math.ceil(g.load / 8) : g.load}<small>${bang ? "개" : g.id === "spray" ? "초" : G.single ? `/ ${left}발${g.side ? ` · 옆 ${g.side}` : ""}` : `/ 탄창 ${left}`}</small></div><div class="m">${bang ? `왼쪽 단추로 던지기${w.thrown > w.left[w.pick] ? " · 4 길게: 고르기" : ""}` : `${AMMO[g.ammo].name}${g.id === "spray" ? " · 누르고 있기" : G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div>${bang ? "" : this.gadgets(w, o.point)}<div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`);
     }
     // ---- 가스와 방독면
     const G0 = Math.min(1, a.gas), smoke = a.hp > 0 ? st.smoke.inside : 0; $.gas.style.opacity = (Math.max(G0 * 0.95, smoke * 0.35)).toFixed(2); $.gas.style.setProperty("--b", `${(G0 * 0.34).toFixed(2)}rem`); $.gas.hidden = G0 < 0.02 && smoke < 0.02; $.mask.hidden = !a.masked;

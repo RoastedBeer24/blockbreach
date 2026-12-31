@@ -7,7 +7,7 @@ import type { BoneDef, ModelDef, RGBA, Texel, V3 } from "./types";
 export const G = {
   alu: ramp("#101113", "#1b1c1f", "#292b2f", "#3a3d42", "#5a5e65"), steel: ramp("#0d0e10", "#17191c", "#24272b", "#383c42", "#656a72"), poly: ramp("#0b0b0c", "#141415", "#1d1e1f", "#292a2c", "#3e4043"),
   bright: ramp("#4a4f55", "#6b7178", "#8d949b", "#b2b8be", "#dfe3e6"), brass: ramp("#5e4418", "#8a6626", "#b48a3a", "#d6ae58", "#f3d994"), copper: ramp("#4e2416", "#7a3c24", "#a45a38", "#c57f58", "#e4ab86"), rubber: ramp("#0a0a0b", "#111112", "#19191a", "#232425", "#303133"),
-  yellow: ramp("#8a6608", "#b88a0c", "#e0ae14", "#f2c934", "#fbe27a"), red: ramp("#560f12", "#7d181b", "#a62626", "#c94238", "#e27a68"), glove: ramp("#121314", "#1b1c1e", "#27292b", "#35383b", "#4b4f53"), sleeve: ramp("#0f1624", "#182338", "#22314c", "#304263", "#456088"),
+  orange: ramp("#7a2c06", "#a8420a", "#d25c12", "#ee7c28", "#ffa45e"), yellow: ramp("#8a6608", "#b88a0c", "#e0ae14", "#f2c934", "#fbe27a"), red: ramp("#560f12", "#7d181b", "#a62626", "#c94238", "#e27a68"), glove: ramp("#121314", "#1b1c1e", "#27292b", "#35383b", "#4b4f53"), sleeve: ramp("#0f1624", "#182338", "#22314c", "#304263", "#456088"),
   wood: ramp("#3a1c0e", "#5a2e16", "#7c4422", "#9c5e33", "#bd8150"), walnut: ramp("#2a1710", "#40251a", "#573625", "#714a34", "#8d654a"), white: ramp("#8e9296", "#b2b6ba", "#d2d5d7", "#eceeef", "#ffffff"), tan: ramp("#5b4a34", "#786447", "#94805e", "#b09b78", "#ccb996"),
 };
 const shade = (r: Ramp, v: number): RGBA => { const q = Math.max(0, Math.min(r.length - 1, v * (r.length - 1))), i = Math.min(r.length - 2, Math.floor(q)), k = q - i; return [0, 1, 2].map((c) => r[i][c] + (r[i + 1][c] - r[i][c]) * k).concat(255) as RGBA; };

@@ -2,8 +2,8 @@
 // 게임과 같은 화면(canvas)의 가운데 자리에 그리고, 창이 열려 있는 동안만 돈다.
 import * as THREE from "three";
 import { JOINTS, WEAR } from "../art/model/people";
-import { THROWS, type AmmoId, type GunId, type ThrowId, type VestId } from "../sim/arms";
-import { hidden, SLOTS, type Parts, type Slot } from "../sim/parts";
+import { like, THROWS, type AmmoId, type GunId, type ThrowId, type VestId } from "../sim/arms";
+import { hidden, MAINS, SLOTS, type Parts, type Slot } from "../sim/parts";
 import type { Actor } from "../sim/world";
 import { modelMaterial, shared } from "./material";
 import { geometry, loadModel, textureOf, type Model } from "./models";
@@ -36,7 +36,7 @@ export class Bench {
     this.vol = new THREE.Data3DTexture(px as unknown as Uint8Array<ArrayBuffer>, 2, 2, 2); this.vol.format = THREE.RGBAFormat; this.vol.type = THREE.UnsignedByteType; this.vol.minFilter = this.vol.magFilter = THREE.LinearFilter; this.vol.unpackAlignment = 1; this.vol.needsUpdate = true;
   }
   /** 쓰는 모델을 미리 읽는다. */
-  async load(): Promise<void> { await Promise.all(["mp5a5", "m4a1", "r870", "glock17", "taser7", "strongarm", "flashbang", "rounds", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
+  async load(): Promise<void> { await Promise.all([...MAINS, "glock17", "taser7", "spray", "strongarm", "flashbang", "rounds", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
   private async prop(name: string, key = name): Promise<void> {
     const m: Model = await loadModel(name), man = name.startsWith("officer"), mat = modelMaterial(textureOf(m), m.bones.length, { rim: man ? 0.3 : 0.12, shine: true }), mesh = new THREE.Mesh(geometry(m), mat), box = new Map<string, THREE.Box3>(); mesh.frustumCulled = false; mesh.visible = false; this.sc.add(mesh);
     m.bones.forEach((b) => box.set(b.name, new THREE.Box3())); const p = V(); for (const i of m.idx) box.get(m.bones[m.bone[i]].name)!.expandByPoint(p.fromArray(m.pos, i * 3)); this.props.set(key, { mesh, mat, names: m.bones.map((b) => b.name), box, B: mat.uniforms.uB.value as THREE.Matrix4[] });
@@ -64,7 +64,7 @@ export class Bench {
   view(place: Place | null, now = false): void { this.place = place; this.aim(); if (now) { this.yaw = this.yawT - 0.5; this.pitch = this.pitchT; this.zoom = this.zoomT * 0.9; this.at.copy(this.atT); } }
   /** 그 자리의 가운데 (총의 좌표). 비어 있으면 달릴 수 있는 것의 자리. */
   private anchor(id: GunId, slot: Place): THREE.Vector3 {
-    const p = this.props.get(id)!; if (slot === "ammo") return this.bounds(p, id === "r870" ? ["pump"] : ["mag"]).getCenter(V());
+    const p = this.props.get(id)!; if (slot === "ammo") return this.bounds(p, like(id) === "r870" ? ["pump"] : ["mag"]).getCenter(V());
     const d = SLOTS[id]!.find((q) => q.slot === slot)!, l = Object.values(d.list).flatMap((q) => q.bones).filter((b) => b !== "irDn" && b !== "mount"); return this.bounds(p, l).getCenter(V());
   }
   private aim(): void {

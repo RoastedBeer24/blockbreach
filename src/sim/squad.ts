@@ -1,4 +1,5 @@
 // 팀원 AI와 명령. 명령은 전체, 조, 한 명 단위로 내린다.
+import { GUNS, like } from "./arms";
 import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import type { Door } from "./space";
 import { DT, type Actor, type World } from "./world";
@@ -176,10 +177,11 @@ export function stepOfficer(w: World, a: Actor): void {
     const off = w.aimAt(a, w.chest(T), 9), hot = w.t - T.threat < 0.6; busy = true;
     if (w.t - m.shout > 1.7 && T.stun <= 0) { m.shout = w.t; w.shout(a); }
     // 겨누거나 쏘는 놈만 쏜다. 경고한 뒤에도 무기를 든 채면 쏜다
-    const free = m.react <= 0 && T.stun <= 0 && (hot || (w.t - T.warned < 9 && w.t - m.shout > 1.3 && T.aiming)) && off < 0.09;
+    const soft = !!GUNS[w.gunOf(a)?.id ?? "m4a1"].soft; // 비살상 총은 경고만 듣지 않아도 쏜다
+    const free = m.react <= 0 && T.stun <= 0 && (hot || (w.t - T.warned < 9 && w.t - m.shout > 1.3 && T.aiming) || (soft && w.t - T.warned < 9 && w.t - m.shout > 0.7 && dist2(a, T) < 14)) && off < 0.09;
     const wall = free ? lined(w, a, T) : undefined;
     if (wall && wall.side !== "cop" && dist2(a, wall) < 0.8) { const k = 1.6 / Math.max(0.05, dist2(a, wall)); a.vx = damp(a.vx, (a.x - wall.x) * k, 10, DT); a.vz = damp(a.vz, (a.z - wall.z) * k, 10, DT); return; } // 묶던 사람에게서 비켜서서 쏜다
-    if (free && !wall) { if (m.burst <= 0) { m.burst = w.rng.int(2, 3); m.next = w.t + w.rng.range(0.12, 0.35); } if (w.t >= m.next && w.pull(a, w.chest(T), 0.017 + dist3(a, T) * 0.0009)) { m.burst--; if (a.guns[a.slot]?.id === "r870") m.burst = 0; } }
+    if (free && !wall) { if (m.burst <= 0) { m.burst = w.rng.int(2, 3); m.next = w.t + w.rng.range(0.12, 0.35); } if (w.t >= m.next && w.pull(a, w.chest(T), 0.017 + dist3(a, T) * 0.0009)) { m.burst--; if (like(a.guns[a.slot]?.id ?? "") === "r870") m.burst = 0; } }
     if (!mv) { // 서서 맞지 않는다: 가까운 엄폐물로 비키며 쏘고, 몸을 낮춰도 보이면 앉는다
       if (o.k !== "cuff" && w.t > (m.covT ?? 0)) { m.covT = w.t + (hot ? 1.6 : 3); m.cov = hot || a.hp < 70 ? shelter(w, a, T) : null; } const e = v3(a.x, a.y + 1.02 * a.size, a.z), low = w.sp.clear(e, w.chest(T)); a.crouch = damp(a.crouch, (hot || a.reload > 0) && (low || a.reload > 0) ? 1 : 0, 6, DT);
       if (m.cov) { if (w.go(a, m.cov, 2.5, 0.2, false) || a.nav.fail) m.cov = null; } else w.halt(a); if (a.reload > 0) relieve(w, a, m.target); return; }
@@ -187,7 +189,7 @@ export function stepOfficer(w: World, a: Actor): void {
   if (a.reload > 0 && w.actors.some((b) => b.side === "sus" && w.t - b.threat < 4 && b.hp > 0 && dist3(a, b) < 14)) relieve(w, a, m.target);
   // 내가 겨누는 사선에 서 있으면 옆으로 비킨다
   if (w.me.hp > 0 && w.me.ads > 0.4 && (o.k === "follow" || o.k === "hold")) { const me = w.me, f = fwd(me.yaw), x = a.x - me.x, z = a.z - me.z, t = x * f.x + z * f.z, s = x * -f.z + z * f.x; if (t > 0.2 && t < 4.5 && Math.abs(s) < 0.42 && Math.abs(a.y - me.y) < 1) { const q = Math.sign(s || (a.id % 2 ? 1 : -1)); a.vx = damp(a.vx, -f.z * q * 1.9, 12, DT); a.vz = damp(a.vz, f.x * q * 1.9, 12, DT); return; } }
-  const g = w.gunOf(a); if (!busy && g && g.load < 9 && g.id !== "r870") w.startReload(a); else if (!busy && g?.id === "r870" && g.load < 3) w.startReload(a);
+  const g = w.gunOf(a); if (!busy && g && g.load < 9 && like(g.id) !== "r870") w.startReload(a); else if (!busy && g && like(g.id) === "r870" && g.load < 3) w.startReload(a);
   switch (o.k) {
     case "mend": { // 앉아서 붕대를 감는다. 적이 보이면 위에서 싸움이 먼저 돌아간다
       w.halt(a); a.aiming = false; a.crouch = damp(a.crouch, 1, 6, DT); a.pitch = damp(a.pitch, -0.2, 4, DT); if (T || !calmAt(w, a)) { a.order = o.back; return; } o.t += DT; if (o.t > 3) { a.kits--; a.bleed = a.leak = 0; a.legs *= 0.4; a.arms *= 0.4; a.hp = Math.min(100, a.hp + 30); a.order = o.back; } return;
@@ -228,7 +230,7 @@ export function stepOfficer(w: World, a: Actor): void {
 /** 인질범의 머리가 드러나는 자리로 돌아가, 곧은 사선이 나면 쏜다. */
 function snipe(w: World, a: Actor, o: Extract<Order, { k: "snipe" }>): void {
   const b = w.actors[o.id], g = w.gunOf(a); if (b.hp <= 0 || b.grab < 0) { if (a.slot) { a.slot = 0; a.swap = 0.5; } a.order = o.back; return; }
-  if (g?.id === "r870") { a.slot = 1; a.swap = 0.5; } a.aiming = true; const at = w.eye(b), e = w.eye(a), off = w.aimAt(a, at, 6);
+  if (g && (like(g.id) === "r870" || GUNS[g.id].soft)) { a.slot = 1; a.swap = 0.5; } a.aiming = true; const at = w.eye(b), e = w.eye(a), off = w.aimAt(a, at, 6);
   if (dist2(a, b) < 9 && w.clearShot(e, at, a, b)) { w.halt(a); o.t += DT; if (o.t > 0.7 && off < 0.012 && a.swap <= 0) w.pull(a, at, 0.004); return; }
   o.t = 0; o.w += DT;
   if (o.w > 2.5 && w.rng.chance(0.1)) {
@@ -254,7 +256,7 @@ function post(w: World, a: Actor, m: { sector?: number; secT?: number; watch?: n
 }
 /** 사선을 막는 우리 편, 민간인, 항복한 적. 눈에서 가슴까지를 높이까지 따져 본다 (계단에서는 위아래로 비스듬하다). 표적을 지나간 총알이 닿을 사람도 본다. */
 export function lined(w: World, a: Actor, T: Actor): Actor | undefined {
-  const L = Math.max(0.1, dist2(a, T)), d = fwd(yawTo(a.x, a.z, T.x, T.z)), e = w.eye(a), c = w.chest(T), wide = w.gunOf(a)?.id === "r870" ? 0.035 : 0.02;
+  const L = Math.max(0.1, dist2(a, T)), d = fwd(yawTo(a.x, a.z, T.x, T.z)), e = w.eye(a), c = w.chest(T), wide = like(w.gunOf(a)?.id ?? "") === "r870" ? 0.035 : 0.02;
   return w.actors.find((b) => {
     if (b === a || b === T || b.hp <= 0 || (b.side === "sus" && !b.safe && b.pose === "stand")) return false; // 손을 들거나 무릎 꿇은 이도 비켜 준다
     const x = b.x - a.x, z = b.z - a.z, t = x * d.x + z * d.z, off = Math.abs(x * d.z - z * d.x); if (b.side !== "cop" && Math.hypot(x, z) < 0.5 && Math.abs(b.y - a.y) < 1) return t > -0.3; // 묶느라 붙어 있으면 총구가 그 몸을 지난다

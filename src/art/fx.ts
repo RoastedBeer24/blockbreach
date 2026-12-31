@@ -50,7 +50,7 @@ const cloud = mod([64, 64], [32, 32], 2, (R) => {
   return { update(dt) { t += dt; }, draw(p) { const w = (t / 2) * 6.283; for (const q of L) p.circle(q.x + Math.cos(w + q.p) * q.v, q.y + Math.sin(w + q.p) * q.v, q.r + Math.sin(w * 2 + q.p) * 0.8, q.c, 1); } };
 }, 77, 8);
 export const FX: Record<string, FxModule> = {
-  gas: cloud, sting: puff("#2a2b2d", "#8a8c90", 26, 78),
+  gas: cloud, pava: puff("#8a6a3a", "#e6d2a0", 0, 91), mist: mod([64, 64], [32, 32], 0.4, (R) => { const ps = new Particles({ rng: R, ground: () => 999 }); for (let i = 0; i < 16; i++) { const a = R.range(0, 6.283), v = R.range(4, 34); ps.spawn(P.VAPOUR, R.range(-6, 6), R.range(-6, 6), Math.cos(a) * v, Math.sin(a) * v, R.range(0.15, 0.38), mix(hex("#c8752a"), hex("#ecc58c"), R.next()), R.range(1.6, 4.4)); } return { update(dt) { ps.update(dt); }, draw(p) { ps.draw(p); } }; }, 93, 30), sting: puff("#2a2b2d", "#8a8c90", 26, 78),
   rifle0: muzzle(3, { tongues: 4, len: 30, core: 9, side: true, sparks: 7 }), rifle1: muzzle(14, { tongues: 3, len: 26, core: 10, side: true, sparks: 6 }), rifle2: muzzle(29, { tongues: 5, len: 33, core: 8, side: true, sparks: 8 }),
   pistol0: muzzle(5, { tongues: 2, len: 15, core: 8, sparks: 3, smoke: 3 }), pistol1: muzzle(16, { tongues: 3, len: 18, core: 7, sparks: 2, smoke: 3 }), pistol2: muzzle(31, { tongues: 2, len: 13, core: 9, sparks: 3, smoke: 4 }),
   shot0: muzzle(41, { tongues: 5, len: 32, core: 12, sparks: 16, smoke: 10 }), shot1: muzzle(52, { tongues: 6, len: 36, core: 11, sparks: 18, smoke: 11 }), wisp0: wisp(61, 1), wisp1: wisp(62, 0.85), wisp2: wisp(63, 1.2),
