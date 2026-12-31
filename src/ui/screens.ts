@@ -18,6 +18,8 @@ export class Screens {
   title(): void {
     this.el.style.background = ""; this.show("title", `<div class="title"><h1>blockbreach</h1><p>문 하나를 여는 긴장. 팀과 함께 집 안을 확보하세요.</p><div class="row"><button class="go" id="go">본부로 들어가기</button><button id="keys">조작</button><button id="set">설정</button></div></div>`, (q) => { q("#go").onclick = () => this.api.resume(); q("#keys").onclick = () => this.keys(() => this.title()); q("#set").onclick = () => this.setup(() => this.title()); });
   }
+  /** 마우스를 잡지 못했을 때: 한 번 누르면 이어진다. */
+  tap(): void { this.el.style.background = ""; this.show("tap", `<div class="title"><button class="go" id="go" style="font-size:1.4rem;padding:1rem 2.4rem">눌러서 시작</button></div>`, (q) => (q("#go").onclick = () => this.api.resume())); }
   keys(back: () => void): void { const half = Math.ceil(KEYS.length / 2), t = (l: typeof KEYS) => `<table>${l.map(([k, v]) => `<tr><td>${k.split(" ").map((c) => (/^[A-Z0-9]$|Shift|Space|Tab/.test(c) ? `<kbd>${c}</kbd>` : c)).join(" ")}</td><td>${v}</td></tr>`).join("")}</table>`; this.show("keys", `<div class="win"><h1>조작</h1><div class="cols">${t(KEYS.slice(0, half))}${t(KEYS.slice(half))}</div><div class="row end"><button class="go" id="b">돌아가기</button></div></div>`, (q) => (q("#b").onclick = back), back); }
   setup(back: () => void): void {
     const r = (id: string, n: string, a: number, b: number, s: number, v: number) => `<span>${n}</span><input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}" aria-label="${n}"><b id="${id}v">${v}</b>`;

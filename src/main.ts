@@ -18,7 +18,7 @@ const canvas = document.getElementById("view") as HTMLCanvasElement, query = new
 const stage = new Stage(canvas), hud = new Hud(), snd = new Sound();
 let w: World, inp: Input = { ...IDLE }, busy = true, locked = false, free = TEST, slot = 0, toss = -1, tossed = false, back = 0, endT = 0, look = { x: 0, y: 0 }, started = false, tips = 0;
 const keys = new Set<string>(); let press: { code: string; t: number; done: boolean } | null = null;
-const screens = new Screens({ resume, mission: () => void start("house"), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; snd.setVolume(settings.volume); quality(); } });
+const screens = new Screens({ resume: () => resume(), mission: () => void start("house"), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; snd.setVolume(settings.volume); quality(); } });
 
 // ---- 화질: 느리면 그리는 크기를 줄인다
 let slow = 0, scale = 1, acc = 0, frames = 0, ft = 0;
@@ -31,7 +31,7 @@ async function start(id: string): Promise<void> {
   w = new World(id, { ...kit }, TEST ? +(query.get("seed") ?? 1) : (Date.now() ^ (Math.random() * 1e9)) >>> 0); step(0.15);
   await stage.load(w, (k) => step(0.15 + k * 0.7)); if (!started) { await stage.view.load(); await loadFx((k) => step(0.85 + k * 0.12)); await shots(); } step(1);
   inp = { ...IDLE, yaw: w.me.yaw, pitch: 0 }; slot = 0; toss = -1; endT = 0; stage.scope = -1; press = null; keys.clear(); acc = 0; busy = false; hud.el.className = "";
-  if (!started && !TEST) { started = true; screens.title(); } else { started = true; if (TEST) screens.close(); else resume(); }
+  if (!started && !TEST) { started = true; screens.title(); } else { started = true; if (TEST) screens.close(); else resume(false); }
 }
 /** 장비 창에 쓸 총의 사진. */
 async function shots(): Promise<void> {
@@ -39,11 +39,13 @@ async function shots(): Promise<void> {
   for (const [g, z, d] of [["mp5a5", -5, 1.35], ["m4a1", -11, 1.6], ["r870", -18, 2.05]] as const) { const m = await loadModel(g), mat = modelMaterial(textureOf(m), m.bones.length, { rim: 2.2 }), mesh = new THREE.Mesh(geometry(m), mat), M = new THREE.Matrix4().makeTranslation(4.5, 1.9, 6); for (const b of mat.uniforms.uB.value as THREE.Matrix4[]) b.copy(M); mesh.frustumCulled = false; sc.add(mesh); const at = new THREE.Vector3(4.5, 1.9, 6 + z * 0.01); cam.position.copy(at).add(new THREE.Vector3(-d * 0.97, d * 0.16, -d * 0.2)); cam.lookAt(at); stage.gl.setRenderTarget(rt); stage.gl.setClearColor(0x000000, 0); stage.gl.clear(); stage.gl.render(sc, cam); stage.gl.readRenderTargetPixels(rt, 0, 0, 460, 200, px); sc.remove(mesh); const im = new ImageData(460, 200); for (let y = 0; y < 200; y++) for (let x = 0; x < 460; x++) { const a = ((199 - y) * 460 + x) * 4, o = (y * 460 + x) * 4; for (let k = 0; k < 3; k++) im.data[o + k] = Math.min(255, 14 + px[a + k] * 1.5); im.data[o + 3] = px[a + 3]; } c.getContext("2d")!.putImageData(im, 0, 0); thumbs[g] = c.toDataURL(); }
   stage.gl.setRenderTarget(null); stage.gl.setClearColor(0x05070c, 1);
 }
-function resume(): void { screens.close(); snd.start(); grab(); }
-function grab(): void {
+function resume(clicked = true): void { screens.close(); snd.start(); grab(clicked); }
+function grab(clicked: boolean): void {
   if (free || TEST) return; const ask = (o?: object) => (canvas.requestPointerLock as (o?: object) => Promise<void> | undefined).call(canvas, o);
-  // 빠르게 다시 잡으면 크롬이 거절한다. 잠깐 뒤에 한 번 더 해 보고, 그래도 안 되면 잡지 않고 움직인다
-  const p = ask({ unadjustedMovement: true }); p?.catch?.(() => ask()?.catch?.(() => setTimeout(() => ask()?.catch?.(() => { free = !document.pointerLockElement; }), 1400)));
+  // 누른 지 오래되면(불러오기가 길었을 때) 브라우저가 거절한다. 그때는 눌러서 시작하게 한다. 누른 직후에도 안 되면 잡지 않고 논다
+  const no = () => { if (document.pointerLockElement) return; if (clicked) free = true; else { letGo(); screens.tap(); } };
+  const p = ask({ unadjustedMovement: true }); if (!p?.catch) return void setTimeout(no, 600);
+  p.catch(() => (ask() ?? Promise.resolve()).catch(() => setTimeout(() => (document.pointerLockElement ? undefined : (ask() ?? Promise.resolve()).catch(no)), 1400)));
 }
 document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; if (!locked && !busy && !screens.open && w && !endT) { letGo(); screens.pause(w.mission); } });
 const playing = () => !busy && !screens.open && (locked || free);
@@ -100,7 +102,7 @@ function up(code: string): void {
   if (!press.done) { if (code === "Space") { const c = quick(aimed()); if (c) c.run(); } else { const f = w.focus(); if (f.k === "door") { const d = w.sp.doors[f.id]; if (Math.abs(d.to) > 0.5) w.openDoor(d, w.me, "close"); else if (!w.openDoor(d, w.me, "open")) hud.note(d.wedged ? "쐐기가 박혀 있다" : "잠겨 있다. F를 길게 눌러 다른 방법을 고르세요"); } } }
   press = null;
 }
-function use(i: number): void { const u = w.map.def.uses[i]; const win = (f: () => void) => { letGo(); f(); if (document.pointerLockElement) document.exitPointerLock(); }; if (u.k === "brief") win(() => screens.brief()); else if (u.k === "gear") win(() => screens.gear(resume)); else if (u.k === "power") { w.setPower(!w.power); } else if (u.k === "van") { if (!w.mission) win(() => screens.brief()); else if (w.phase === "clear") finish(); else hud.note("아직 임무가 끝나지 않았다"); } }
+function use(i: number): void { const u = w.map.def.uses[i]; const win = (f: () => void) => { letGo(); f(); if (document.pointerLockElement) document.exitPointerLock(); }; if (u.k === "brief") win(() => screens.brief()); else if (u.k === "gear") win(() => screens.gear(() => resume())); else if (u.k === "power") { w.setPower(!w.power); } else if (u.k === "van") { if (!w.mission) win(() => screens.brief()); else if (w.phase === "clear") finish(); else hud.note("아직 임무가 끝나지 않았다"); } }
 function finish(): void { if (endT) return; endT = 1; letGo(); screens.result(w); if (document.pointerLockElement) document.exitPointerLock(); }
 addEventListener("keydown", (e) => {
   const f = e.target instanceof HTMLInputElement; if (!f && (/^(Tab|Space|Slash|Quote|F[136789]|F10|Alt.*|Backspace)$/.test(e.code) || ((e.ctrlKey || e.metaKey) && !/^(KeyR|KeyC|F5|F12)$/.test(e.code)))) e.preventDefault();
