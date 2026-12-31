@@ -43,9 +43,13 @@ export const RIG: Record<string, Rig> = (() => {
   };
 })();
 for (const r of Object.values(RIG)) if (r.wet && !r.dry) r.dry = r.wet;
+/** 마실 것을 쥔 오른손 (용기의 좌표, 바닥 가운데가 원점). 컵은 아래쪽을 받쳐 쥐어 테두리와 물이 보인다. */
+const held = (r: number, y: number): Hold => { const q = r + 1.35; return { at: [q * 0.92 + 2.16, y, -q * 0.36 + 5.5], f: [-0.36, 0, -0.92], p: [-0.92, 0, 0.36], c: { index: [3, 34, 44, 30], middle: [0, 34, 46, 32], ring: [0, 36, 48, 34], pinky: [-3, 38, 50, 36], thumb: [30, 18, 0, 26, 22] } }; };
+export const DRINK: Record<string, Hold> = { can: held(3.3, 5.1), slim: held(2.65, 5.6), tall: held(3.3, 6.4), bottle: held(3.5, 6.6), cup: held(3, 1.9) };
 /** 셈해 둔 쥐기를 얹는다 (tools/grasp.ts가 적는다). 없는 것은 위에 적은 그대로 쓴다. */
 const put = (h: Hold | undefined, k: string): void => { const q = (baked as Record<string, { at: number[]; c: Hold["c"] }>)[k]; if (h && q) { h.at = q.at; h.c = q.c; } };
 /** 셈하기 전의 자리 (다시 셈할 때 쓴다). */
-export const RAW = JSON.parse(JSON.stringify({ RIG, GRIPS })) as { RIG: typeof RIG; GRIPS: typeof GRIPS };
+export const RAW = JSON.parse(JSON.stringify({ RIG, GRIPS, DRINK })) as { RIG: typeof RIG; GRIPS: typeof GRIPS; DRINK: typeof DRINK };
 for (const [g, r] of Object.entries(RIG)) { const m = r.spots.mag, was = m && [...m.at]; put(r.right, `${g}.right`); put(r.left, `${g}.left`); put(m, `${g}.mag`); if (m && was && r.spots.magLow) { const d = m.at.map((v, i) => v - was[i]); r.spots.magLow = { ...r.spots.magLow, at: r.spots.magLow.at.map((v, i) => v + d[i]), c: m.c }; } }
 for (const [g, h] of Object.entries(GRIPS)) put(h, `grip.${g}`);
+for (const [k, h] of Object.entries(DRINK)) put(h, `drink.${k}`);

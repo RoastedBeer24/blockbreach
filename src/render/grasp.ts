@@ -16,6 +16,8 @@ export function shapes(name: string, skip: (bone: string) => boolean): Shape[] {
     return { c, h, inv, lo, hi };
   });
 }
+/** 팔각 원통의 한 토막. */
+export function cyl(r: number, y0: number, y1: number, deg: number): Shape { const c = V(0, (y0 + y1) / 2, 0), w = r * Math.tan(Math.PI / 8), h = V(w, (y1 - y0) / 2, r), inv = new THREE.Matrix4().makeRotationY(-deg * RAD); return { c, h, inv, lo: V(-r * 1.1, y0, -r * 1.1), hi: V(r * 1.1, y1, r * 1.1) }; }
 const tmp = V();
 /** 가장 가까운 면까지의 거리 (안쪽이면 음수). */
 export function gap(S: Shape[], p: THREE.Vector3): number {

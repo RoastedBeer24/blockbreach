@@ -36,8 +36,8 @@ const make = (s: Skin): ModelDef => tool(`drink_${s.id}`, [{ name: "cap", pivot:
   const { r, h } = SIZE[s.kind], { tube, ring, add } = b;
   if (s.kind === "bottle") {
     const cap = mat([[150, 60, 10], [200, 84, 14], [236, 108, 20], [246, 134, 48], [255, 170, 90]] as never, { v: 0.55, g: 0.3 }, (_t, p) => (p.u % 0.5 < 0.2 ? -0.14 : 0));
-    // 병과 음료는 비치는 것이라 게임이 따로 그린다 (render/bottle.ts). 여기에는 상표 띠와 뚜껑만 있다
-    wrap(b, r * 1.012, 5.4, 12.6, s, 5.4, 12.6); tube("cap", "y", 0, 0, r * 0.6, 16.7, 18.7, cap); tube("cap", "y", 0, 0, r * 0.52, 18.6, 18.9, cap); ring("body", "y", 0, 0, 1.64, 1.82, 16.15, 16.4, cap); return;
+    // 병과 음료는 비치는 것이라 게임이 따로 그린다 (render/bottle.ts). 여기에는 뚜껑과 고리만 있다
+    tube("cap", "y", 0, 0, r * 0.6, 16.7, 18.7, cap); tube("cap", "y", 0, 0, r * 0.52, 18.6, 18.9, cap); ring("body", "y", 0, 0, 1.64, 1.82, 16.15, 16.4, cap); return;
   }
   tube("body", "y", 0, 0, r * 0.76, 0, 0.35, tin); tube("body", "y", 0, 0, r * 0.9, 0.3, 0.9, tin); wrap(b, r, 0.85, h - 1.3, s, 0.85, h - 1.3); tube("body", "y", 0, 0, r * 0.92, h - 1.35, h - 0.75, tin); tube("body", "y", 0, 0, r * 0.82, h - 0.8, h - 0.25, tin); ring("body", "y", 0, 0, r * 0.74, r * 0.84, h - 0.3, h, tin);
   // 따개: 손잡이는 뒤(-z)로, 마시는 구멍은 앞(+z, 입 쪽). 따기 전에는 눌러 둔 금만 보인다

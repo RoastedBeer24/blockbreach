@@ -1,6 +1,6 @@
 // 총마다 손을 쥐는 모양을 셈해 src/render/grasps.json에 적는다: npm run grasp. 총이나 손 모델, rig.ts의 자리를 고치면 다시 돌린다.
 import { writeFileSync } from "node:fs";
-import { check, grasp, handShapes, shapes } from "../src/render/grasp";
+import { check, cyl, grasp, handShapes, shapes } from "../src/render/grasp";
 import type { Hold } from "../src/render/hands";
 import { RAW } from "../src/render/rig";
 import type { GunId } from "../src/sim/arms";
@@ -13,4 +13,8 @@ for (const [g, r] of Object.entries(RAW.RIG)) {
   if (/m4a1|mp5a5|glock17/.test(g)) { const m = shapes(g, (b) => b !== "mag"); put(`${g}.mag`, grasp(m, "L", r.spots.mag), m, "L"); }
 }
 for (const k of ["vfg", "afg"]) { const off = hidden("m4a1", { ...STOCK.m4a1, grip: k }), S = shapes("m4a1", (b) => off.has(b) || LOOSE.test(b)); put(`grip.${k}`, grasp(S, "L", RAW.GRIPS[k]), S, "L"); }
+// 마실 것: 비치는 병과 벌어진 컵은 원통으로 잰다
+const round = (r0: number, r1: number, h: number) => Array.from({ length: 24 }, (_, i) => { const k = Math.floor(i / 4) / 6, r = r0 + (r1 - r0) * k; return box(r, (h * Math.floor(i / 4)) / 6, h / 6, (i % 4) * 45); });
+const box = (r: number, y: number, h: number, deg: number) => cyl(r, y, y + h, deg);
+for (const [k, S] of Object.entries({ can: round(3.3, 3.3, 12.2), slim: round(2.65, 2.65, 13.4), tall: round(3.3, 3.3, 15.8), bottle: round(3.46, 3.46, 13), cup: round(2.75, 3.95, 7.6) })) put(`drink.${k}`, grasp(S, "R", RAW.DRINK[k]), S, "R");
 writeFileSync("src/render/grasps.json", JSON.stringify(out) + "\n");

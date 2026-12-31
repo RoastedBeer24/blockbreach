@@ -45,8 +45,7 @@ const LIGHT = /* glsl */ `
     return sum;
   }
   vec3 finish(vec3 c, float dist) {
-    if (uNv.x > 0.5) { // 증폭한 빛: 밝은 데는 하얗게 번지고, 어두운 데는 잡티가 낀다
-      vec2 g = floor(gl_FragCoord.xy / 2.0); float n = fract(sin(dot(g, vec2(12.9898, 78.233)) + uNv.z) * 43758.5453), L = (dot(c, vec3(0.3, 0.5, 0.2)) + 0.0004) * uNv.y * (dist > 0.0 ? 1.0 : 0.5); L *= exp(-dist * 0.02); L = L / (1.0 + L * 0.72); L += (n - 0.5) * 0.1 * (0.25 + 0.75 * exp(-L * 3.0)) * min(1.0, uNv.y / 10.0); return vec3(pow(max(L, 0.0), 0.5)); }
+    if (uNv.x > 0.5) return max(c, 0.0) * exp(-dist * 0.018) + 0.0003; // 투시경: 밝기 그대로 넘기고, 증폭은 night.ts가 한다
     c = mix(c, uFog.rgb, 1.0 - exp(-dist * uFog.w));
     c *= uExpo; c = c * (1.0 + c * 0.18) / (1.0 + c * 0.62);
     return pow(max(c, 0.0), vec3(1.0 / 2.2));

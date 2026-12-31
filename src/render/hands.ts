@@ -38,5 +38,5 @@ export function layHand(out: THREE.Matrix4[], side: "R" | "L", palm: THREE.Matri
     for (let i = 0; i < 3; i++) { if (i) J.multiply(T.makeTranslation(0, 0, -q.len[i - 1] * 0.01)).multiply(R.makeRotationX(-k[(f === "thumb" ? 2 : 1) + i] * RAD)); const b = at.get(`${f}${i + 1}${side}`)!; out[b.i].copy(J).multiply(T.makeTranslation(-b.p[0] * 0.01, -b.p[1] * 0.01, -b.p[2] * 0.01)); }
   }
   // 팔뚝은 손목에서 팔꿈치로. 손등의 방향을 반쯤 따라 비틀린다
-  const w = V().setFromMatrixPosition(palm), Z = elbow.clone().sub(w).normalize(), up = V(0, 1, 0).transformDirection(palm); up.y += 0.35; const X = V().crossVectors(up, Z).normalize(), Y = V().crossVectors(Z, X); out[at.get(`fore${side}`)!.i].makeBasis(X, Y, Z).setPosition(w);
+  const w = V().setFromMatrixPosition(palm), Z = elbow.clone().sub(w).normalize(), up = V(0, 1, 0).transformDirection(palm); up.y += 0.35; const X = V().crossVectors(up, Z).normalize(), Y = V().crossVectors(Z, X); out[at.get(`fore${side}`)!.i].makeBasis(X, Y, Z.multiplyScalar(Math.max(1, (elbow.distanceTo(w) - 0.02) / 0.37))).setPosition(w); // 멀리 뻗으면 소매가 따라 늘어난다
 }
