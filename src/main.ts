@@ -3,6 +3,7 @@ import "./ui/style.css";
 import * as THREE from "three";
 import { loadFx } from "./render/fx";
 import { Pace } from "./render/pace";
+import { NAMES, rate, RUNGS } from "./render/grade";
 import { Stage } from "./render/stage";
 import type { Sip } from "./render/canteen";
 import type { Act } from "./render/view";
@@ -27,11 +28,11 @@ import { keep, kit, settings } from "./ui/settings";
 import { FEET, MIX, Sound } from "./ui/sound";
 
 const canvas = document.getElementById("view") as HTMLCanvasElement, query = new URLSearchParams(location.search), TEST = query.has("test");
-const stage = new Stage(canvas), hud = new Hud(), snd = new Sound();
+const stage = new Stage(canvas, settings.smooth), hud = new Hud(), snd = new Sound();
 /** 지향 사격을 켜 두었는가 */ let pointing = false;
 let w: World, inp: Input = { ...IDLE }, busy = true, locked = false, free = TEST, slot = 0, toss = -1, tossed = false, back = 0, endT = 0, crouch = false, look = { x: 0, y: 0 }, started = false, tips = 0;
 const keys = new Set<string>(); let press: { code: string; t: number; done: boolean; /** 누를 때 보던 문 */ door?: number } | null = null;
-const screens = new Screens({ resume: () => resume(), mission: (id, from) => void start(id, from), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; stage.blood = settings.blood; snd.setVolume(settings.volume); quality(); } });
+const screens = new Screens({ resume: () => resume(), mission: (id, from) => void start(id, from), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; stage.blood = settings.blood; snd.setVolume(settings.volume); quality(); }, gauge: () => { if (w && !busy) gauge(); } });
 /** 장비 창과 그 3D 작업대. */
 const bench = new Bench(stage.gl, () => w.me), armory = new Armory(screens, bench, (k) => { snd.start(); snd.small(k as "ui"); }); screens.armory = armory;
 
@@ -40,15 +41,18 @@ let act: Act = { k: "none", t: 0 }, actLen = 1, actEnd: (() => void) | null = nu
 /** 넷째 칸에 든 도구, 로봇을 몰고 있는가, 던진 로봇이 서면 화면을 켤 것인가 */ let gadget: "" | "clicker" | "robot" = "", driving = false, waiting = false, pressed = 0;
 /** 총을 내리고 손으로 하는 일. 끝나면 end를 부른다. */
 function doing(k: Act["k"], len: number, end: (() => void) | null = null): void { if (k !== "door" && k !== "kick" && k !== "nvg") w.me.reload = 0; actCue = []; act = { k, t: 0 }; actLen = len; actEnd = end; }
-const auto = new Pace(); let scale = 1, acc = 0, frames = 0, ft = 0;
-function quality(): void { scale = settings.quality === "low" ? 0.6 : settings.quality === "auto" ? auto.scale : 1; stage.setScale(scale); }
-function pace(dt: number): void { frames++; ft += dt; if (ft < 0.5) return; const fps = frames / ft; if (settings.fps) hud.fps = `${Math.round(fps)} fps · ${Math.round(scale * 100)}%`; else hud.fps = ""; if (settings.quality === "auto" && !TEST) { const k = auto.tick(fps); if (k !== scale) stage.setScale((scale = k)); } frames = 0; ft = 0; }
+const auto = new Pace(Math.max(0, settings.rung)); let  acc = 0, frames = 0, ft = 0;
+const looks = () => (settings.quality === "auto" ? RUNGS[auto.rung] : settings.look);
+function quality(): void { stage.setLook(TEST ? RUNGS[+(query.get("look") ?? 2)] : looks()); }
+function pace(dt: number): void { frames++; ft += dt; if (ft < 0.5) return; const fps = frames / ft; hud.fps = settings.fps ? `${Math.round(fps)} fps · ${settings.quality === "auto" ? `자동 ${NAMES[auto.rung]}` : "직접 고름"} · ${Math.round(looks().scale * 100)}%` : ""; if (settings.quality === "auto" && !TEST) { const was = auto.rung; if (auto.tick(fps) !== was) { settings.rung = auto.rung; quality(); } } frames = 0; ft = 0; }
+/** 처음 켤 때 한 번, 이 컴퓨터를 재어 자동의 첫 단계를 고른다. 본부는 임무보다 가벼우므로 더해서 본다. */
+function gauge(): void { auto.rung = settings.rung = rate(stage.measure(w) * 1.5); keep(); quality(); }
 
 async function start(id: string, from: "front" | "roof" = "front"): Promise<void> {
   busy = true; keep(); if (document.pointerLockElement) document.exitPointerLock(); hud.reset(); hud.el.className = "off";
   const step = screens.loading(id === "hq" ? "본부로 가는 중" : "현장으로 가는 중"); await new Promise((r) => setTimeout(r, 30));
   w = new World(id, { ...kit }, TEST ? +(query.get("seed") ?? 1) : (Date.now() ^ (Math.random() * 1e9)) >>> 0, from, TEST ? ((query.get("level") as "normal") ?? "normal") : settings.level); step(0.15);
-  await stage.load(w, (k) => step(0.15 + k * 0.7)); if (!started) { await stage.view.load(); await loadFx((k) => step(0.85 + k * 0.12)); await bench.load(); } step(1);
+  await stage.load(w, (k) => step(0.15 + k * 0.7)); if (!started) { await stage.view.load(); await loadFx((k) => step(0.85 + k * 0.12)); await bench.load(); } if (!TEST && settings.quality === "auto" && settings.rung < 0) gauge(); step(1);
   inp = { ...IDLE, yaw: w.me.yaw, pitch: 0 }; slot = 0; toss = -1; gadget = ""; driving = waiting = false; crouch = false; carry = null; if (stage.canteen) stage.canteen.onSound = (k, p) => snd.small(k as "ui", { p: { x: p.x, y: p.y, z: p.z }, far: 6 }); act = { k: "none", t: 0 }; grabbing = null; binning = null; stage.reaching = null; if (stage.canteen) stage.canteen.taking = false; worn = JSON.stringify(kit); endT = 0; stage.scope = -1; press = null; keys.clear(); acc = 0; auto.fresh(); busy = false; hud.el.className = "";
   if (!started && !TEST) { started = true; screens.title(); } else { started = true; if (TEST) screens.close(); else resume(false); }
 }
@@ -289,7 +293,7 @@ function frame(now: number): void {
 }
 function draw(dt: number): void {
   // 장비 창에서는 작업대만 그린다. 총 하나라 가벼우니 가장 또렷하게
-  if (screens.open === "gear") { stage.setScale(1); look = { x: 0, y: 0 }; hud.el.classList.add("off"); armory.frame(dt); return; } if (bench.open) bench.close(); stage.setScale(scale);
+  if (screens.open === "gear") { stage.setScale(1); look = { x: 0, y: 0 }; hud.el.classList.add("off"); armory.frame(dt); return; } if (bench.open) bench.close(); stage.setScale(looks().scale);
   // 창이 떠 있는 동안에는 임무를 멈춘다. 처음 화면 뒤의 본부는 움직인다
   const run = !screens.open || screens.open === "title"; if (run) { acc += dt; let n = 0; while (acc >= DT && n++ < 5) { tick(); acc -= DT; } if (acc > DT) acc = 0; }
   if ((aimT -= dt) <= 0) { aimT = 0.1; cmdAim = aimed(); const l = w.me.hp > 0 && !w.me.climb && !w.me.rope && !w.me.air && !w.me.seat ? w.vault(w.me.yaw) : null; hopAim = !l || l === "high" ? "" : l.pane >= 0 ? "창을 깨고 넘기" : "짚고 넘기"; } const a = w.me; snd.listen(a.x, a.y + 1.6, a.z, a.yaw);

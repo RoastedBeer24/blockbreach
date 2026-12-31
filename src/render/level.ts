@@ -99,7 +99,7 @@ export class Level {
   private roomOfProp(p: PropDef): number { if (p.m === "garage_door") return -2; const y = p.y ?? 0, f = this.map.shell.roomAt; for (const [dx, dy, dz] of [[0, 0.3, 0], [0, -0.3, 0], [0.4, 0.3, 0], [-0.4, 0.3, 0], [0, 0.3, 0.4], [0, 0.3, -0.4]]) { const r = f(p.x + dx, y + dy, p.z + dz); if (r >= 0) return r; } return -1; }
   private async doors(): Promise<void> {
     for (const d of this.sp.doors) {
-      const m = await loadModel(d.def.model), g = geometry(m), px = new Uint8Array(DW * DH), tex = new THREE.DataTexture(px, DW, DH, THREE.RedFormat); tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; const mesh = new THREE.Mesh(g, modelMaterial(textureOf(m), 0, { shine: true, door: { tex, w: d.w, h: d.h, raw: d.def.model === "door_steel" ? [0.45, 0.47, 0.5] : [0.5, 0.33, 0.17] } })), pivot = new THREE.Group(); pivot.rotation.order = "YXZ"; mesh.frustumCulled = false; pivot.position.set(d.hx, d.def.y, d.hz); pivot.add(mesh); this.root.add(pivot);
+      const m = await loadModel(d.def.model), g = geometry(m), px = new Uint8Array(DW * DH), tex = new THREE.DataTexture(px, DW, DH, THREE.RedFormat); tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; const mesh = new THREE.Mesh(g, modelMaterial(textureOf(m), 0, { shine: true, door: { tex, w: d.w, h: d.h, raw: d.def.model === "door_steel" ? [0.45, 0.47, 0.5] : [0.5, 0.33, 0.17] } })), pivot = new THREE.Group(); pivot.rotation.order = "YXZ"; pivot.position.set(d.hx, d.def.y, d.hz); pivot.add(mesh); this.root.add(pivot);
       const p = d.def, k = 0.6, r = (x: number, z: number) => this.sp.room(x, p.y, z); this.doorMesh.push({ tex, px, fall: 0, pivot, room: p.axis === "x" ? [r(p.x, p.z - k), r(p.x, p.z + k)] : [r(p.x - k, p.z), r(p.x + k, p.z)] });
     }
   }
@@ -132,6 +132,7 @@ export class Level {
     for (const p of R) for (const q of R) if (p.i < q.i && p.q[0] <= q.q[2] && p.q[2] >= q.q[0] && p.q[1] <= q.q[3] && p.q[3] >= q.q[1] && p.r.y < q.r.y + q.r.h && p.r.y + p.r.h > q.r.y) this.links.push({ a: p.i, b: q.i, door: -1, box: new THREE.Box3(new THREE.Vector3(Math.max(p.q[0], q.q[0]) - 0.3, Math.max(p.r.y, q.r.y), Math.max(p.q[1], q.q[1]) - 0.3), new THREE.Vector3(Math.min(p.q[2], q.q[2]) + 0.3, Math.min(p.r.y + p.r.h, q.r.y + q.r.h), Math.min(p.q[3], q.q[3]) + 0.3)) });
   }
   private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private big = new THREE.Box3();
+  /** 이보다 먼 방은 벽만 그린다 (화질 설정) */ far = 99;
   update(cam: THREE.PerspectiveCamera, power: number): void {
     for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-(d.fallTo || d.to) * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else D.pivot.rotation.set(0, d.base + d.open * SWING, 0); }
     this.sp.glass.forEach((g, i) => { const u = (this.panes[i].material as THREE.ShaderMaterial).uniforms; u.uBroken.value = g.broken ? 1 : 0; g.hits.forEach((h, k) => (u.uHits.value as THREE.Vector3[])[k]?.set(h.u, h.v, 1)); });
@@ -144,7 +145,7 @@ export class Level {
     for (const r of q) s.add(r);
     while (q.length) { const r = q.pop()!; if (r === -1 && (inside || here >= 0)) continue; for (const l of this.links) { if (l.a !== r && l.b !== r) continue; const o = l.a === r ? l.b : l.a; if (s.has(o)) continue; if (l.axis) { const c = l.axis === "x" ? p.z : p.x; if (l.a === r ? c > l.at! + 0.4 : c < l.at! - 0.4) continue; } /* 눈은 구멍의 이쪽에 있어야 너머가 보인다 */ if (l.door >= 0 && Math.abs(this.sp.doors[l.door].open) < 0.004 && !this.sp.doors[l.door].holed) continue; if (!this.fr.intersectsBox(l.box) && !this.big.copy(l.box).expandByScalar(0.6).containsPoint(p)) continue; s.add(o); q.push(o); } }
     // 가까운 방의 소품, 그 방의 벽, 다음 방의 차례로 그려, 가려질 곳을 헛되이 칠하지 않는다. 바깥은 안에서 볼 때 맨 나중이다
-    for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); if (!v) { for (const m of c.meshes) m.visible = false; continue; } const d = c.room === -2 ? 0.4 : c.room === -1 ? (here >= 0 ? 90 : 0.6) : c.box ? c.box.distanceToPoint(p) : 0; for (const m of c.meshes) { m.visible = true; m.userData.near = d + (m === c.wall ? 0.3 : 0); } }
+    for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); if (!v) { for (const m of c.meshes) m.visible = false; continue; } const d = c.room === -2 ? 0.4 : c.room === -1 ? (here >= 0 ? 90 : 0.6) : c.box ? c.box.distanceToPoint(p) : 0; for (const m of c.meshes) { m.visible = c.room < 0 || d < this.far || m === c.wall; m.userData.near = d + (m === c.wall ? 0.3 : 0); } }
     this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });
   }
   /** 이 불빛의 뿔이 화면에 드는가. 뿔을 감싸는 공으로 본다. */
