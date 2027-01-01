@@ -8,6 +8,7 @@ import { BOX, boxOf, seatOf } from "./fit";
 import { GUNS, like, THROWS, TOOLS, type GunId } from "../sim/arms";
 import { dist3, clamp, damp, fwd, lerp, v3, wrap, type V3 } from "../sim/math";
 import { stat, type Actor, type Ev, type World } from "../sim/world";
+import { view } from "../ui/screen";
 import { CASING, FxLayer } from "./fx";
 import { Canteen } from "./canteen";
 import { GasLayer } from "./gas";
@@ -41,7 +42,7 @@ export class Stage {
   canteen: Canteen | null = null; /** 자판기 앞으로 다가간 정도 */ private zoom = 0; near = false; /** 3인칭 (본부에서만) */ third = false; /** 내가 든 마실 것 */ holding: { item: string; sip: boolean; open: boolean; left: number; slosh: [number, number]; gulp: number } | null = null; private back3 = 0;
   readonly gl: THREE.WebGLRenderer; readonly cam = new THREE.PerspectiveCamera(74, 1.6, 0.04, 140); private scene = new THREE.Scene(); level!: Level; readonly fx = new FxLayer(); readonly view: ViewModel;
   private men = new Map<number, Man>(); private gunGeo = new Map<string, { g: THREE.BufferGeometry; t: THREE.Texture; n: number; names: string[] }>(); private loose: { bang: number; m: THREE.Object3D }[] = []; private bangs: THREE.Mesh[] = []; private targets: { m: THREE.Group }[] = [];
-  private shake = 0; private dip = 0; private stoop = 0; private lean3 = 0; blood = true; private pools = new Map<number, { t: number; i: number; seed: number }>(); private wounds = new Map<number, { n: number; to: number[] }>(); private heat = 0; private smokeT = 0; private eject: { t: number; gun: string }[] = []; private mags: { m: THREE.Mesh; mat: THREE.ShaderMaterial; p: THREE.Vector3; v: number; vx: number; vz: number; yaw: number; tilt: number; t: number }[] = []; private eyeY = 0; private eyeSet = false; private power = 1; fov = 74; scope = -1; flashK = 0; glowTex: THREE.Texture; private scale = 1; private camRoll = 0; private step = 0;
+  /** 화면 흔들림을 얼마나 보일까 (설정) */ sway = 1; private shake = 0; private dip = 0; private stoop = 0; private lean3 = 0; blood = true; private pools = new Map<number, { t: number; i: number; seed: number }>(); private wounds = new Map<number, { n: number; to: number[] }>(); private heat = 0; private smokeT = 0; private eject: { t: number; gun: string }[] = []; private mags: { m: THREE.Mesh; mat: THREE.ShaderMaterial; p: THREE.Vector3; v: number; vx: number; vz: number; yaw: number; tilt: number; t: number }[] = []; private eyeY = 0; private eyeSet = false; private power = 1; fov = 74; scope = -1; flashK = 0; glowTex: THREE.Texture; private scale = 1; private camRoll = 0; private step = 0;
   private ropes = new RopeLayer(); private wires = new Wires(); private proofs: THREE.Mesh[] = [];
   /** 쓰러진 뒤 그 눈으로 볼 동료 */ eyes: Actor | null = null; private eyesOf = -1; private eyesAt: [number, number] = [0, 0];
   readonly shade: Shade; private look: Look = { ...RUNGS[1] };
@@ -72,7 +73,7 @@ export class Stage {
   }
   /** 발밑의 그림자. 가운데가 짙고 가장자리로 갈수록 옅다. */
   private shadeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); private shadeMat = (() => { const n = 24, px = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x - 11.5, y - 11.5) / 11.5, k = Math.max(0, 1 - d); px[(y * n + x) * 4 + 3] = Math.floor(Math.min(1, k * 1.5) * 9) / 9 * 165; } const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); })();
-  resize(): void { const w = innerWidth, h = innerHeight; this.gl.setPixelRatio(Math.min(devicePixelRatio, 2) * this.scale); this.gl.setSize(w, h, false); this.cam.aspect = this.view.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.view.cam.updateProjectionMatrix(); }
+  resize(): void { const w = view.w, h = view.h; this.gl.setPixelRatio(Math.min(devicePixelRatio, 2) * this.scale); this.gl.setSize(w, h, false); this.cam.aspect = this.view.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.view.cam.updateProjectionMatrix(); }
   /** 화질을 바꾼다. */
   setLook(l: Look): void { this.look = { ...l }; this.shade.set(l.shadow); this.fx.amount = l.fx; if (this.level) this.level.far = l.far; this.setScale(l.scale); }
   /** 이 컴퓨터를 잰다: 가장 좋은 화질로 여러 장을 그려 한 장에 걸리는 시간(ms)의 가운뎃값을 준다. 오래 걸리면 일찍 끝낸다. */
@@ -141,7 +142,7 @@ export class Stage {
     this.world = w; this.floor = (p) => w.sp.ground(p.x, p.y + 0.1, p.z, 0.03); this.solid = (p, d, l) => w.sp.ray(v3(p.x, p.y + 0.02, p.z), d, l)?.n ?? null; const a = w.me, x = lerp(a.px, a.x, k), z = lerp(a.pz, a.z, k), y0 = lerp(a.py, a.y, k); if (!this.eyeSet || Math.abs(y0 - this.eyeY) > 1) { this.eyeY = y0; this.eyeSet = true; } this.eyeY = damp(this.eyeY, y0, 16, dt);
     if (!dead0(a)) { if (a.zap) this.shake = Math.max(this.shake, live(a) ? 1.05 : 0.3); else if (w.actors.some((b) => b.zap?.wire && b.zap.by === a.id && live(b))) this.shake = Math.max(this.shake, 0.13); } // 감전된 몸, 그리고 손에 전해지는 떨림
     // ---- 카메라
-    const c = this.cam, s = a.lean * 0.36, dead = a.hp <= 0, sp = Math.hypot(a.vx, a.vz), bob = Math.sin(a.dist * (a.run ? 7 : 8.8)) * 0.012 * clamp(sp / 2.5) * (1 - a.ads * 0.7), h = dead ? Math.max(0.3, 1.5 - (w.t - a.deadT) * 2.4) : w.eyeH(a); this.shake = damp(this.shake, 0, 7, dt); this.dip = damp(this.dip, 0, 8, dt); this.stoop = damp(this.stoop, a.load !== undefined ? a.stoop ?? 0 : w.hold.k === "haul" ? clamp(w.hold.t / w.hold.need) : 0, 10, dt); const cl = a.climb ? Math.sin(clamp(a.climb.t) * Math.PI) : 0; this.lean3 = damp(this.lean3, cl, 12, dt); const j = () => (Math.random() - 0.5) * this.shake * 0.02;
+    const c = this.cam, s = a.lean * 0.36, dead = a.hp <= 0, sp = Math.hypot(a.vx, a.vz), bob = Math.sin(a.dist * (a.run ? 7 : 8.8)) * 0.012 * this.sway * clamp(sp / 2.5) * (1 - a.ads * 0.7), h = dead ? Math.max(0.3, 1.5 - (w.t - a.deadT) * 2.4) : w.eyeH(a); this.shake = damp(this.shake, 0, 7, dt); this.dip = damp(this.dip, 0, 8, dt); this.stoop = damp(this.stoop, a.load !== undefined ? a.stoop ?? 0 : w.hold.k === "haul" ? clamp(w.hold.t / w.hold.need) : 0, 10, dt); const cl = a.climb ? Math.sin(clamp(a.climb.t) * Math.PI) : 0; this.lean3 = damp(this.lean3, cl, 12, dt); const j = () => (Math.random() - 0.5) * this.shake * 0.02 * this.sway;
     c.position.set(x + Math.cos(a.yaw) * s, this.eyeY + h + bob - this.dip - this.stoop * 0.3 - Math.abs(a.lean) * 0.05, z - Math.sin(a.yaw) * s); this.camRoll = damp(this.camRoll, -a.lean * 0.16 + (dead ? 0.9 : 0) - this.lean3 * 0.1, 10, dt);
     c.rotation.set(a.pitch + a.kickP + j() - this.dip * 0.5 - this.lean3 * 0.2, a.yaw + a.kickY + j(), this.camRoll + j() * 0.6, "YXZ"); const g = w.gunOf(a), zoom = g ? lerp(1, stat(g).zoom, a.ads) : 1; let f = (2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / zoom) * 180) / Math.PI;
     if (a.rope && !dead) { // 줄에 실린 무게: 옆으로 흔들리고, 멈추면 출렁이고, 난간을 넘을 때 몸이 숙는다
@@ -340,5 +341,5 @@ export class Stage {
   headOf(id: number): THREE.Vector3 | null { return this.men.get(id)?.rig.head ?? null; }
   shown(id: number): boolean { return !!this.men.get(id)?.mesh.visible; }
   /** 세계의 자리를 화면의 자리로. 뒤에 있으면 null. */
-  project(p: { x: number; y: number; z: number }): { x: number; y: number } | null { const v = new THREE.Vector3(p.x, p.y, p.z).project(this.cam); return v.z > 1 || v.z < -1 ? null : { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; }
+  project(p: { x: number; y: number; z: number }): { x: number; y: number } | null { const v = new THREE.Vector3(p.x, p.y, p.z).project(this.cam); return v.z > 1 || v.z < -1 ? null : { x: ((v.x + 1) / 2) * view.w, y: ((1 - v.y) / 2) * view.h }; }
 }

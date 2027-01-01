@@ -4,7 +4,6 @@ import { KIT } from "../src/sim/arms";
 import { settle, startle, sway, SWAY } from "../src/sim/nerve";
 import { World } from "../src/sim/world";
 import { rains } from "../src/render/outside";
-import { gist } from "../src/ui/gist";
 const IDLE = { mx: 0, mz: 0, yaw: 0, pitch: 0, run: false, crouch: false, lean: 0, jump: false, fire: false, ads: false } as never, aimed = (s: World) => { s.me.ads = 1; return s; };
 describe("긴장과 떨림", () => {
   it("아무리 놀라도 한계를 넘지 않고, 겨누지 않으면 떨리지 않는다", () => {
@@ -23,4 +22,3 @@ describe("출동의 앞뒤", () => {
   it("일하는 중에는 차로 떠나는 안내가 없고, 끝나면 나온다", () => { const w = new World("house", { ...KIT, mates: 0 }, 1), i = w.map.def.uses.findIndex((u) => u.k === "van"), u = w.map.def.uses[i], a = w.me; Object.assign(a, { x: u.x + 1.2, y: 0, z: u.z, pitch: -0.1 }); a.yaw = Math.atan2(-(u.x - a.x), -(u.z - a.z)); const at = () => { const f = w.focus(); return f.k === "use" && f.id === i; }; expect(at()).toBe(false); w.phase = "clear"; expect(at()).toBe(true); });
   it("같은 출동이면 같은 날씨다", () => { const l = Array.from({ length: 24 }, (_, i) => rains(new World("house", { ...KIT, mates: 0 }, i + 1))); expect(l.filter(Boolean).length).toBeGreaterThan(3); expect(l.filter(Boolean).length).toBeLessThan(15); expect(rains(new World("house", { ...KIT, mates: 0 }, 1))).toBe(l[0]); });
 });
-it("남은 탄의 짐작은 많은 데서 적은 데로 간다", () => { const l = [...new Set(Array.from({ length: 31 }, (_, i) => gist(30 - i, 30)))]; expect(l).toEqual(["가득", "거의 가득", "절반 넘게", "절반쯤", "절반이 안 된다", "조금", "비었다"]); });

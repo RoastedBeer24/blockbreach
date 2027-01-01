@@ -87,7 +87,7 @@ export class World {
   readonly map: Built; readonly sp: Space; readonly nav: Nav; readonly rng: Rng;
   t = 0; actors: Actor[] = []; me: Actor; ev: Ev[] = []; bangs: Bang[] = []; power = true; squad: Squad; stats: Stats = { shots: 0, hits: 0, kills: 0, bad: 0, arrests: 0, downs: 0, civSafe: 0, civHurt: 0, saved: 0, civDead: 0, mates: 0, time: 0, bangs: 0, friendly: 0, freed: 0, log: [], revolt: [] }; slipT = new Map<string, number>();
   /** 사다리를 세울 수 있는 자리와, 지금 세워진 자리들 (ladder.ts) */ readonly perches: Perch[]; ladders: number[] = [];
-  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; /** 남은 투척물과 지금 고른 것 */ left: Record<ThrowId, number> = { bang: 0, cs: 0, sting: 0, glow: 0 }; /** 바닥에 놓인 야광봉 */ glows: { x: number; y: number; z: number; a: number }[] = []; pick: ThrowId = "bang"; get bangsLeft(): number { return this.left.bang; } /** 붙여 둔 폭약과 나가 있는 로봇 */ charges: Charge[] = []; bot: Bot | null = null; /** 로봇에게 하는 조종 */ stick = { turn: 0, go: 0 }; /** 두 손으로 다른 일을 하는 중 */ hands = false; gas = new Gas(); /** 모텔 총기 거래 */ deal: Deal | null = null; /** 옥상의 레펠 고리와 줄에 매달린 조 */ anchors: Anchor[] = []; drops: Drop[] = []; /** 이미 뒤져 본 가구 */ searched = new Set<number>(); kits = 2; /** 어깨에 멘 사람 */ haul: Haul | null = null; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { const g = this.gunOf(this.me); return !!g && g.id !== "spray" && !g.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pullT = -9; private pathT = -1; god = false;
+  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; /** 남은 투척물과 지금 고른 것 */ left: Record<ThrowId, number> = { bang: 0, cs: 0, sting: 0, glow: 0 }; /** 바닥에 놓인 야광봉 */ glows: { x: number; y: number; z: number; a: number }[] = []; pick: ThrowId = "bang"; get bangsLeft(): number { return this.left.bang; } /** 붙여 둔 폭약과 나가 있는 로봇 */ charges: Charge[] = []; bot: Bot | null = null; /** 로봇에게 하는 조종 */ stick = { turn: 0, go: 0 }; /** 두 손으로 다른 일을 하는 중 */ hands = false; gas = new Gas(); /** 모텔 총기 거래 */ deal: Deal | null = null; /** 옥상의 레펠 고리와 줄에 매달린 조 */ anchors: Anchor[] = []; drops: Drop[] = []; /** 이미 뒤져 본 가구 */ searched = new Set<number>(); kits = 2; /** 어깨에 멘 사람 */ haul: Haul | null = null; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { const g = this.gunOf(this.me); return !!g && g.id !== "spray" && !g.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pullD: Door | null = null; private pullT = -9; private pathT = -1; god = false;
   targets: { x: number; z: number; up: number; hit: number }[] = [];
   hold = { k: "", id: -1, t: 0, need: 1 }; /** 계단의 자리들 */ private steps: V3[] = []; /** 임무의 쉬움 0..1: 용의자가 늦게 알아채고 덜 맞힌다 */ ease = 0;
 
@@ -242,7 +242,7 @@ export class World {
       if (d.wedged) { this.ev.push({ t: "door", door: d.i, how: "locked", p }); this.noise(p, 3, by); return false; }
       // 밀어서 여는 것이 먼저다. 저쪽에 가구나 쓰러진 사람이 걸리면 당겨서 연다
       const free = (q: number) => this.sp.swings(d, q) && !this.actors.some((a) => a !== by && !this.hauled(a.id) && (a.pose !== "stand" || a.hp <= 0) && Math.abs(a.y - d.def.y) < 1 && this.sp.side(d, a.x, a.z) === -q && dist2(a, d.def) < 0.95), want = how === "pull" ? -side : side, s = Math.abs(d.open) > 0.05 ? Math.sign(d.open) : free(want) || !free(-want) ? want : -want;
-      d.to = s * (how === "peek" ? 0.2 : 1); d.speed = how === "peek" ? 0.7 : 2.4; if (by === this.me && s !== side && how !== "peek" && dist2(by, d.def) < 1.15) this.pullT = this.t + 0.45; // 내 쪽으로 열리는 문은 당기며 한 발 물러선다
+      d.to = s * (how === "peek" ? 0.2 : 1); d.speed = how === "peek" ? 0.7 : 2.4; if (by === this.me && s !== side && how !== "peek" && dist2(by, d.def) < 1.15) { this.pullT = this.t + 0.45; this.pullD = d; } // 내 쪽으로 열리는 문은 당기며 한 발 물러선다
       this.ev.push({ t: "door", door: d.i, how: how === "pull" ? "open" : how, p }); this.noise(p, how === "peek" ? 1.6 : 4.5, by);
       return true;
     }
@@ -707,18 +707,18 @@ export class World {
     const hurt = (a.hp < 35 ? 0.86 : 1) * (1 - a.legs * 0.38), sp = (a.run ? 4.5 : lerp(2.55, 1.35, Math.max(a.crouch, a.ads * 0.72, a.pt * 0.3))) * (this.haul ? HAUL_SPEED : 1) * this.speedK * (1 - a.guard * 0.12) * (1 - Math.min(0.4, a.gas * 0.3)) * hurt * (a.stun > 0 ? 0.5 : 1) * (this.hold.k ? 0 : 1);
     const l = Math.hypot(i.mx, i.mz) || 1, c = Math.cos(a.yaw), s = Math.sin(a.yaw), mx = (i.mx / l) * Math.min(1, l), mz = (i.mz / l) * Math.min(1, l);
     // 무게가 실린 걸음: 떼는 데보다 서는 데가 빠르고, 뛸 때와 짐이 무거울 때는 방향이 늦게 바뀐다. 공중에서는 거의 바꾸지 못한다
-    let tx = (mx * c + mz * s) * sp, tz = (-mx * s + mz * c) * sp; if (this.t < this.pullT) { const q = this.sp.doors.reduce((x, y) => (dist2(a, y.def) + Math.abs(a.y - y.def.y) < dist2(a, x.def) + Math.abs(a.y - x.def.y) ? y : x)).def, l2 = dist2(a, q) || 1; tx = ((a.x - q.x) / l2) * 1.5; tz = ((a.z - q.z) / l2) * 1.5; } const go = Math.hypot(tx, tz) > 0.1, grip = a.air ? 0.8 : (go ? (a.run ? 6.5 : 10) : a.run || Math.hypot(a.vx, a.vz) > 3 ? 8 : 13) * (0.55 + this.speedK * 0.5); a.vx = damp(a.vx, tx, grip, DT); a.vz = damp(a.vz, tz, grip, DT);
+    let tx = (mx * c + mz * s) * sp, tz = (-mx * s + mz * c) * sp; const wait = this.pullD, late = !!wait && this.t < this.pullT + 0.8 && wait.open !== wait.to && !wait.broken && dist2(a, wait.def) < 1.05; /* 문짝이 아직 내 쪽으로 오는 중이면 마저 비켜선다. 몸으로 막으면 문도 나도 꼼짝 못 한다 */ if (this.t < this.pullT || late) { const q = this.sp.doors.reduce((x, y) => (dist2(a, y.def) + Math.abs(a.y - y.def.y) < dist2(a, x.def) + Math.abs(a.y - x.def.y) ? y : x)).def, l2 = dist2(a, q) || 1; tx = ((a.x - q.x) / l2) * 1.5; tz = ((a.z - q.z) / l2) * 1.5; } const go = Math.hypot(tx, tz) > 0.1, grip = a.air ? 0.8 : (go ? (a.run ? 8 : 13) : a.run || Math.hypot(a.vx, a.vz) > 3 ? 9 : 16) * (0.55 + this.speedK * 0.5); a.vx = damp(a.vx, tx, grip, DT); a.vz = damp(a.vz, tz, grip, DT);
     if (a.rope) a.vx = a.vz = 0; else this.move(a);
     let last: V3 | undefined = this.trail[this.trail.length - 1]; if (last && dist3(last, a) > 3) { this.trail = []; last = undefined; } if (!last || dist3(last, a) > 0.35) { this.trail.push(v3(a.x, a.y, a.z)); if (this.trail.length > 60) this.trail.shift(); }
     // 쏘기
-    const edge = i.fire && !this.prevFire; this.prevFire = i.fire;
+    const edge = i.fire && !this.prevFire; this.prevFire = i.fire; if (a.run) this.ranT = this.t; const raising = this.t < this.ranT + 0.1, held = a.run || a.swap > 0 || a.swing >= 0 || a.cool > 0 || raising; if (edge && held && !safe) this.tapT = this.t + 0.28; const tap = edge || this.t < this.tapT; /* 총을 올리거나 바꾸는 중에 누른 한 발은 준비되는 대로 나간다 */
     if (safe && edge && g?.id !== "strongarm") this.refuse();
     const hooked = edge && g?.id === "taser7" && a.cool <= 0 && a.swap <= 0 && a.reload <= 0 ? wired(this, a) : undefined, front = hooked ? inSights(this, a, 7.6) : null;
     if (hooked && (!front || front === hooked)) { a.cool = 0.5; zapAgain(this, a, hooked); } // 꽂힌 사람에게 다시 흘린다. 다른 사람을 겨누면 둘째 침을 쏜다
-    else if (g?.id === "strongarm") { if (edge) this.strike(a); } else if (g && i.fire && !safe && !a.run && a.swing < 0 && a.swap <= 0 && a.cool <= 0 && !this.hold.k && (edge || (G.auto && !this.semi))) {
+    else if (g?.id === "strongarm") { if (edge) this.strike(a); } else if (g && (i.fire || tap) && !safe && !a.run && !raising && a.swing < 0 && a.swap <= 0 && a.cool <= 0 && !this.hold.k && (tap || (G.auto && !this.semi))) { this.tapT = -9;
       if (a.reload > 0 && G.single && g.load > 0) a.reload = 0;
       if (a.reload <= 0) {
-        if (g.load <= 0) { if (edge) { this.ev.push({ t: "ui", k: "empty" }); if (!this.startReload(a)) this.ev.push({ t: "ui", k: "note", text: "탄약이 없다" }); } }
+        if (g.load <= 0) { if (tap) { this.ev.push({ t: "ui", k: "empty" }); if (!this.startReload(a)) this.ev.push({ t: "ui", k: "note", text: "탄약이 없다" }); } }
         else {
           const mv = Math.hypot(a.vx, a.vz) / 2.5, err = this.spreadOf(a) * (1 + mv * 0.8) * (1 - a.crouch * 0.22) * (1 + a.arms * 0.9) + a.bloom, u = this.rng.next() * 6.283, r = Math.sqrt(this.rng.next()) * err;
           this.shoot(a, fwd(a.yaw + a.kickY + Math.cos(u) * r, a.pitch + a.kickP + Math.sin(u) * r));
@@ -749,7 +749,7 @@ export class World {
   }
   private wasLit = true; private wasVis = false;
   /** 사격장의 불. */
-  /** 어느 문이든 마지막으로 여닫힌 때 */ private turnT = -9; /** 긴장 (0~1). nerve.ts */ tense = 0; /** 오래 달려 찬 숨 */ puffed = 0; private swP = 0; private swY = 0;
+  /** 어느 문이든 마지막으로 여닫힌 때 */ private turnT = -9; /** 긴장 (0~1). nerve.ts */ tense = 0; /** 오래 달려 찬 숨 */ puffed = 0; /** 달리기를 멈춘 때, 미뤄 둔 한 발의 끝 */ private ranT = -9; private tapT = -9; private swP = 0; private swY = 0;
   dark = false;
   /** 총을 내려야 하는 곳인가. 본부에서는 사격장의 사로에서 표적 쪽을 볼 때만 쏠 수 있다. */
   get safe(): boolean {
