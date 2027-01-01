@@ -33,6 +33,7 @@ import { RopeLayer } from "./rope";
 import { type Look, RUNGS } from "./grade";
 import { Shade } from "./shade";
 import { type Act, ViewModel } from "./view";
+import { Street } from "./street";
 
 /** 차 안 장면을 그리는 자리. 맵에서 먼 땅 밑이다 */ export const RIDE_AT: [number, number, number] = [0, -40, 0];
 const HEAD = JOINTS.findIndex((j) => j.name === "head");
@@ -48,7 +49,8 @@ export class Stage {
   readonly shade: Shade; private look: Look = { ...RUNGS[1] };
   constructor(canvas: HTMLCanvasElement, smooth = true) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: smooth, powerPreference: "high-performance" }); this.gl.setOpaqueSort(nearFirst); this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; THREE.ColorManagement.enabled = false; this.gl.autoClear = false; this.gl.setClearColor(0x05070c);
-    const px = new Uint8Array(32 * 32 * 4); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const d = Math.hypot(x - 15.5, y - 15.5) / 15.5, k = Math.max(0, 1 - d), v = Math.floor((k * k * 0.75 + (d < 0.16 ? 0.6 : 0)) * 8) / 8; px.set([235 * v, 242 * v, 255 * v, 255], (y * 32 + x) * 4); } const t = new THREE.DataTexture(px.map((v) => Math.min(255, v)), 32, 32, THREE.RGBAFormat); t.magFilter = THREE.NearestFilter; t.needsUpdate = true; this.glowTex = t;
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; this.onLost(); }); canvas.addEventListener("webglcontextrestored", () => { this.revive(); this.onBack(); });
+    const px = new Uint8Array(32 * 32 * 4); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const d = Math.hypot(x - 15.5, y - 15.5) / 15.5, k = Math.max(0, 1 - d), v = Math.floor((k * k * 0.75 + (d < 0.16 ? 0.6 : 0)) * 8) / 8; px.set([235 * v, 242 * v, 255 * v, 255].map((q) => Math.min(255, q)), (y * 32 + x) * 4); } const t = new THREE.DataTexture(px, 32, 32, THREE.RGBAFormat); t.magFilter = THREE.NearestFilter; t.needsUpdate = true; this.glowTex = t;
     this.shade = new Shade(this.gl); this.view = new ViewModel(this.fx.viewRoot); this.scene.add(this.fx.root, this.wet.root, this.smoke.mesh, this.ropes.root, this.wires.root);
   }
   async load(w: World, step: (k: number) => void): Promise<void> {
@@ -73,7 +75,21 @@ export class Stage {
   }
   /** 발밑의 그림자. 가운데가 짙고 가장자리로 갈수록 옅다. */
   private shadeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); private shadeMat = (() => { const n = 24, px = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x - 11.5, y - 11.5) / 11.5, k = Math.max(0, 1 - d); px[(y * n + x) * 4 + 3] = Math.floor(Math.min(1, k * 1.5) * 9) / 9 * 165; } const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); })();
-  resize(): void { const w = view.w, h = view.h; this.gl.setPixelRatio(Math.min(devicePixelRatio, 2) * this.scale); this.gl.setSize(w, h, false); this.cam.aspect = this.view.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.view.cam.updateProjectionMatrix(); }
+  /** 그래픽카드와 연결이 끊겼다 (드라이버가 멎거나 카드를 빼앗겼을 때) */ lost = false; onLost: () => void = () => {}; onBack: () => void = () => {};
+  /** 지은 셰이더를 붙들어 두는 것. 맵을 옮길 때 재질을 버려도 다시 짓지 않는다. */ private held = new Set<string>(); private holds: THREE.ShaderMaterial[] = [];
+  /** 셰이더를 미리 짓고 그림을 미리 올린다. 첫 장면에서 한꺼번에 하면 화면이 몇 초씩 멎고, 오래 멎으면 브라우저가 그래픽을 끊어 버린다. */
+  async ready(...roots: THREE.Object3D[]): Promise<void> {
+    if (!roots.length) roots = [this.scene, this.view.scene]; const list: THREE.Mesh[] = [], maps = new Set<THREE.Texture>(), as = (m: THREE.Mesh, mat: THREE.Material) => list.push(Object.assign(Object.create(m) as THREE.Mesh, { material: mat }));
+    const hold = (m: THREE.Mesh, q: THREE.ShaderMaterial) => { if (!q.isShaderMaterial) return; const key = `${q.vertexShader}|${q.fragmentShader}|${q.side}${q.transparent}${q.blending}${!!(m as THREE.InstancedMesh).isInstancedMesh}`; if (this.held.has(key)) return; this.held.add(key); const k = new THREE.ShaderMaterial({ vertexShader: q.vertexShader, fragmentShader: q.fragmentShader, side: q.side, transparent: q.transparent, blending: q.blending, defines: q.defines }); this.holds.push(k); as(m, k); };
+    const near = new Set<THREE.Object3D>(); for (const r of roots) r.traverseVisible((o) => void near.add(o)); // 그림은 지금 보이는 것만 올린다. 다 올리면 그래픽 메모리를 한꺼번에 먹는다
+    for (const r of roots) r.traverse((o) => { const m = o as THREE.Mesh; if (!m.material) return; for (const q of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.ShaderMaterial[]) { as(m, q); hold(m, q); if (near.has(o)) for (const u of Object.values(q.uniforms ?? { map: { value: (q as unknown as THREE.MeshBasicMaterial).map } })) { const t = u.value as THREE.Texture | null; if (t?.isTexture && t.version && !t.isRenderTargetTexture && !(t as THREE.DepthTexture).isDepthTexture) maps.add(t); } const s = q.userData.shade as THREE.ShaderMaterial | undefined; if (s) { as(m, s); hold(m, s); } } });
+    const all = { traverse: (f: (o: THREE.Object3D) => void) => list.forEach(f), traverseVisible: () => {} } as unknown as THREE.Scene; await Promise.race([this.gl.compileAsync(all, this.cam, this.scene), new Promise((ok) => setTimeout(ok, 25000))]);
+    let n = 0; for (const t of maps) { if (this.lost) return; this.gl.initTexture(t); const i = t.image as { width?: number; height?: number; depth?: number }; n += (i.width ?? 0) * (i.height ?? 0) * (i.depth ?? 1); if (n > 2e6) { n = 0; await new Promise((ok) => setTimeout(ok)); } }
+  }
+  /** 가려진 채로 한 장 그려 본다. 도형까지 모두 올라간다. */
+  prime(w: World): void { if (!this.lost) this.frame(w, 1, 1e-4, { x: 0, y: 0 }, { k: "none", t: 0 }, w.t); }
+  private revive(): void { this.gl.setClearColor(0x05070c); this.gl.autoClear = false; this.shade.renew(); this.held.clear(); for (const m of this.holds) m.dispose(); this.holds = []; this.lost = false; this.resize(); }
+  resize(): void { const w = view.w, h = view.h; this.gl.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(8.3e6 / Math.max(1, w * h))) * this.scale); this.gl.setSize(w, h, false); this.cam.aspect = this.view.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.view.cam.updateProjectionMatrix(); }
   /** 화질을 바꾼다. */
   setLook(l: Look): void { this.look = { ...l }; this.shade.set(l.shadow); this.fx.amount = l.fx; if (this.level) this.level.far = l.far; this.setScale(l.scale); }
   /** 이 컴퓨터를 잰다: 가장 좋은 화질로 여러 장을 그려 한 장에 걸리는 시간(ms)의 가운뎃값을 준다. 오래 걸리면 일찍 끝낸다. */
@@ -125,16 +141,18 @@ export class Stage {
     else if (e.t === "target") this.fx.spawn("wood", e.p, 0.5);
   }
   // ---- 차 안: 현장으로 가는 길. 세계는 그대로 두고, 앉은 모습의 그림자들만 멀리 땅 밑의 객실에 그린다
-  private cabin: THREE.Group | null = null; private cabinLit: THREE.Sprite[] = [];
-  async boarding(): Promise<void> { if (this.cabin) return; const m = await loadModel("cabin"), g = new THREE.Group(), q = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0, { shine: true })); q.frustumCulled = false; q.position.set(...RIDE_AT); g.add(q); for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: i % 3 === 2 ? 0xff5030 : i % 3 ? 0xffd9a0 : 0xfff2d8, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); g.add(s); this.cabinLit.push(s); } this.cabin = g; this.scene.add(g); g.visible = false; }
+  private cabin: THREE.Group | null = null; private street: Street | null = null;
+  async boarding(): Promise<void> {
+    if (!this.cabin) { const m = await loadModel("cabin"), g = new THREE.Group(), q = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0, { shine: true })); q.frustumCulled = false; q.position.set(...RIDE_AT); g.add(q); this.street = await Street.make(RIDE_AT, this.glowTex); g.add(this.street.root); this.cabin = g; this.scene.add(g); g.visible = false; }
+    this.street!.start(!!this.out?.rain, this.out?.seed ?? 0); this.cabin.visible = true; await this.ready(this.cabin); this.cabin.visible = false;
+  }
   /** crew의 첫째가 나다. bump는 덜컹거림, t는 달린 시간, slow는 멈춰 가는 정도(1이 달림). */
   ride(w: World, crew: Actor[], eye: { yaw: number; pitch: number }, dt: number, t: number, slow: number): void {
     const C = this.cabin; if (!C) return; const hide = [this.level.root, this.out?.root, this.fx.root, this.wet.root, this.smoke.mesh, this.ropes.root, this.wires.root].map((o) => { const v = o?.visible; if (o) o.visible = false; return () => { if (o) o.visible = v!; }; }), all = [...this.men.entries()].filter(([id]) => !crew.some((a) => a.id === id)).map(([, m]) => { const v = m.mesh.visible, gv = m.gmesh?.visible, sv = m.shade.visible, l = m.glow.visible; m.mesh.visible = m.shade.visible = m.glow.visible = false; if (m.gmesh) m.gmesh.visible = false; return () => { m.mesh.visible = v; m.shade.visible = sv; m.glow.visible = l; if (m.gmesh) m.gmesh.visible = gv!; }; }), out = this.out, w2 = Object.create(w) as World; this.out = null; w2.actors = crew; w2.me = crew[0]; C.visible = true;
     const rough = (k: number, p: number) => (Math.sin(t * k + p) + Math.sin(t * k * 1.7 + p * 2.3) * 0.6) * slow, c = this.cam, me = crew[0], y = me.y + w.eyeH(me) + rough(9, 0) * 0.005 + Math.max(0, Math.sin(t * 1.3) - 0.93) * 0.16 * slow; c.position.set(me.x - 0.06 * Math.sign(me.x - RIDE_AT[0]), y, me.z); c.rotation.set(eye.pitch + rough(5, 1) * 0.0035, eye.yaw + rough(3.1, 2) * 0.003, rough(4.2, 3) * 0.004, "YXZ"); if (Math.abs(c.fov - this.fov) > 0.01) { c.fov = this.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(true);
     const seen = this.level.seen; this.actors(w2, 1, dt, t); void seen; for (const a of crew) { const m = this.men.get(a.id); if (m) m.shade.visible = false; }
     // 천장의 붉은 등과, 창으로 스쳐 가는 가로등
-    const P = shared.uFlashP.value, F = shared.uFlashC.value, B = shared.uFlashB.value, Y = shared.uFlashY.value, was = shared.uFlashN.value, u = (t * 0.42 * (0.25 + 0.75 * slow)) % 1, pass = Math.exp(-(((u - 0.35) / 0.13) ** 2)) * slow; for (let i = 0; i < 3; i++) { B[i].set(-1e4, -1e4, 1e4, 1e4); Y[i].set(-1e4, 1e4); } P[0].set(RIDE_AT[0], RIDE_AT[1] + 1.85, RIDE_AT[2] - 0.7, 3.6); F[0].setRGB(0.95, 0.3, 0.2).multiplyScalar(0.42); P[1].set(RIDE_AT[0], RIDE_AT[1] + 1.85, RIDE_AT[2] + 1, 3.4); F[1].copy(F[0]); P[2].set(RIDE_AT[0], RIDE_AT[1] + 1.6, RIDE_AT[2] + 3 - u * 2.4, 4.6); F[2].setRGB(1, 0.82, 0.55).multiplyScalar(pass * 0.85); shared.uFlashN.value = 3; const spots = shared.uSpotN.value, shade = shared.uShN.value, fog = shared.uFog.value.w; shared.uSpotN.value = shared.uShN.value = 0; shared.uFog.value.w = 0;
-    this.cabinLit.forEach((s, i) => { const d = ((i / 9 + t * 0.16 * (0.15 + 0.85 * slow)) % 1) * 34 + 2.4, x = i % 3 === 2 ? 0.7 : i % 2 ? 3.6 : -3.6; s.position.set(RIDE_AT[0] + x, RIDE_AT[1] + (i % 3 === 2 ? 0.7 : 1.4 + d * 0.12), RIDE_AT[2] + d); s.scale.setScalar(0.6 + d * 0.05); (s.material as THREE.SpriteMaterial).opacity = Math.min(1, (36 - d) / 8); });
+    const P = shared.uFlashP.value, F = shared.uFlashC.value, B = shared.uFlashB.value, Y = shared.uFlashY.value, was = shared.uFlashN.value, S = this.street!, pass = (S.step(dt, t, slow), S.pass); for (let i = 0; i < 3; i++) { B[i].set(-1e4, -1e4, 1e4, 1e4); Y[i].set(-1e4, 1e4); } P[0].set(RIDE_AT[0], RIDE_AT[1] + 1.85, RIDE_AT[2] - 0.7, 3.6); F[0].setRGB(0.95, 0.3, 0.2).multiplyScalar(0.42); P[1].set(RIDE_AT[0], RIDE_AT[1] + 1.85, RIDE_AT[2] + 1, 3.4); F[1].copy(F[0]); P[2].set(RIDE_AT[0], RIDE_AT[1] + 1.6, RIDE_AT[2] + 2.6, 4.6); F[2].setRGB(0.9, 0.72, 0.46).multiplyScalar(pass * 0.8); F[2].r += S.beacon.r * 0.16; F[2].g += S.beacon.g * 0.16; F[2].b += S.beacon.b * 0.16; shared.uFlashN.value = 3; const spots = shared.uSpotN.value, shade = shared.uShN.value, fog = shared.uFog.value.w; shared.uSpotN.value = shared.uShN.value = 0; shared.uFog.value.w = 0;
     this.gl.setRenderTarget(null); this.gl.clear(); this.gl.render(this.scene, c); C.visible = false; this.out = out; shared.uFlashN.value = was; for (let i = 0; i < 3; i++) P[i].set(0, -99, 0, 0.01); shared.uSpotN.value = spots; shared.uShN.value = shade; shared.uFog.value.w = fog; for (const f of [...hide, ...all]) f(); this.eyeSet = false;
   }
   private world: World | null = null; /** 바깥의 모습 */ out: Outside | null = null;

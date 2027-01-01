@@ -9,13 +9,15 @@ type Lockable = { lock?: (k?: string[]) => Promise<void>; unlock?: () => void };
 const board = (): Lockable | undefined => (navigator as unknown as { keyboard?: Lockable }).keyboard;
 export const canFull = (): boolean => !!document.fullscreenEnabled;
 export const isFull = (): boolean => !!document.fullscreenElement;
+/** 전체 화면에서 게임이 받을 키. 모두 달라고 하면 Alt+Tab과 윈도우 키까지 먹히므로, 글자와 숫자, Esc, Ctrl만 고른다. */
+const HELD = ["Escape", "ControlLeft", "ControlRight", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((c) => `Key${c}`), ..."0123456789".split("").map((c) => `Digit${c}`)];
 /** 전체 화면에서 Ctrl, Esc 같은 키를 게임이 받고 있다. 이때만 Ctrl로 앉는다 (Ctrl+W로 창이 닫히지 않는다). */
 export let keysHeld = false;
 export async function full(on: boolean): Promise<boolean> {
   try { if (on && !isFull()) await document.documentElement.requestFullscreen({ navigationUI: "hide" }); else if (!on && isFull()) await document.exitFullscreen(); } catch { return false; }
   return isFull() === on;
 }
-document.addEventListener("fullscreenchange", () => { const k = board(); if (isFull() && k?.lock) k.lock().then(() => { keysHeld = isFull(); }, () => { keysHeld = false; }); else { keysHeld = false; k?.unlock?.(); } });
+document.addEventListener("fullscreenchange", () => { const k = board(); if (isFull() && k?.lock) k.lock(HELD).then(() => { keysHeld = isFull(); }, () => { keysHeld = false; }); else { keysHeld = false; k?.unlock?.(); } });
 /** 고른 값을 화면에 옮긴다. 크기가 바뀌었으면 참. */
 export function fitScreen(): boolean {
   const W = innerWidth, H = innerHeight, r = RATIOS[settings.ratio]?.[1] ?? 0, w = r ? Math.min(W, Math.round(H * r)) : W, h = r ? Math.min(H, Math.round(W / r)) : H, x = Math.round((W - w) / 2), y = Math.round((H - h) / 2), moved = view.w !== w || view.h !== h || view.x !== x || view.y !== y; Object.assign(view, { x, y, w, h });

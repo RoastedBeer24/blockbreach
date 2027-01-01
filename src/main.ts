@@ -44,7 +44,7 @@ import { voiceOf } from "./sim/cast";
 import { RADIO } from "./sim/talk";
 
 const canvas = document.getElementById("view") as HTMLCanvasElement, query = new URLSearchParams(location.search), TEST = query.has("test");
-const stage = new Stage(canvas, settings.smooth), hud = new Hud(), snd = new Sound();
+const stage = firstStage(), hud = new Hud(), snd = new Sound();
 /** 지향 사격을 켜 두었는가 */ let pointing = false;
 let w: World, inp: Input = { ...IDLE }, busy = true, locked = false, free = TEST, slot = 0, toss = -1, tossed = false, back = 0, endT = 0, crouch = false, look = { x: 0, y: 0 }, started = false, tips = 0;
 const keys = new Set<string>(); let press: { code: string; t: number; done: boolean; /** 누를 때 보던 문 */ door?: number } | null = null;
@@ -65,6 +65,20 @@ function pace(dt: number): void { frames++; ft += dt; if (ft < 0.5) return; cons
 function gauge(): void { auto.rung = settings.rung = rate(stage.measure(w) * 1.5); keep(); quality(); }
 
 app.on(() => { if (screens.open === "title") screens.title(); }); startApp();
+/** 그래픽이 아예 켜지지 않으면 까닭과 할 일을 알려 준다. 가장자리 다듬기가 걸림돌일 수도 있으니 그것을 빼고 한 번 더 해 본다. */
+function firstStage(): Stage {
+  for (const smooth of settings.smooth ? [true, false] : [false]) try { return new Stage(canvas, smooth); } catch (e) { console.warn(e); }
+  const d = Object.assign(document.createElement("div"), { id: "nogpu", innerHTML: `<div class="win"><h1>그래픽을 켜지 못했습니다</h1><p>브라우저가 그래픽카드를 쓰지 못하고 있습니다. 그래픽이 한 번 멎으면 브라우저가 잠시 막아 두기도 합니다.</p><p>1. 브라우저 창을 모두 닫았다가 다시 여세요.<br>2. 그래도 안 되면 브라우저 설정의 시스템에서 <b>그래픽 가속 사용</b>이 켜져 있는지 보세요.<br>3. 그래픽 드라이버를 새로 받으세요.</p><p><button id="again">다시 해 보기</button></p></div>` }); document.body.append(d); d.querySelector("button")!.onclick = () => location.reload(); throw new Error("WebGL을 켤 수 없다");
+}
+/** 하는 도중에 그래픽 연결이 끊겼을 때: 멈추고, 이어지면 화질을 낮춰 이어 간다. */
+let dropT = 0, dropped = false;
+stage.onLost = () => {
+  canvas.style.visibility = "hidden"; if (busy) return; letGo(); if (document.pointerLockElement) document.exitPointerLock(); hud.el.classList.add("off");
+  if (!dropped) { dropped = true; if (settings.quality === "auto") auto.rung = settings.rung = Math.min(RUNGS.length - 1, Math.max(3, auto.rung + 1)); else settings.look = { ...settings.look, shadow: 0, scale: Math.min(0.85, settings.look.scale) }; keep(); }
+  const tell = (h: string, p: string) => screens.show("gpu", `<div class="win"><h1>${h}</h1><p>${p}</p><p><button class="go" id="again">게임 다시 열기</button></p></div>`, (q) => { q("#again").onclick = () => location.reload(); });
+  tell("그래픽 연결이 끊겼습니다", "그래픽카드가 잠시 멎었습니다. 다시 잇는 중입니다. 이어지면 화질을 낮춰 계속합니다."); clearTimeout(dropT); dropT = window.setTimeout(() => { if (stage.lost) tell("그래픽을 다시 잇지 못했습니다", "게임을 다시 열어 주세요. 그래도 안 되면 브라우저 창을 모두 닫았다가 다시 여세요."); }, 8000);
+};
+stage.onBack = () => { dropped = false; canvas.style.visibility = ""; clearTimeout(dropT); quality(); void stage.ready().then(() => { if (screens.open !== "gpu") return; if (started && w) { screens.pause(w.mission); hud.note("그래픽을 다시 이었다. 화질을 낮췄다", 4); } else screens.title(); }); };
 /** 함께하기. 방장이면 세계를 돌려 알리고, 손님이면 받아 그린다. */
 const party = new Party(screens, { start: (s) => void start(s.id, s.from, s), hq: () => void start("hq"), note: (t) => hud.note(t, 3), ring: () => snd.small("ding"), away: () => !!w?.mission || busy }); screens.party = party;
 /** 이어지는 동안에 새로 시작하라는 말이 오면 마친 뒤에 한다. */ let queued: (() => void) | null = null;
@@ -75,9 +89,9 @@ async function start(id: string, from: "front" | "roof" = "front", sent?: Start)
   const step = screens.loading(id === "hq" ? "본부로 가는 중" : "현장으로 가는 중"); await new Promise((r) => setTimeout(r, 30));
   const seed = TEST ? +(query.get("seed") ?? 1) : (Date.now() ^ (Math.random() * 1e9)) >>> 0, level = TEST ? ((query.get("level") as "normal") ?? "normal") : settings.level, plan = sent ?? (id !== "hq" && party.host?.peers.length ? party.host.start(id, from, level, seed) : null);
   w = plan ? new World(id, structuredClone(plan.host.kit), plan.seed, from, plan.level, structuredClone(plan.guests), plan.host.name) : new World(id, { ...kit }, seed, from, level); if (sent) w.become(sent.you); ears = new Ears(w); hums = humsOf(w); step(0.15);
-  await stage.load(w, (k) => step(0.15 + k * 0.7)); if (!started) { await stage.view.load(); await loadFx((k) => step(0.85 + k * 0.12)); await bench.load(); } if (!TEST && settings.quality === "auto" && settings.rung < 0) gauge(); step(1);
+  await stage.load(w, (k) => step(0.15 + k * 0.7)); if (!started) { await stage.view.load(); await loadFx((k) => step(0.85 + k * 0.12)); await bench.load(); } await stage.ready(); stage.prime(w); if (!TEST && settings.quality === "auto" && settings.rung < 0) gauge(); step(1);
   inp = { ...IDLE, yaw: w.me.yaw, pitch: 0 }; slot = 0; toss = -1; gadget = ""; driving = waiting = false; crouch = false; carry = null; if (stage.canteen) stage.canteen.onSound = (k, p) => snd.small(k as "ui", { p: { x: p.x, y: p.y, z: p.z }, far: 6 }); act = { k: "none", t: 0 }; grabbing = null; binning = null; stage.reaching = null; if (stage.canteen) stage.canteen.taking = false; worn = JSON.stringify(kit); endT = 0; stage.scope = -1; press = null; keys.clear(); acc = 0; auto.fresh(); busy = false; hud.el.className = ""; if (sent) party.guest?.enter(w); else if (plan) party.host?.enter(w);
-  if (id !== "hq" && from !== "roof" && (TEST ? query.has("ride") : settings.ride)) await board(); if (!started && !TEST) { started = true; screens.title(); } else { started = true; if (TEST) screens.close(); else resume(false); } if (queued) { const f = queued; queued = null; f(); }
+  if (id !== "hq" && from !== "roof" && (TEST ? query.has("ride") : settings.ride)) await board(); if (!started && !TEST) { started = true; screens.title(); } else { started = true; if (TEST) screens.close(); else resume(false); } if (queued) { const f = queued; queued = null; f(); } else if (stage.lost) stage.onLost();
 }
 /** 현장으로 가는 차 안. 끝나거나 건너뛰면 승합차 뒤에서 시작한다. */
 let ride: Ride | null = null; const veil = Object.assign(document.createElement("div"), { id: "rideveil" }), rideTip = Object.assign(document.createElement("div"), { id: "ridetip", innerHTML: "<kbd>Space</kbd>건너뛰기" });
@@ -379,11 +393,12 @@ function frame(now: number): void {
   requestAnimationFrame(frame); if (!turn(now)) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; if (busy || !w) return; draw(dt);
 }
 function draw(dt: number): void {
+  if (stage.lost && !w.crew) return;
   // 장비 창에서는 작업대만 그린다. 총 하나라 가벼우니 가장 또렷하게
-  if (screens.open === "gear") { stage.setScale(1); look = { x: 0, y: 0 }; hud.el.classList.add("off"); armory.frame(dt); return; } if (bench.open) bench.close(); stage.setScale(looks().scale);
+  if (screens.open === "gear" && !stage.lost) { stage.setScale(1); look = { x: 0, y: 0 }; hud.el.classList.add("off"); armory.frame(dt); return; } if (bench.open) bench.close(); stage.setScale(looks().scale);
   // 창이 떠 있는 동안에는 임무를 멈춘다. 처음 화면 뒤의 본부는 움직인다
   const run = !screens.open || screens.open === "title" || ((w.crew ? !party.host?.waiting : !w.mission && party.on2) && screens.open !== "load"); if (run && (!ride || w.crew)) { acc += dt; let n = 0; while (acc >= DT && n++ < 5) { tick(); acc -= DT; } if (acc > DT) acc = 0; }
-  if (ride) { if (!screens.open || w.crew) riding(dt); return; }
+  if (stage.lost) return; if (ride) { if (!screens.open || w.crew) riding(dt); return; }
   if ((aimT -= dt) <= 0) { aimT = 0.1; cmdAim = aimed(); { const q = w.mission && w.me.hp > 0 && !w.me.seat && w.gunOf(w.me) ? inSights(w, w.me) : null; mark = q && !q.gone ? (q.side === "cop" ? "cop" : q.side === "civ" ? "civ" : q.pose === "hands" || q.pose === "kneel" || q.pose === "cuffed" ? "quit" : "") : ""; } const l = w.me.hp > 0 && !w.me.climb && !w.me.rope && w.me.rung === undefined && !w.me.air && !w.me.seat ? (w.ladders.length && downNear(w, w.me.yaw) >= 0 ? ("down" as const) : w.vault(w.me.yaw)) : null; hopAim = l === "down" ? "창을 넘어 사다리로 내려가기" : !l || l === "high" ? "" : l.pane >= 0 ? "창을 깨고 넘기" : "짚고 넘기"; } const a = w.me; snd.listen(a.x, a.y + 1.6, a.z, a.yaw); hearing(dt);
   { const l = w.crew && w.me.hp <= 0 && w.t - w.me.deadT > 2.5 && !endT ? w.actors.filter((b) => b.side === "cop" && b.hp > 0).sort((p, q) => +!!q.man - +!!p.man) : []; stage.eyes = l.includes(stage.eyes!) ? stage.eyes : l[0] ?? null; }
   stage.robot = driving && !!w.bot; stage.frame(w, clamp(acc / DT), dt, look, shown(), w.t); look = { x: 0, y: 0 }; hud.el.classList.toggle("off", !!screens.open && screens.open !== "pause"); hud.update(w, stage, run ? dt : 0, { slot, gadget, mark, prompt: w.crew && party.host?.waiting ? `손님 ${party.host.waiting}명이 불러오는 중…` : stage.eyes ? `쓰러졌다. <b>${stage.eyes.name}</b>의 눈으로 보는 중` : run ? prompt() : "", goal: goal(), semi: w.semi, point: pointing }); pace(dt);

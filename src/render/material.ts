@@ -30,11 +30,16 @@ export const LIGHT = /* glsl */ `
   float lamps(vec3 p) { return 1.0 - 0.985 * uDimK * step(uDim.x, p.x) * step(p.x, uDim.z) * step(uDim.y, p.z) * step(p.z, uDim.w); }
   uniform vec4 uSpotP[${SPOTS}], uSpotD[${SPOTS}], uFlashP[${FLASHES}], uFlashB[${FLASHES}]; uniform vec2 uFlashY[${FLASHES}]; uniform vec3 uSpotC[${SPOTS}], uFlashC[${FLASHES}];
   uniform int uSpotN, uFlashN; uniform mediump sampler3D tVol;
-  uniform highp sampler2DShadow tShade; uniform int uShN; uniform vec2 uShS; uniform mat4 uShM[${SPOTS}];
+  uniform int uShN;
+  #ifdef PLAIN
+  float shaded(int i, vec3 p, vec3 n) { return 1.0; }
+  #else
+  uniform highp sampler2DShadow tShade; uniform vec2 uShS; uniform mat4 uShM[${SPOTS}];
   float shaded(int i, vec3 p, vec3 n) {
     vec4 h = uShM[i] * vec4(p + n * 0.022, 1.0); if (h.w <= 0.0) return 1.0; vec3 q = h.xyz / h.w; q.z -= 0.00012;
     vec2 o = uShS * 0.8; return 0.25 * (textureLod(tShade, q + vec3(o.x, o.y, 0.0), 0.0) + textureLod(tShade, q + vec3(-o.x, o.y, 0.0), 0.0) + textureLod(tShade, q + vec3(o.x, -o.y, 0.0), 0.0) + textureLod(tShade, q + vec3(-o.x, -o.y, 0.0), 0.0));
   }
+  #endif
   vec3 baked(vec3 s) { vec3 l = s * s * ${PEAK.toFixed(2)}; return l.r * uWarm * uPower + l.g * uCool + l.b * uSky; }
   vec3 volume(vec3 p) { vec3 q = (p - uVolO) * uVolS; return baked(texture(tVol, clamp(q.xzy, 0.002, 0.998)).rgb) * lamps(p); }
   vec3 live(vec3 p, vec3 n) {
