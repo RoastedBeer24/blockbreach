@@ -192,7 +192,9 @@ const name3 = (d: ModelDef) => d.name in POINTS;
 
 /** 소품의 블록을 막히는 상자로 옮긴다. 돌아간 블록은 감싸는 상자로 (미터). */
 function solidsOf(def: ModelDef): number[][] {
-  return def.boxes.flatMap((b) => {
+  // 비스듬한 난간을 통째로 감싸면 계단 옆이 벽이 된다. 잘게 나누어 감싼다
+  const all = def.name !== "stair_rail" ? def.boxes : def.boxes.flatMap((b) => { if (!b.rot) return [b]; const n = 16, d = (b.to[2] - b.from[2]) / n; return Array.from({ length: n }, (_, i) => ({ ...b, from: [b.from[0], b.from[1], b.from[2] + d * i] as typeof b.from, to: [b.to[0], b.to[1], b.from[2] + d * (i + 1)] as typeof b.to })); });
+  return all.flatMap((b) => {
     const c = b.pivot ?? [0, 1, 2].map((k) => (b.from[k] + b.to[k]) / 2), lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9];
     for (let i = 0; i < 8; i++) {
       const p = [0, 1, 2].map((k) => ((i >> k) & 1 ? b.to[k] : b.from[k]) - c[k]), q = b.rot ? turn(p, b.rot) : p;

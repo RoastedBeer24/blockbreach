@@ -36,6 +36,8 @@ npm run pages          # 빌드한 게임을 GitHub Pages에 올린다 (누구�
 node tools/sitetest.mjs 새폴더   # Pages의 판을 만들어 끊김, 인터넷 없이 켜기, 새 판으로 바꾸기를 시험한다 (받는 길을 고치면)
 npx tsx tools/overlap.ts   # 놓인 소품끼리 파고든 곳. 소품을 옮기면 본다
 TOOL=raid npx tsx tools/audit.ts 2 200 front   # 봇이 노는 동안 튀는 뼈, 벽 속의 총구와 머리, 겹친 몸을 센다 (TOOL=play는 주택). 동작이나 충돌을 고치면 돌린다
+node tools/holes.mjs cold 600 1  # 방을 솎아 그리느라 사라진 것과 뚫려 보이는 곳을 센다 (맵, 장수, 씨앗). 맵이나 level.ts를 고치면 돌린다
+node tools/dig.mjs "p90|wet" "m590m|ads"  # 장전하는 내내 손과 탄창이 총 속으로 들어간 깊이를 잰다 (wet, dry, ads, hip). rig.ts를 고치면 돌린다
 npm run stress         # 두 맵에서 아무 키나 눌러 보고, 장비 창을 마구 누르고, 문의 방법 창과 진입 도구와 깜박이는 면을 본다 (1분). 모텔과 창고는 `node tools/stress.mjs 3000 motel`(또는 `cold`)
 node tools/studio.mjs 이름 "m4a1:0.12,0.12"        # 모델을 게임 셰이더로 찍는다 (방향, 위아래, 배율)
 node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. eye는 눈의 자리, 숫자는 돌려 보기

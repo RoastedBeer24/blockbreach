@@ -48,7 +48,7 @@ const stage = firstStage(), hud = new Hud(), snd = new Sound();
 /** 지향 사격을 켜 두었는가 */ let pointing = false;
 let w: World, inp: Input = { ...IDLE }, busy = true, locked = false, free = TEST, slot = 0, toss = -1, tossed = false, back = 0, endT = 0, crouch = false, look = { x: 0, y: 0 }, started = false, tips = 0;
 const keys = new Set<string>(); let press: { code: string; t: number; done: boolean; /** 누를 때 보던 문 */ door?: number } | null = null;
-const screens = new Screens({ resume: () => resume(), mission: (id, from) => void start(id, from), hq: () => void start("hq"), sound: (k) => { snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; stage.blood = settings.blood; hud.calm = settings.hud === "calm"; stage.sway = settings.shake; if (fitScreen()) stage.resize(); snd.setVolume(settings.volume); snd.musicVolume = settings.music; snd.swell(); quality(); }, gauge: () => { if (w && !busy) gauge(); } });
+const screens = new Screens({ resume: () => resume(), mission: (id, from) => void start(id, from), hq: () => void start("hq"), sound: (k) => { if (k === "ui") return snd.tap(); snd.start(); snd.small(k as "ui"); }, changed: () => { stage.fov = settings.fov; stage.blood = settings.blood; hud.calm = settings.hud === "calm"; stage.sway = settings.shake; if (fitScreen()) stage.resize(); snd.setVolume(settings.volume); snd.musicVolume = settings.music; snd.swell(); quality(); }, gauge: () => { if (w && !busy) gauge(); } });
 /** 장비 창과 그 3D 작업대. */
 const bench = new Bench(stage.gl, () => w.me), armory = new Armory(screens, bench, (k) => { snd.start(); snd.small(k as "ui"); }); screens.armory = armory;
 
@@ -97,7 +97,7 @@ async function start(id: string, from: "front" | "roof" = "front", sent?: Start)
 let ride: Ride | null = null; const veil = Object.assign(document.createElement("div"), { id: "rideveil" }), rideTip = Object.assign(document.createElement("div"), { id: "ridetip", innerHTML: "<kbd>Space</kbd>건너뛰기" });
 async function board(): Promise<void> { document.body.append(veil, rideTip); veil.style.opacity = "1"; try { await stage.boarding(); ride = new Ride(w, snd, hud, !!stage.out?.rain); hud.el.classList.add("ride"); } catch (e) { console.warn(e); veil.remove(); rideTip.remove(); } }
 function riding(dt: number): void {
-  const r = ride!; r.step(dt); veil.style.opacity = String(r.dark); hud.update(w, stage, dt, { slot, gadget, mark: "", prompt: "", goal: "", semi: w.semi, point: false }); if ((hearT -= dt) <= 0) { hearT = 0.15; snd.space(0.2); const v = r.speed; snd.steady([{ id: "ride", key: "ride", gain: 0.05 * (0.35 + 0.65 * v) * Math.min(1, r.t / 0.8), rate: 0.72 + 0.28 * v }, ...(stage.out?.rain ? [{ id: "rain", key: "rainin", gain: 0.03 }] : [])]); }
+  const r = ride!; hud.el.classList.remove("off"); r.step(dt); veil.style.opacity = String(r.dark); hud.update(w, stage, dt, { slot, gadget, mark: "", prompt: "", goal: "", semi: w.semi, point: false }); if ((hearT -= dt) <= 0) { hearT = 0.15; snd.space(0.2); const v = r.speed; snd.steady([{ id: "ride", key: "ride", gain: 0.05 * (0.35 + 0.65 * v) * Math.min(1, r.t / 0.8), rate: 0.72 + 0.28 * v }, ...(stage.out?.rain ? [{ id: "rain", key: "rainin", gain: 0.03 }] : [])]); }
   if (r.done) { ride = null; hud.el.classList.remove("ride"); rideTip.remove(); inp.yaw = w.me.yaw; inp.pitch = 0; veil.style.transition = "opacity .5s"; veil.style.opacity = "0"; setTimeout(() => { veil.remove(); veil.style.transition = ""; }, 600); return; }
   stage.ride(w, r.crew, { yaw: r.yaw, pitch: r.pitch }, dt, r.t, r.speed);
 }
@@ -392,7 +392,13 @@ document.addEventListener("visibilitychange", () => { clock?.terminate(); clock 
 function frame(now: number): void {
   requestAnimationFrame(frame); if (!turn(now)) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; if (busy || !w) return; draw(dt);
 }
+/** 세계가 멈추면 소리도 멈춘다. 그리기가 멎는 때(다른 창으로 갔을 때)도 있어 창이 바뀔 때마다 따로 부른다. */
+function still(): void {
+  const o = screens.open, stop = !!w && !w.crew && !!o && !/^(title|load|result|err)$/.test(o); snd.freeze((document.hidden && !w?.crew) || (stop && !!w.mission)); snd.hold(stop && !w.mission);
+}
+for (const q of ["visibilitychange", "pointerlockchange"]) document.addEventListener(q, still); addEventListener("blur", () => setTimeout(still));
 function draw(dt: number): void {
+  still();
   if (stage.lost && !w.crew) return;
   // 장비 창에서는 작업대만 그린다. 총 하나라 가벼우니 가장 또렷하게
   if (screens.open === "gear" && !stage.lost) { stage.setScale(1); look = { x: 0, y: 0 }; hud.el.classList.add("off"); armory.frame(dt); return; } if (bench.open) bench.close(); stage.setScale(looks().scale);

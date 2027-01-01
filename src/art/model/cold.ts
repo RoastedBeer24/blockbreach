@@ -51,7 +51,14 @@ export const cold: ModelDef[] = [
   prop("railing", ({ b }) => { const y = sheet(C.yellow, 0.62, { g: 0.35 }); for (const x of [-16, -0.4, 15.2]) b([x, 0, -0.4], [x + 0.8, 16.4, 0.4], y); b([-16, 16, -0.5], [16, 17, 0.5], y); b([-16, 8.6, -0.35], [16, 9.3, 0.35], y); b([-16, 0, -0.25], [16, 1.8, 0.25], y); }, 4),
   prop("safe", ({ b }) => { const g = sheet(C.dark, 0.5, { g: 0.4 }); b([-6.5, 0, -6], [6.5, 15, 5], g); b([-5.9, 0.8, 5], [5.9, 14.2, 5.7], front(sheet(C.dark, 0.62, { g: 0.45 }), (u, v, w, h) => { const d = Math.hypot(u - w * 0.32, v - h * 0.36); return d < 1.5 ? (d > 1.2 ? sel(C.steel, 0.8) : Math.floor((Math.atan2(v - h * 0.36, u - w * 0.32) / Math.PI) * 10) % 2 ? sel(C.black, 0.3) : sel(C.steel, 0.5)) : null; })); b([-2.6, 5.4, 5.7], [-2, 9, 6.6], chrome); b([-4, 6.9, 5.7], [-0.6, 7.5, 6.6], chrome); }, 5),
   // 하역장의 문: 접히는 철판 다섯 장, 가운데에 좁은 창
-  prop("dock_door", ({ b }) => { for (let i = 0; i < 5; i++) b([-24, i * 9.6, -0.9], [24, i * 9.6 + 9.4, 0.9], sheet(C.grey, 0.62, { seam: 4.7, g: 0.35 })); for (const x of [-12, 12]) b([x - 3, 30.6, -1], [x + 3, 33, 1], pane(C.screen, 0.5)); b([-4, 2, -1.5], [4, 3, 1.5], flat(C.black, 0.4)); b([-24, 0, -1], [24, 1, 1], flat(C.black, 0.35)); }, 4),
+  // 철계단의 난간: 한 단이 0.28미터 나가고 0.1875미터 오르는 열다섯 단을 따라 비스듬히 오른다. -Z가 위. 옆판이 발판을 받친다
+  prop("stair_rail", ({ b }) => {
+    const y = sheet(C.yellow, 0.62, { g: 0.35 }), T = (Math.atan2(0.1875, 0.28) * 180) / Math.PI, L = 40.6, at = (z: number) => 24 - (z * 0.1875) / 0.28, bar = (h: number, t: number, w: number, l = L, k = 0) => { const Y = at(k) + h; b([-w, Y - t, k - l], [w, Y + t, k + l], y, [T, 0, 0], [0, Y, k]); };
+    bar(16, 0.55, 0.55); bar(8.6, 0.38, 0.38); bar(-1.6, 1.9, 0.3, 38.6, -1.8);
+    for (const z of [-32.6, -11, 11, 32.6]) b([-0.42, at(z) - 2, z - 0.42], [0.42, at(z) + 15.8, z + 0.42], y);
+    for (const z of [-33.4, 33.4]) b([-0.5, at(z) + 15.3, z - 0.6], [0.5, at(z) + 16.5, z + 0.6], y);
+  }, 4),
+  prop("dock_door", ({ b }) => { b([-24, 0.4, -0.6], [24, 47.6, 0.6], flat(C.black, 0.3));  for (let i = 0; i < 5; i++) b([-24, i * 9.6, -0.9], [24, i * 9.6 + 9.4, 0.9], sheet(C.grey, 0.62, { seam: 4.7, g: 0.35 })); for (const x of [-12, 12]) b([x - 3, 30.6, -1], [x + 3, 33, 1], pane(C.screen, 0.5)); b([-4, 2, -1.5], [4, 3, 1.5], flat(C.black, 0.4)); b([-24, 0, -1], [24, 1, 1], flat(C.black, 0.35)); }, 4),
   prop("bollard", ({ b }) => { for (const d of [0, 45]) { b([-1.5, 0, -1.5], [1.5, 15, 1.5], sheet(C.yellow, 0.6), [0, d, 0], [0, 0, 0]); for (const y of [4, 9]) b([-1.55, y, -1.55], [1.55, y + 2, 1.55], flat(C.black, 0.4), [0, d, 0], [0, 0, 0]); } }, 4),
   plate("dock_1", "1", C.navy, 2.2), plate("dock_2", "2", C.navy, 2.2), plate("dock_3", "3", C.navy, 2.2), plate("sign_freeze", "FREEZER -18C", C.blue, 0.5), plate("sign_chill", "CHILLER +2C", C.teal, 0.5), plate("sign_cold", "NORTHWELL COLD STORAGE", C.teal, 2.6),
 ];

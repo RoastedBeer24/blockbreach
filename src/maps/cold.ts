@@ -39,7 +39,7 @@ put("floor_1", 29.1, 11, 1, 1.7); put("floor_2", 29.1, 11, 1, 4.7); put("floor_r
 
 // ---- 철제 통로: 북쪽 벽과 동쪽 벽을 따라 돌고, 서쪽에서 계단으로 내려온다
 const T = 2.9; steel(17.7, T, 0.3, E, F2, 13.8, "grate", true); steel(0.3, T, 0.3, 17.7, F2, 1.6, "grate", true); steel(0.3, T, 1.6, 1.7, F2, 8, "grate", true);
-for (let i = 0; i < 15; i++) { const t = F2 - (i + 1) * 0.1875, z = 8 + i * 0.28; steel(0.3, t - 0.06, z, 1.7, t, z + 0.28, "grate", true); steel(1.7, t + 0.9, z, 1.76, t + 0.96, z + 0.28); if (i % 4 === 2) steel(1.7, t - 0.06, z + 0.1, 1.76, t + 0.9, z + 0.16); }
+for (let i = 0; i < 15; i++) { const t = F2 - (i + 1) * 0.1875, z = 8 + i * 0.28; steel(0.3, t - 0.06, z, 1.7, t, z + 0.28, "grate", true); } put("stair_rail", 1.74, 10.1, 0, 0);
 for (let i = 0; i < 6; i++) put("railing", 17.72, 2.7 + i * 2, 1, F2); for (let i = 0; i < 8; i++) put("railing", 2.7 + i * 2, 1.58, 0, F2); for (let i = 0; i < 3; i++) put("railing", 1.68, 2.7 + i * 2, 1, F2);
 for (const z of [3, 8.6, 13.5]) steel(17.74, 0, z - 0.07, 17.88, T, z + 0.07); for (const x of [6.2, 12]) steel(x - 0.07, 0, 1.44, x + 0.07, T, 1.58); steel(1.54, 0, 7.8, 1.68, T, 7.94); steel(1.54, 0, 1.44, 1.68, T, 1.58);
 
