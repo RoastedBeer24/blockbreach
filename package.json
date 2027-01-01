@@ -15,7 +15,8 @@
     "sound": "node tools/loud.mjs",
     "stress": "node tools/stress.mjs",
     "e2e": "node tools/e2e.mjs",
-    "lan": "node tools/lan.mjs"
+    "lan": "node tools/lan.mjs",
+    "pages": "bash tools/pages.sh"
   },
   "dependencies": {
     "pixelfx": "github:patch-gg/pixelfx#5294518",

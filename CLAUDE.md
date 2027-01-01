@@ -30,6 +30,7 @@ npm run sound          # 소리의 크기를 잰다. 소리를 고친 뒤 -- fit
 npm run e2e            # 빌드한 게임을 진짜로 눌러 본다. 소리 크기의 차례와 아래의 stress도 본다
 npm run lan            # 두 창을 진짜로 이어 함께하기를 눌러 본다 (빌드한 뒤, 1분)
 node tools/photos.mjs  # 브리핑의 현장 사진과 얼굴을 다시 찍는다 (빌드한 뒤. 맵이나 사람 모델을 크게 고쳤을 때)
+npm run pages          # 빌드한 게임을 GitHub Pages에 올린다 (누구나 볼 수 있다. 사용자가 올리라고 할 때만)
 npm run stress         # 두 맵에서 아무 키나 눌러 보고, 장비 창을 마구 누르고, 문의 방법 창과 진입 도구와 깜박이는 면을 본다 (1분). 모텔은 `node tools/stress.mjs 3000 motel`
 node tools/studio.mjs 이름 "m4a1:0.12,0.12"        # 모델을 게임 셰이더로 찍는다 (방향, 위아래, 배율)
 node tools/grip.mjs 이름 m4a1 "eye;" "1.2,0.3,0.45;"  # 1인칭 손과 총. eye는 눈의 자리, 숫자는 돌려 보기
