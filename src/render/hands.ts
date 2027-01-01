@@ -28,7 +28,10 @@ export function wrist(h: Pick<Hold, "at" | "f" | "p">): THREE.Matrix4 {
 }
 export const mixCurl = (a: Curl, b: Curl, k: number): Curl => { const o = {} as Curl; for (const f of Object.keys(a) as Finger[]) o[f] = a[f].map((v, i) => v + (b[f][i] - v) * k); return o; };
 const at = new Map(HAND_BONES.map((b, i) => [b.name, { i, p: b.pivot }]));
-const FORE = 0.36, UPPER = 0.35;
+/** 팔뚝이 내려가는 기울기의 한계와, 손목이 편하게 꺾이는 각과 끝까지 꺾인 각 (라디안) */
+const LOW = -0.42, SOFT = 28 * RAD, HARD = 60 * RAD;
+/** 손목에서 팔꿈치까지, 팔꿈치에서 어깨까지 (미터). 실제 사람의 길이다 */
+const FORE = 0.28, UPPER = 0.31;
 const E = new THREE.Euler(), T = new THREE.Matrix4(), R = new THREE.Matrix4();
 /** 손 하나의 뼈를 놓는다. elbow는 팔꿈치의 자리(미터). */
 export function layHand(out: THREE.Matrix4[], side: "R" | "L", palm: THREE.Matrix4, c: Curl, elbow: THREE.Vector3): void {
@@ -38,8 +41,13 @@ export function layHand(out: THREE.Matrix4[], side: "R" | "L", palm: THREE.Matri
     if (f === "thumb") J.multiply(R.makeRotationFromEuler(E.set(-k[1] * RAD, k[0] * m * RAD, -k[2] * m * RAD, "YXZ"))); else J.multiply(R.makeRotationFromEuler(E.set(-k[1] * RAD, k[0] * m * RAD, 0, "YXZ")));
     for (let i = 0; i < 3; i++) { if (i) J.multiply(T.makeTranslation(0, 0, -q.len[i - 1] * 0.01)).multiply(R.makeRotationX(-k[(f === "thumb" ? 2 : 1) + i] * RAD)); const b = at.get(`${f}${i + 1}${side}`)!; out[b.i].copy(J).multiply(T.makeTranslation(-b.p[0] * 0.01, -b.p[1] * 0.01, -b.p[2] * 0.01)); }
   }
-  // 팔뚝과 위팔: elbow는 어깨 쪽의 먼 자리다. 팔이 그보다 길게 늘어나지 않게 팔꿈치를 아래로 굽혀 두 마디로 잇는다
-  const w = V().setFromMatrixPosition(palm), far = elbow.clone().sub(w), d = Math.max(0.01, far.length()), dir = far.divideScalar(d), k = Math.max(1, d / (FORE + UPPER - 0.004)), F = FORE * k, U = UPPER * k, up = V(0, 1, 0).transformDirection(palm); up.y += 0.35;
-  const bend = d > FORE * 1.04 ? Math.acos(Math.max(-1, Math.min(1, (F * F + d * d - U * U) / (2 * F * d)))) : 0, pole = V(m * 0.75, -1, 0.15); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); const Z = dir.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend)).normalize(), joint = w.clone().addScaledVector(Z, F);
-  const lay = (name: string, at0: THREE.Vector3, z: THREE.Vector3, s: number) => { const X = V().crossVectors(up, z).normalize(), Y = V().crossVectors(z, X); out[at.get(name)!.i].makeBasis(X, Y, z.clone().multiplyScalar(s)).setPosition(at0); }; lay(`fore${side}`, w, Z, F / 0.37); lay(`upper${side}`, joint, bend > 0.001 ? elbow.clone().sub(joint).normalize() : dir, k);
+  // 팔뚝과 위팔: elbow는 동작마다 적은 어깨 쪽의 자리로, 눈 아래의 진짜 어깨를 그쪽으로 조금 옮긴다. 가까우면 팔꿈치를 아래로 굽히고, 손이 더 멀면 팔을 늘이지 않고 어깨가 따라 나간다 (화면 밖이라 보이지 않는다)
+  const w = V().setFromMatrixPosition(palm), far = V(m * 0.2, -0.3, -0.09).lerp(elbow, 0.2).sub(w), d = Math.max(0.01, far.length()), dir = far.divideScalar(d), F = FORE, U = UPPER, D = Math.min(d, FORE + UPPER - 0.012), sh = w.clone().addScaledVector(dir, D), up = V(0, 1, 0).transformDirection(palm); up.y += 0.35;
+  const bend = Math.acos(Math.max(-1, Math.min(1, (F * F + D * D - U * U) / (2 * F * D)))), pole = V(m * 0.42, -1, 0.1); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); const Z = dir.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend)).normalize();
+  // 손목은 사람만큼만 꺾인다. 더 꺾일 자리면 팔뚝을 손등 쪽으로 돌리고, 팔꿈치와 어깨가 따라간다
+  { const back = V().setFromMatrixColumn(palm, 2).normalize(), c0 = Math.max(-1, Math.min(1, back.dot(Z))), a = Math.acos(c0); if (a > SOFT) { const b = SOFT + (HARD - SOFT) * (1 - Math.exp(-(a - SOFT) / (HARD - SOFT))), side = Z.clone().addScaledVector(back, -c0); if (side.lengthSq() > 1e-8) { side.normalize(); Z.copy(back).multiplyScalar(Math.cos(b)).addScaledVector(side, Math.sin(b)); } } }
+  // 손목보다 먼저인 것: 팔은 늘 화면 아래에서 올라온다. 옆이나 위에서 나오면 떠 보인다
+  if (Z.y > LOW) { Z.y = LOW + (Z.y - LOW) * 0.2; Z.normalize(); }
+  const joint = w.clone().addScaledVector(Z, F);
+  const lay = (name: string, at0: THREE.Vector3, z: THREE.Vector3) => { const X = V().crossVectors(up, z).normalize(), Y = V().crossVectors(z, X); out[at.get(name)!.i].makeBasis(X, Y, z).setPosition(at0); }; lay(`fore${side}`, w, Z); lay(`upper${side}`, joint, sh.sub(joint).normalize());
 }

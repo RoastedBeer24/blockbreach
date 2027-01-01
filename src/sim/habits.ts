@@ -28,11 +28,15 @@ export function pickHabit(w: World, a: Actor): Habit | null {
   for (let k = 0; k < 10; k++) { const n = R.pick(l), p = v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]); if (w.nav.door[n] >= 0) continue; const see = [...D.windows.filter((q) => Math.abs(q.y - a.y) < 1).map((q) => ({ x: q.x, z: q.z, s: 0.6 })), ...w.sp.doors.filter((q) => Math.abs(q.def.y - a.y) < 1).map((q) => ({ x: q.def.x, z: q.def.z, s: 1 }))].filter((q) => dist2(q, p) < 5 && dist2(q, p) > 1); for (const q of see) { const s = q.s - dist2(q, p) * 0.12 + R.next() * 0.6; if (s > bs) (bs = s), (best = { k: "watch", to: p, yaw: yawTo(p.x, p.z, q.x, q.z), t: R.range(4, 11) }); } }
   return best;
 }
-/** 앉아 있던 이를 일으킨다. 급하면 바로, 아니면 천천히. */
-export function rise(a: Actor): void { if (!a.seat) return; a.x = a.seat.fx; a.z = a.seat.fz; a.y = a.seat.y0; a.seat = null; }
+/** 놀라 벌떡 일어난다. 의자 앞까지는 stepRise가 몇 틱에 걸쳐 옮긴다. */
+export function rise(a: Actor): void { if (a.seat) a.seat.up = a.seat.rush = true; }
+/** 앉은 자리에서 곧바로 벗어난다 (숨으러 기어들 때, 다 일어섰을 때). */
+export function unseat(a: Actor): void { if (!a.seat) return; a.x = a.seat.fx; a.z = a.seat.fz; a.y = a.seat.y0; a.seat = null; }
+/** 벌떡 일어서는 한 틱: 엉덩이를 떼며 앞으로 쏠린다. 다 서면 참. */
+export function stepRise(a: Actor): boolean { const q = a.seat!; q.k = near(q.k, 0, DT / 0.42); const e = q.k * q.k * (3 - 2 * q.k); a.x = lerp(q.fx, q.x, e); a.z = lerp(q.fz, q.z, e); a.y = q.y0; a.vx = a.vz = 0; if (q.k > 0) return false; unseat(a); return true; }
 export function stepCalm(w: World, a: Actor): void {
   const b = a.brain!; a.aiming = false; let h = b.habit;
-  if (a.seat) { const q = a.seat; q.k = near(q.k, q.up ? 0 : 1, DT / (q.up ? 0.6 : 0.8)); const e = q.k * q.k * (3 - 2 * q.k); a.x = lerp(q.fx, q.x, e); a.z = lerp(q.fz, q.z, e); a.y = q.y0; a.vx = a.vz = 0; if (h && (h.t -= DT) <= 0) q.up = true; if (q.up && q.k <= 0) { rise(a); b.habit = undefined; b.t = w.rng.range(1, 4); } a.yaw = turnTo(a.yaw, q.yaw + Math.sin(w.t * 0.35 + a.id) * 0.45, DT * 1.5); return; }
+  if (a.seat) { const q = a.seat; q.k = near(q.k, q.up ? 0 : 1, DT / (q.up ? 0.6 : 0.8)); const e = q.k * q.k * (3 - 2 * q.k); a.x = lerp(q.fx, q.x, e); a.z = lerp(q.fz, q.z, e); a.y = q.y0; a.vx = a.vz = 0; if (h && (h.t -= DT) <= 0) q.up = true; if (q.up && q.k <= 0) { unseat(a); b.habit = undefined; b.t = w.rng.range(1, 4); } a.yaw = turnTo(a.yaw, q.yaw + Math.sin(w.t * 0.35 + a.id) * 0.45, DT * 1.5); return; }
   if (b.goal) { if (w.go(a, b.goal, 1.25) || a.nav.fail) b.goal = null; return; }
   if (!h) { w.halt(a); if ((b.t -= DT) > 0) return; h = b.habit = pickHabit(w, a) ?? undefined; b.t = w.rng.range(2, 6); a.nav.fail = false; if (!h) return; }
   if (!h.at) { if (w.go(a, h.to, h.k === "round" ? 1.35 : 1.15, 0.18)) h.at = true; else if (a.nav.fail) { b.habit = undefined; a.nav.fail = false; } return; }

@@ -2,11 +2,12 @@
 // 게임과 같은 화면(canvas)의 가운데 자리에 그리고, 창이 열려 있는 동안만 돈다.
 import * as THREE from "three";
 import { JOINTS, WEAR } from "../art/model/people";
-import { like, THROWS, type AmmoId, type GunId, type ThrowId, type VestId } from "../sim/arms";
+import { GUNS, like, THROWS, type AmmoId, type GunId, type ThrowId, type VestId } from "../sim/arms";
 import { hidden, MAINS, SLOTS, type Parts, type Slot, SIDES } from "../sim/parts";
 import type { Actor } from "../sim/world";
 import { modelMaterial, shared } from "./material";
 import { geometry, loadModel, textureOf, type Model } from "./models";
+import { BOX } from "./fit";
 import { Rig } from "./pose";
 import { visorPane, goggle, wears, type Worn } from "./wear";
 
@@ -19,10 +20,10 @@ interface Move { slot: Place; t: number; out: string[]; in: string[]; rung: bool
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), OUT = 0.24, IN = 0.42, ZERO = new THREE.Matrix4().makeScale(0, 0, 0), SPIN = Math.PI / 2;
 const ease = (k: number) => 1 - (1 - k) ** 3, clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), damp = (a: number, b: number, r: number, dt: number) => a + (b - a) * (1 - Math.exp(-r * dt));
 /** 자리마다 부품이 오가는 길 (cm). 소음기는 총구 앞에서 돌려 끼운다. */
-const PATH: Record<Place, [number, number, number]> = { optic: [0, 11, 3], muzzle: [0, 0, -17], grip: [0, -12, 0], light: [0, 0, -14], laser: [0, 8, -7], shells: [-9, 0, 0], ammo: [0, -17, 1.5] };
+const PATH: Record<Place, [number, number, number]> = { optic: [0, 11, 3], muzzle: [0, 0, -17], grip: [0, -12, 0], light: [0, 0, -14], laser: [0, 8, -7], shells: [-9, 0, 0], mag: [0, -17, 1.5], stock: [0, 0, 15], ammo: [0, -17, 1.5] };
 /** 옆이 아니라 앞을 보여 주는 도구와 그 각도. */
 const FLAT = new Map<string, number>([["batshield", Math.PI - 0.5], ["charge", -0.4], ["slugs", -0.35], ["robot", Math.PI - 0.7], ["medkit", 0.5], ["climb_fold", 0.45]]);
-const mags = /^(mag|s\d|r\d)$/;
+const mags = BOX;
 
 export class Bench {
   open = false; /** 끼워지는 순간의 소리 */ onSound: (k: "fit" | "screw" | "strap" | "click") => void = () => {}; /** 다 찍힌 사진 */ onShot: (key: string, url: string) => void = () => {};
@@ -66,14 +67,14 @@ export class Bench {
   view(place: Place | null, now = false): void { this.place = place; this.aim(); if (now) { this.yaw = this.yawT - 0.5; this.pitch = this.pitchT; this.zoom = this.zoomT * 0.9; this.at.copy(this.atT); } }
   /** 그 자리의 가운데 (총의 좌표). 비어 있으면 달릴 수 있는 것의 자리. */
   private anchor(id: GunId, slot: Place): THREE.Vector3 {
-    const p = this.props.get(id)!; if (slot === "ammo") return this.bounds(p, like(id) === "r870" ? [p.names.includes("pump") ? "pump" : "lifter"] : ["mag"]).getCenter(V());
+    const p = this.props.get(id)!; if (slot === "ammo") return this.bounds(p, GUNS[id as GunId]?.single ? [p.names.includes("pump") ? "pump" : "lifter"] : ["mag"]).getCenter(V());
     const d = SLOTS[id]!.find((q) => q.slot === slot)!, l = Object.values(d.list).flatMap((q) => q.bones).filter((b) => b !== "irDn" && b !== "mount"); return this.bounds(p, l).getCenter(V());
   }
   private aim(): void {
     const s = this.what; if (!s) return;
     if (s.k === "gun") {
       const all = this.whole(s).getCenter(V()); if (!this.place) { this.atT.copy(all); this.yawT = FLAT.get(s.id) ?? SPIN - 0.3; this.pitchT = s.id === ("robot" as GunId) ? 0.42 : 0.13; this.zoomT = 1; return; }
-      const a = this.anchor(s.id, this.place), right = a.x > 0.008, Y: Record<Place, [number, number, number]> = { optic: [0.86, 0.3, 2.5], muzzle: [2.05, 0.14, 2.5], grip: [1.75, -0.22, 2.4], light: [2, 0.12, 2.5], laser: [1.95, 0.42, 2.5], shells: [1.5, 0.14, 2.4], ammo: [1.42, 0.04, 1.5] }, [y, p, z] = Y[this.place]; this.atT.copy(a).lerp(all, this.place === "ammo" ? 0.35 : 0.12); this.yawT = right ? -y : y; this.pitchT = p; this.zoomT = z * (SIDES.includes(s.id) ? 0.62 : 1);
+      const a = this.anchor(s.id, this.place), right = a.x > 0.008, Y: Record<Place, [number, number, number]> = { optic: [0.86, 0.3, 2.5], muzzle: [2.05, 0.14, 2.5], grip: [1.75, -0.22, 2.4], light: [2, 0.12, 2.5], mag: [1.42, 0.04, 1.6], stock: [1.3, 0.16, 1.9], laser: [1.95, 0.42, 2.5], shells: [1.5, 0.14, 2.4], ammo: [1.42, 0.04, 1.5] }, [y, p, z] = Y[this.place]; this.atT.copy(a).lerp(all, this.place === "ammo" ? 0.35 : 0.12); this.yawT = right ? -y : y; this.pitchT = p; this.zoomT = z * (SIDES.includes(s.id) ? 0.62 : 1);
     } else if (s.k === "man") { const L = s.look; this.atT.set(0, L === "head" ? 1.72 : L === "body" ? 1.34 : 0.95, 0); this.yawT = Math.PI - 0.5; this.pitchT = L === "head" ? 0.02 : 0.06; this.zoomT = L === "head" ? 2.5 : L === "body" ? 1.45 : 1; }
     else { this.atT.set((Math.max(1, s.k === "bangs" ? s.l.length : 1) - 4) * 0.0425, 0.012, 0); this.yawT = 0.5; this.pitchT = 0.22; this.zoomT = 1; }
   }
@@ -119,7 +120,7 @@ export class Bench {
   private drawGun(s: Extract<Show, { k: "gun" }>, P: THREE.Matrix4, dt: number): void {
     const p = this.props.get(s.id)!, off = hidden(s.id, s.parts), at = new Map<string, THREE.Matrix4>(), gone = new Set<string>(); p.mesh.visible = true;
     for (const m of this.moves) {
-      const was = m.t; m.t += dt; const leaving = m.t < OUT, u = leaving ? (m.t / OUT) ** 2 : 1 - ease(clamp((m.t - OUT) / IN)), l = m.slot === "ammo" ? p.names.filter((n) => mags.test(n)) : leaving ? m.out : m.in; if (was < 0.03 && m.out.length && m.slot !== "ammo" && !m.rung && was === 0) this.onSound("click"); if (m.slot === "ammo" && leaving && was === 0) this.onSound("click");
+      const was = m.t; m.t += dt; const leaving = m.t < OUT, u = leaving ? (m.t / OUT) ** 2 : 1 - ease(clamp((m.t - OUT) / IN)), l = m.slot === "ammo" ? p.names.filter((n) => mags.test(n) && !off.has(n)) : leaving ? m.out : m.in; if (was < 0.03 && m.out.length && m.slot !== "ammo" && !m.rung && was === 0) this.onSound("click"); if (m.slot === "ammo" && leaving && was === 0) this.onSound("click");
       if (l.length) { const M = this.slide(p, s.id, m.slot, l, u); for (const b of l) at.set(b, M); } if (leaving) for (const b of m.in) if (m.slot !== "ammo") gone.add(b); if (!leaving && m.slot === "ammo") this.round.id = this.round.next;
       if (!m.rung && m.t > OUT + IN * (m.slot === "muzzle" ? 0.36 : 0.5)) { m.rung = true; if (m.in.length || m.slot === "ammo") { this.onSound(m.slot === "muzzle" ? "screw" : "fit"); this.vk += 1.1; } }
     }

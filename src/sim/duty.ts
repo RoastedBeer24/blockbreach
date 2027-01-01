@@ -2,7 +2,7 @@
 import type { Line } from "./talk";
 import { readClue } from "./clues";
 import { proofsLeft, takeProof } from "./deal";
-import { rise } from "./habits";
+import { unseat } from "./habits";
 import { damp, dist2, dist3, fwd, turnTo, v3, yawTo, type V3 } from "./math";
 import type { Door } from "./space";
 import { beyond, type Order } from "./squad";
@@ -42,7 +42,7 @@ const NESTS: Record<string, Nest["k"]> = { wardrobe: "closet", locker: "closet",
 export function nestNear(w: World, p: V3, far: number): { prop: number; k: Nest["k"]; at: V3 } | null {
   let best: { prop: number; k: Nest["k"]; at: V3 } | null = null, bd = far; w.map.def.props.forEach((q, i) => { const k = NESTS[q.m]; if (!k || Math.abs((q.y ?? 0) - p.y) > 0.6) return; const d = dist2(q, p); if (d >= bd || w.sp.room(q.x, (q.y ?? 0), q.z) < 0 && k === "bed") return; const f = fwd([Math.PI, -Math.PI / 2, 0, Math.PI / 2][q.turn ?? 0]), n = w.nav.near(q.x + f.x * (k === "bed" ? 0 : 0.7), p.y, q.z + f.z * (k === "bed" ? 0 : 0.7), k === "bed" ? 9 : 3); if (n < 0 || w.sp.room(w.nav.x[n], w.nav.y[n], w.nav.z[n]) !== w.sp.room(p.x, p.y, p.z)) return; bd = d; best = { prop: i, k, at: v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]) }; }); return best;
 }
-export function crawl(w: World, a: Actor, n: { prop: number; k: Nest["k"] }): void { const q = w.map.def.props[n.prop]; rise(a); a.nest = { prop: n.prop, k: n.k, t: 0, x: a.x, z: a.z }; a.x = a.px = q.x; a.z = a.pz = q.z; a.vx = a.vz = 0; a.crouch = 1; a.aiming = false; w.ev.push({ t: "door", door: -1, how: "peek", p: v3(q.x, a.y + 0.6, q.z) }); }
+export function crawl(w: World, a: Actor, n: { prop: number; k: Nest["k"] }): void { const q = w.map.def.props[n.prop]; unseat(a); a.nest = { prop: n.prop, k: n.k, t: 0, x: a.x, z: a.z }; a.x = a.px = q.x; a.z = a.pz = q.z; a.vx = a.vz = 0; a.crouch = 1; a.aiming = false; w.ev.push({ t: "door", door: -1, how: "peek", p: v3(q.x, a.y + 0.6, q.z) }); }
 /** 숨은 데서 나온다. 들켜서 나오면 대개 손을 들고, 기회를 보아 나오면 쏜다. */
 export function emerge(w: World, a: Actor, found: boolean): void {
   const n = a.nest; if (!n) return; a.nest = undefined; a.x = a.px = n.x; a.z = a.pz = n.z; a.crouch = 0.5; const b = a.brain; if (!b) { a.pose = "cower"; return; } b.t = 14; b.goal = null; const me = w.cops().sort((p, q) => dist2(p, a) - dist2(q, a))[0];

@@ -1,6 +1,7 @@
 // 감전: 테이저의 두 침이 꽂히면 온몸이 굳어 떨리다가 뻣뻣하게 쓰러진다. 전선이 이어져 있는 동안은 다시 흘릴 수 있다.
 import { free } from "./hostage";
 import { clamp, dist3, fwd, near, turnTo, v3, type V3 } from "./math";
+import { rise } from "./habits";
 import { DT, type Actor, type World } from "./world";
 
 export interface Zap { /** 쏜 사람 */ by: number; /** 맞은 뒤의 시간 */ t: number; /** 전기가 끊기는 때 */ len: number; /** 다 일어나는 때 */ end: number; /** 누운 정도 0..1 */ lie: number; /** front, back 쓰러지는 쪽. sink는 누울 데가 없어 무릎부터 주저앉는다. stay는 그 자세 그대로 굳는다 */ how: "front" | "back" | "sink" | "stay"; /** 쓰러질 자리를 찾아 돌아서는 쪽 */ yaw: number; /** 전선이 이어져 있다 */ wire: boolean; /** 그만두라는 말을 들었다 */ give?: boolean; /** 전기가 아니라 누웠다 일어나는 중 (medic.ts) */ up?: boolean }
@@ -13,7 +14,7 @@ export const lain = (a: Actor): boolean => (a.zap?.lie ?? 0) > 0.5;
 export function zapOn(w: World, by: Actor, b: Actor): void {
   const long = b.man ? 3 : CYCLE, room = (s: number, yaw: number) => { const f = fwd(yaw); return [0.25, 0.7].every((h) => w.sp.clear(v3(b.x, b.y + h, b.z), v3(b.x + f.x * s * 1.75, b.y + h, b.z + f.z * s * 1.75))) && Math.abs(w.sp.ground(b.x + f.x * s * LONG, b.y, b.z + f.z * s * LONG, 0.15) - b.y) < 0.12; };
   const up = b.pose === "stand" && !b.man && !b.rope && b.rung === undefined && !b.climb && b.held < 0, ahead = w.rng.chance(0.6) ? 1 : -1; let s = 0, yaw = b.yaw; if (up) for (const o of [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35]) { const q = [ahead, -ahead].find((n) => room(n, b.yaw + o)); if (q) { s = q; yaw = b.yaw + o; break; } }
-  if (b.grab >= 0) { const c = w.actors[b.grab]; b.grab = -1; b.lean = 0; free(w, c); } b.seat = null; b.reload = 0; b.aiming = false; b.nav.path = [];
+  if (b.grab >= 0) { const c = w.actors[b.grab]; b.grab = -1; b.lean = 0; free(w, c); } if (b.man) b.seat = null; else rise(b); b.reload = 0; b.aiming = false; b.nav.path = [];
   b.zap = { by: by.id, t: 0, len: long, end: long + (b.man ? 0.5 : up ? REST + RISE : 1.4), lie: 0, yaw, how: s > 0 ? "front" : s < 0 ? "back" : up ? "sink" : "stay", wire: true }; b.stun = Math.max(b.stun, b.zap.end);
   w.ev.push({ t: "zap", id: b.id, by: by.id, k: "hit", p: w.chest(b) }); if (b.side !== "cop" && w.gunOf(b) && w.rng.chance(0.82)) w.disarm(b); if (!b.man) { b.talkT = -9; w.say(b, "zapped", true); }
 }

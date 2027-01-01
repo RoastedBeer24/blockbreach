@@ -38,6 +38,8 @@ export const M = {
   /** 레일의 이. 윗면에 홈마다 번호가 새겨져 있다 */
   rail: mat(G.alu, { v: 0.5, g: 0.36, w: 0.22 }),
 };
+/** G33의 경첩: 레일 윗면에서 오른쪽과 위로 (cm). 젖히면 이 축으로 돈다. */
+export const FLIP = { x: 2.3, y: 0.95 };
 export type Build = ReturnType<typeof builder>;
 export function builder() {
   const S = sculpt(), { add } = S, T8 = Math.tan(Math.PI / 8);
@@ -95,10 +97,35 @@ export function builder() {
     tube(bone, "z", 1.9, base + 1.45, 1.05, z0, z0 + 2.2, k); tube(bone, "z", 1.9, base + 1.45, 0.75, z0 - 0.08, z0 + 0.2, mat(G.red, { v: 0.2, g: 1 })); for (const x of [-1.9, -0.4]) { tube(bone, "z", x, base + 1.75, 0.66, z0 + 0.6, z0 + 1.8, k); tube(bone, "z", x, base + 1.75, 0.36, z0 + 0.5, z0 + 0.7, mat(G.steel, { v: 0.2, g: 1 })); }
     tube(bone, "y", 1.6, z0 + 7.6, 0.75, base + 2.4, base + 2.85, k); tube(bone, "y", -1.6, z0 + 5, 0.55, base + 2.4, base + 2.7, k); add(bone, [2.9, base + 0.9, z0 + 9], [3.6, base + 2.1, z0 + 11.4], k);
   };
+  /** Steiner OTAL-C: 옆에 붙이는 작은 레이저. (x, y)는 빛이 나오는 축, z0은 앞. */
+  const otal = (x: number, y: number, z0: number, bone: string) => { const s = x < 0 ? -1 : 1, lo = Math.min(x - s * 0.9, x + s * 0.9); add(bone, [lo, y - 1.5, z0 + 0.6], [lo + 1.8, y + 0.9, z0 + 7.4], mat(G.alu, { v: 0.46, g: 0.34, w: 0.2 }, engrave([{ s: "OTAL-C", side: s, z: s < 0 ? z0 + 2 : z0 + 6.2, y: y - 0.1, k: 0.17, c: [176, 178, 180, 254] }]))); tube(bone, "z", x, y, 0.62, z0, z0 + 0.8, M.aluDark); tube(bone, "z", x, y, 0.36, z0 - 0.06, z0 + 0.2, mat(G.red, { v: 0.2, g: 1 })); add(bone, [x + s * 0.85 - 0.14, y - 0.8, z0 + 4.6], [x + s * 0.85 + 0.14, y, z0 + 6.4], M.rubber); };
   /** 소음기. (0, y)는 총열축, z1은 총구 쪽 끝(뒤), r은 반지름. */
   const can = (y: number, z1: number, long: number, r: number, name: string, bone: string) => { const c = mat(G.steel, { v: 0.4, g: 0.4, w: 0.2, n: 0.06, long: true }, engrave([{ s: name, side: -1, z: z1 - long + 3, y: y + 0.5, k: 0.14, c: [150, 152, 154, 254] }])); tube(bone, "z", 0, y, r, z1 - long, z1, c); tube(bone, "z", 0, y, r * 0.86, z1 - long - 0.35, z1 - long + 0.1, M.steel); tube(bone, "z", 0, y, 0.42, z1 - long - 0.4, z1 - long, M.hole); for (let i = 0; i < 3; i++) ring(bone, "z", 0, y, r * 0.98, r + 0.12, z1 - 1 - i * 0.7, z1 - 0.7 - i * 0.7, M.steel); };
   /** 탄창 위로 보이는 실탄. */
   const round = (bone: string, x: number, y: number, z: number, r: number, cas: number, bullet: number, rot?: V3) => { void rot; tube(bone, "z", x, y, r, z - cas, z, M.brass); tube(bone, "z", x, y, r * 0.86, z - cas - bullet * 0.55, z - cas, M.copper); tube(bone, "z", x, y, r * 0.5, z - cas - bullet, z - cas - bullet * 0.55, M.copper); };
-  return { ...S, tube, ring, strip, loft, rail, t2, light, well, exps, peq, can, round };
+  /** EOTech G33 배율경. 오른쪽 경첩(FLIP)으로 젖힌다. y는 광축, z는 가운데, base는 레일의 윗면. */
+  const g33 = (y: number, z: number, base: number, mount: string, bone: string) => {
+    const a = M.alu, d = M.aluDark, hx = FLIP.x, hy = base + FLIP.y; add(mount, [-1.35, base - 0.55, z - 2.2], [1.35, base + 0.45, z + 2], a); add(mount, [1.2, base - 0.3, z - 1.9], [hx + 0.35, base + 0.5, z + 1.7], a); tube(mount, "x", base, z - 1.2, 0.36, -2, -1.3, M.steel); tube(mount, "x", base, z + 1, 0.36, -2, -1.3, M.steel); tube(mount, "z", hx, hy, 0.5, z - 2.1, z - 0.9, M.steel); tube(mount, "z", hx, hy, 0.5, z + 0.7, z + 1.9, M.steel);
+    tube(bone, "z", hx, hy, 0.48, z - 0.85, z + 0.65, d); add(bone, [-1.05, base + 0.6, z - 1.8], [hx + 0.2, base + 1.35, z + 1.5], a); add(bone, [-1.05, base + 1.2, z - 1.7], [1.05, y - 1.6, z + 1.4], mat(G.alu, { v: 0.43, g: 0.3 }, (t, p) => (Math.abs(t.nx) > 0.5 && p.side > 0.6 && p.top > 0.2 && p.low > 0.2 ? -0.35 : 0)));
+    ring(bone, "z", 0, y, 1.5, 1.86, z - 4.6, z + 4.4, mat(G.alu, { v: 0.45, g: 0.34, long: true }, engrave([{ s: "EOTECH", side: -1, z: z - 2.6, y: y + 0.45, k: 0.16 }]))); ring(bone, "z", 0, y, 1.5, 2.05, z - 1.9, z + 1.6, a); ring(bone, "z", 0, y, 1.5, 2.12, z + 2.9, z + 4.9, M.ribs); ring(bone, "z", 0, y, 1.45, 2.02, z - 4.95, z - 4.1, d); tube(bone, "x", y, z - 2.9, 0.42, 1.8, 2.25, d); tube(bone, "y", 0, z - 2.9, 0.42, y + 1.8, y + 2.2, d); tube(bone, "z", 0, y, 1.46, z - 4.6, z - 4.4, M.glass);
+  };
+  /** Trijicon ACOG TA31. 위에 누운 붉은 광섬유가 조준점을 밝힌다. */
+  const acog = (y: number, z: number, base: number, bone: string) => {
+    const a = mat(G.alu, { v: 0.47, g: 0.24, w: 0.2, n: 0.1 }), d = M.aluDark; add(bone, [-1.25, base - 0.55, z - 3.6], [1.25, base + 0.5, z + 3.2], a); for (const q of [z - 2.2, z + 1.8]) { tube(bone, "x", base, q, 0.62, 1.2, 2, M.steel); tube(bone, "x", base, q, 0.34, -1.75, -1.2, M.steel); } add(bone, [-0.95, base + 0.4, z - 3], [0.95, y - 1.5, z + 2.6], mat(G.alu, { v: 0.43, g: 0.24 }, (t, p) => (Math.abs(t.nx) > 0.5 && p.side > 0.9 && p.top > 0.25 && p.low > 0.25 ? -0.4 : 0)));
+    const sk = mat(G.alu, { v: 0.47, g: 0.24, w: 0.2, n: 0.1 }, engrave([{ s: "TRIJICON", side: -1, z: z - 2.9, y: y + 0.5, k: 0.15 }, { s: "ACOG 4X32", side: 1, z: z + 2.6, y: y + 0.4, k: 0.12 }])); ring(bone, "z", 0, y, 1.66, 2.15, z - 7, z - 4.2, a); tube(bone, "z", 0, y, 1.64, z - 6.7, z - 6.5, M.glass); add(bone, [-1.75, y - 1.75, z - 4.4], [1.75, y + 1.6, z + 3.2], sk); add(bone, [-1.4, y + 1.5, z - 4.2], [1.4, y + 1.95, z + 3], a); ring(bone, "z", 0, y, 1.16, 1.75, z + 3, z + 7, a); ring(bone, "z", 0, y, 1.16, 1.95, z + 5.6, z + 7.3, M.rubber);
+    add(bone, [-0.34, y + 1.9, z - 4.6], [0.34, y + 2.3, z + 1.6], d); tube(bone, "z", 0, y + 2.28, 0.2, z - 4.5, z + 1.5, mat(G.red, { v: 0.85, g: 0.7, n: 0, w: 0 })); tube(bone, "x", y + 0.2, z - 0.6, 0.72, 1.7, 2.45, d); tube(bone, "y", 0, z + 2.35, 0.62, y + 1.9, y + 2.5, d);
+  };
+  /** Vortex Razor 1-6x24. 한 몸으로 이어진 받침, 배율 고리에는 엄지 지레가 달렸다. ring은 배율 고리의 뼈. */
+  const razor = (y: number, z: number, base: number, bone: string, dial: string) => {
+    const a = mat(G.tan, { v: 0.2, g: 0.3, w: 0.16 }), k = M.alu, d = M.aluDark, tb = mat(G.tan, { v: 0.2, g: 0.3, w: 0.16, long: true }, engrave([{ s: "VORTEX", side: -1, z: z + 0.1, y: y + 0.45, k: 0.17, c: [150, 146, 134, 254] }])); ring(bone, "z", 0, y, 1.3, 1.72, z - 13, z - 2.6, tb); tube(bone, "z", 0, y, 1.3, z - 12.7, z - 12.5, M.glass); ring(bone, "z", 0, y, 1.3, 1.86, z - 13.3, z - 12.3, a); tube(bone, "z", 0, y, 1.52, z - 2.8, z + 3.4, tb);
+    add(bone, [-1.85, y - 1.85, z - 2.6], [1.85, y + 1.85, z + 0.6], mat(G.tan, { v: 0.2, g: 0.3, w: 0.16 }, engrave([{ s: "RAZOR HD", side: 1, z: z + 0.2, y: y + 0.4, k: 0.09, c: [150, 146, 134, 254] }]))); tube(bone, "y", 0, z - 1, 1.35, y + 1.8, y + 2.9, d); tube(bone, "x", y, z - 1, 1.35, 1.8, 2.9, d); tube(bone, "x", y, z - 1, 1.45, -3.1, -1.8, d); tube(bone, "x", y, z - 1, 1.1, -3.3, -3.05, M.steel);
+    ring(bone, "z", 0, y, 1.9, 2.4, z + 6.4, z + 11, a); ring(bone, "z", 0, y, 1.9, 2.52, z + 9.2, z + 11.3, M.ribs); tube(bone, "z", 0, y, 1.9, z + 3.2, z + 4.4, a); ring(dial, "z", 0, y, 1.5, 2.34, z + 4.3, z + 6.5, mat(G.rubber, { v: 0.5, g: 0.08 }, (_t, p) => (p.u % 0.5 < 0.2 ? -0.35 : 0.05))); add(dial, [-0.3, y + 2.2, z + 4.9], [0.3, y + 3.5, z + 5.9], k); for (const r of [z - 5.4, z + 2]) { ring(bone, "z", 0, y, 1.5, 2.08, r, r + 1.8, k); add(bone, [-2.15, y - 0.25, r + 0.2], [2.15, y + 0.25, r + 1.6], k); }
+    add(bone, [-0.95, base + 0.5, z - 6], [0.95, y - 1.6, z - 3.2], k); add(bone, [-0.95, base + 0.5, z + 1.4], [0.95, y - 1.6, z + 4.2], k); add(bone, [-1.3, base - 0.55, z - 8.4], [1.3, base + 0.75, z + 4.2], mat(G.alu, { v: 0.46, g: 0.34 }, (t, p) => (Math.abs(t.nx) > 0.5 && p.u % 4.2 > 1.4 && p.side > 0.5 && p.top > 0.25 && p.low > 0.25 ? -0.35 : 0))); for (const q of [z - 7, z + 2.4]) tube(bone, "x", base, q, 0.4, -2, -1.25, M.steel);
+  };
+  /** Aimpoint ACRO P-2: 앞뒤가 유리로 막힌 작은 상자. y는 창의 가운데, z는 가운데, base는 슬라이드의 윗면. */
+  const acro = (y: number, z: number, base: number, bone: string) => {
+    const a = mat(G.alu, { v: 0.44, g: 0.28, w: 0.2 }, engrave([{ s: "AIMPOINT", side: -1, z: z - 2, y: base + 0.75, k: 0.08 }, { s: "ACRO", side: 1, z: z + 1.5, y: base + 0.75, k: 0.11 }])), d = M.aluDark; add(bone, [-1.5, base - 0.05, z - 2.4], [1.5, y - 0.85, z + 2.4], a); for (const x of [-1, 1]) add(bone, [x > 0 ? 1.05 : -1.5, y - 0.9, z - 2.35], [x > 0 ? 1.5 : -1.05, y + 0.95, z + 2.35], d); add(bone, [-1.5, y + 0.9, z - 2.35], [1.5, y + 1.35, z + 2.35], a); add(bone, [-1.2, y + 1.3, z - 2], [1.2, y + 1.5, z + 2], d); tube(bone, "x", y - 0.1, z + 0.5, 0.72, -1.95, -1.45, d); for (const q of [z - 1.1, z + 0.1]) add(bone, [1.45, y - 0.45, q], [1.7, y + 0.35, q + 0.75], M.rubber);
+  };
+  return { ...S, otal, g33, acog, razor, acro, tube, ring, strip, loft, rail, t2, light, well, exps, peq, can, round };
 }
 export const tool = (name: string, extra: BoneDef[], f: (b: Build) => void, density = 5): ModelDef => { const b = builder(); f(b); for (const q of b.boxes) { const d = (q.paint as { fine?: number }).fine; if (d && d > density) q.density = d; } return { name, bones: [{ name: "body", pivot: [0, 0, 0] }, ...extra.map((q) => ({ parent: "body", ...q }))], boxes: b.boxes, anims: [], density }; };

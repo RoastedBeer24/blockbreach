@@ -22,7 +22,7 @@ import { makeSquad, relieve, stepOfficer, stepSquad, type Order, type Squad } fr
 import { carry } from "./hostage";
 import { shedCharges, onPlate, plateOf, stepBot, stepGuard, tuck, type Bot, type Charge, setWedge } from "./tools";
 import { hitRag, makeRag, middle, shoveRag, stepRag, type Rag } from "./ragdoll";
-import { LEVELS, rise, type Level } from "./habits";
+import { LEVELS, rise, stepRise, type Level } from "./habits";
 import { complySuspect, hearSuspect, stepSuspect, type Brain } from "./suspects";
 import { LINES, lasts, RANK, type Call, type Line } from "./talk";
 import { Banter } from "./banter";
@@ -31,11 +31,11 @@ import { Dispatch } from "./dispatch";
 import { downNear, keepOff, mount, topFree, type Perch, perchesOf, perchNear, rungMate, stepRung, takeHop } from "./ladder";
 
 export const DT = 1 / 60;
-export interface GunState { id: GunId; ammo: AmmoId; load: number; chamber: boolean; mags: number[]; /** 총 옆에 꽂힌 탄 (mags에 든 것 가운데) */ side?: number; /** 이번 탄을 옆에서 뽑는가 */ pick?: boolean; /** 단 부품. 없으면 맨 총 */ parts?: Parts; /** 조정간이 연발에 있다 */ full?: boolean; /** 40mm 발사기: 주머니에 있는 다른 탄 */ alt?: { ammo: AmmoId; n: number } }
+export interface GunState { id: GunId; ammo: AmmoId; load: number; chamber: boolean; mags: number[]; /** 총 옆에 꽂힌 탄 (mags에 든 것 가운데) */ side?: number; /** 이번 탄을 옆에서 뽑는가 */ pick?: boolean; /** 단 부품. 없으면 맨 총 */ parts?: Parts; /** 조정간이 연발에 있다 */ full?: boolean; /** 지금 맞춘 배율 (배율 조준경) */ pw?: number; /** 40mm 발사기: 주머니에 있는 다른 탄 */ alt?: { ammo: AmmoId; n: number } }
 /** 턱을 넘는 중. t는 0..1, 유리를 먼저 깨면 음수에서 시작한다. */
 export interface Climb { x0: number; y0: number; z0: number; to: Leap; t: number; len: number; smash: boolean }
 /** 앉는 자리. x, z는 엉덩이, yaw는 바라보는 쪽, k는 앉은 정도, x0부터는 앉기 전에 서 있던 자리. */
-export interface Seat { x: number; /** 바닥에서 잰 높이 */ y: number; z: number; yaw: number; /** 자리 앞까지 걸어간 정도 */ go: number; k: number; up: boolean; x0: number; y0: number; z0: number; /** 자리 앞에 서는 곳 */ fx: number; fz: number; len: number }
+export interface Seat { x: number; /** 바닥에서 잰 높이 */ y: number; z: number; yaw: number; /** 자리 앞까지 걸어간 정도 */ go: number; k: number; up: boolean; /** 놀라 벌떡 일어나는 중 */ rush?: boolean; x0: number; y0: number; z0: number; /** 자리 앞에 서는 곳 */ fx: number; fz: number; len: number }
 export type Pose = "stand" | "hands" | "kneel" | "cuffed" | "cower" | "held" | "down" | "dead";
 export interface Actor {
   id: number; /** 사람이 조종한다 */ man?: boolean; /** 이 팀원이 따르는 사람 */ boss?: number; /** 손님의 화면에서: 방장이 알려 온 자리 */ far?: { x: number; y: number; z: number; yaw: number; pitch: number; rag?: number[] }; side: "cop" | "sus" | "civ"; model: string; name: string; team: 0 | 1 | 2;
@@ -64,7 +64,7 @@ export type Ev = { only?: number; but?: number } & (
 export interface Bang { x: number; y: number; z: number; vx: number; vy: number; vz: number; fuse: number; by: number; spin: number; /** can은 갈라진 최루탄 조각 */ kind: ThrowId | "can"; puff?: number; /** 40mm 한 발: 조각 셋 몫의 가스 */ big?: boolean }
 export interface Stats { shots: number; hits: number; kills: number; bad: number; arrests: number; downs: number; civSafe: number; civHurt: number; /** 구급 키트로 살린 사람 */ saved: number; civDead: number; mates: number; time: number; bangs: number; friendly: number; freed: number; /** 동료와 민간인을 맞힌 기록 */ log: Slip[]; /** 이 사람들의 명령은 팀원이 듣지 않는다 */ revolt: number[] }
 
-const gun = (id: GunId, ammo: AmmoId, mags = GUNS[id].mags, parts?: Parts): GunState => ({ id, ammo, load: GUNS[id].mag, chamber: true, mags: GUNS[id].single ? [GUNS[id].mag * mags - (parts && like(id) === "r870" && !parts.shells ? 6 : 0)] : Array(mags).fill(GUNS[id].mag), ...(like(id) === "r870" ? { side: parts && !parts.shells ? 0 : 6 } : {}), ...(parts ? { parts } : {}), ...(id === "gl06" ? { mags: Array(SHELLS40[ammo]! - 1).fill(1), alt: { ammo: ammo === "40cs" ? "40sp" : "40cs", n: SHELLS40[ammo === "40cs" ? "40sp" : "40cs"]! } as GunState["alt"] } : {}) });
+const gun = (id: GunId, ammo: AmmoId, many?: number, parts?: Parts): GunState => { const T = tuned(id, parts), mags = many ?? T.mags; return { id, ammo, load: T.mag, chamber: true, mags: GUNS[id].single ? [GUNS[id].mag * mags - (parts && like(id) === "r870" && !parts.shells ? 6 : 0)] : Array(mags).fill(T.mag), ...(like(id) === "r870" && GUNS[id].single ? { side: parts && !parts.shells ? 0 : 6 } : {}), ...(parts ? { parts } : {}), ...(id === "gl06" ? { mags: Array(SHELLS40[ammo]! - 1).fill(1), alt: { ammo: ammo === "40cs" ? "40sp" : "40cs", n: SHELLS40[ammo === "40cs" ? "40sp" : "40cs"]! } as GunState["alt"] } : {}) }; };
 const pistol = (k: Kit): GunState => { const s = sideOf(k); return gun(s, GUNS[s].ammo.includes(k.sideAmmo) ? k.sideAmmo : GUNS[s].ammo[0], undefined, clean(s, k.parts?.[s])); };
 /** 고른 총과 부품으로 네 자루를 갖춘다. */
 const load = (k: Kit): GunState[] => [gun(k.main, k.ammo, undefined, clean(k.main, k.parts?.[k.main])), pistol(k), gun(k.stun ?? "taser7", STUNS[k.stun ?? "taser7"]), gun("strongarm", "blade")];
@@ -295,7 +295,7 @@ export class World {
     for (let i = 0; i < A.pellets; i++) {
       let d = dir;
       if (G.spread) { const u = this.rng.next() * 6.283, r = Math.sqrt(this.rng.next()) * G.spread, rx = Math.cos(a.yaw), rz = -Math.sin(a.yaw); d = v3(dir.x + rx * Math.cos(u) * r, dir.y + Math.sin(u) * r, dir.z + rz * Math.cos(u) * r); }
-      const l = Math.hypot(d.x, d.y, d.z), h = this.trace(a, o, v3(d.x / l, d.y / l, d.z / l), g.ammo, ends);
+      const l = Math.hypot(d.x, d.y, d.z), h = this.trace(a, o, v3(d.x / l, d.y / l, d.z / l), g.ammo, ends, G.force);
       first ??= h.p; landed ||= h.hit;
     }
     if (g.ammo === "buck") for (const q of this.sp.doors) if (!this.blast.has(q.i) && dist2(o, q.def) < 5) { const l = Math.hypot(dir.x, dir.y, dir.z), h = this.sp.onLeaf(q, o, v3(dir.x / l, dir.y / l, dir.z / l), 5); if (h && this.sp.clear(o, v3(h.x - (dir.x / l) * 0.06, h.y - (dir.y / l) * 0.06, h.z - (dir.z / l) * 0.06))) this.hitDoor(q, h, "buck", a); } // 구멍으로 빠지는 산탄도 가장자리를 뜯는다
@@ -334,8 +334,8 @@ export class World {
   disarm(b: Actor): void { const g = this.gunOf(b); if (!g) return; this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(b, 0.45), yaw: b.yaw + 0.8 }); b.guns[b.slot] = null; b.reload = 0; b.aiming = false; }
   /** 몸 곁의, 벽에 막히지 않는 자리 (떨어뜨린 것이 놓일 곳). */
   private near(b: Actor, far: number, side = 0.6): V3 { const f = fwd(b.yaw), x = f.x + Math.cos(b.yaw) * side, z = f.z - Math.sin(b.yaw) * side, l = Math.hypot(x, z), o = v3(b.x, b.y + 0.9, b.z), h = this.sp.ray(o, v3(x / l, 0, z / l), far + 0.15), r = h ? Math.max(0, h.t - 0.15) : far; return v3(b.x + (x / l) * r, b.y, b.z + (z / l) * r); }
-  private trace(a: Actor, o: V3, d: V3, ammo: AmmoId, ends: { p: V3; n: V3; stuff: string; door?: boolean; prop?: number }[]): { p: V3; hit: boolean } {
-    const A = AMMO[ammo]; let pow = A.pen, k = 1, from = o, left = ammo === "taser" ? 7.6 : 60, p = v3(o.x + d.x * left, o.y + d.y * left, o.z + d.z * left), hit = false; const skip = new Set<number>([a.id]), thru = new Set<number>();
+  private trace(a: Actor, o: V3, d: V3, ammo: AmmoId, ends: { p: V3; n: V3; stuff: string; door?: boolean; prop?: number }[], force = 1): { p: V3; hit: boolean } {
+    const A = AMMO[ammo]; let pow = A.pen * force, k = force, from = o, left = ammo === "taser" ? 7.6 : 60, p = v3(o.x + d.x * left, o.y + d.y * left, o.z + d.z * left), hit = false; const skip = new Set<number>([a.id]), thru = new Set<number>();
     for (let n = 0; n < 6; n++) {
       const w = this.sp.ray(from, d, left, true), lim = w ? w.t : left;
       let who: Actor | null = null, zone: Zone = "chest", T = lim, front = true, plate: { u: number; v: number } | null = null;
@@ -608,7 +608,7 @@ export class World {
   // ---- 재장전과 바꿔 들기
   startReload(a: Actor): boolean {
     const g = this.gunOf(a); if (!g || a.reload > 0 || a.swap > 0 || a.swing >= 0) return false;
-    const G = GUNS[g.id]; if (g.load >= G.mag + (this.plus(g) && g.load > G.mag ? 1 : 0) || !g.mags.some((m) => m > 0)) return false;
+    const G = stat(g); if (g.load >= G.mag + (this.plus(g) && g.load > G.mag ? 1 : 0) || !g.mags.some((m) => m > 0)) return false;
     a.dry = !g.chamber || g.load <= 0; g.pick = !!g.side; a.reload = (a.dry ? G.dry ?? G.reload : G.reload) * (a.side === "cop" ? 1 : 1.2); if (a === this.me) { this.ev.push({ t: "ui", k: "reload" }); if (this.mission && !this.link && this.actors.some((b) => b.side === "sus" && b.hp > 0 && this.t - b.threat < 6 && dist3(a, b) < 16)) relieve(this, a, -1); } else if (a.side === "cop") this.say(a, "reload");
     return true;
   }
@@ -626,7 +626,7 @@ export class World {
     if (a.reload > 0 && g) {
       a.reload -= DT;
       if (a.reload <= 0) {
-        a.reload = 0; const G = GUNS[g.id];
+        a.reload = 0; const G = stat(g);
         if (G.single) { if (g.pick) g.side!--; g.load++; g.mags[0]--; g.chamber = true; a.dry = false; if (g.load < G.mag && g.mags[0] > 0) { a.reload = G.reload; g.pick = !!g.side; if (a === this.me) this.ev.push({ t: "ui", k: "reload" }); } }
         else { const old = g.load; g.mags.sort((x, y) => y - x); const one = old > 0 && this.plus(g) ? 1 : 0; g.load = g.mags.shift()! + one; if (old - one > 0) g.mags.push(old - one); if (a.side !== "cop") { /* 적의 탄창은 버린다 */ } }
       }
@@ -648,6 +648,7 @@ export class World {
       if (a.bleed > 0 && a.hp > 0) { a.hp -= a.bleed * 0.55 * DT; if (a.hp <= 0) this.drop(a, "belly", v3(0, 0, 1)); if (!a.man) a.bleed = Math.max(0, a.bleed - DT * 0.12); }
       if (a.man && !a.rag) { if (a !== this.me && a.far && a.hp > 0) this.flow(a); continue; } if (this.hauled(a.id) || a.gone) continue;
       if (a.hp <= 0 || a.rag) { a.vx = a.vz = 0; if (a.rag) { if (a.pose === "down" && this.t - a.deadT < 40 && this.t > a.painT) { a.painT = this.t + this.rng.range(1.4, 4.5); if (a.rag.t > 1.2) { const i = this.rng.pick([5, 6, 9, 10, 4]) * 3; shoveRag(a.rag, v3(a.rag.p[i], a.rag.p[i + 1], a.rag.p[i + 2]), v3(this.rng.range(-1, 1), 0.4, this.rng.range(-1, 1)), 0.7); } if (this.rng.chance(0.5)) this.ev.push({ t: "say", id: a.id, text: this.rng.pick(LINES.groan), loud: false }); } if (!a.rag.asleep) { stepRag(this.sp, a.rag, DT); const c = middle(a.rag); a.x = c.x; a.z = c.z; const g = this.sp.ground(c.x, c.y - 0.1, c.z, 0.05); a.y = g > -5 ? g : c.y - 0.1; } } continue; }
+      if (a.seat?.rush && !stepRise(a)) { if (!a.zap && a.pain <= 0 && a.side === "sus") stepSuspect(this, a); a.vx = a.vz = 0; continue; }
       if (a.zap) { a.vx = damp(a.vx, 0, 14, DT); a.vz = damp(a.vz, 0, 14, DT); a.aiming = a.run = false; a.pain = 0; if (!a.rope && a.rung === undefined && !a.climb && !a.seat && a.held < 0) { this.move(a); continue; } }
       if (a.pain > 0 && (a.rope || a.climb || a.rung !== undefined)) a.pain = Math.max(0, a.pain - DT); // 매달리거나 넘는 중에는 주저앉지 않는다
       else if (a.pain > 0) { a.pain = Math.max(0, a.pain - DT); a.vx = damp(a.vx, 0, 5, DT); a.vz = damp(a.vz, 0, 5, DT); a.aiming = false; a.run = false; a.reload = 0; if (a.pose === "stand") a.crouch = damp(a.crouch, a.painZone === "leg" || a.painK > 0.7 ? 1 : a.painZone === "belly" ? 0.6 : 0.25, 9, DT); this.move(a); if (a.grab >= 0) carry(this, a); continue; }
