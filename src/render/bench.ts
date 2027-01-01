@@ -21,7 +21,7 @@ const ease = (k: number) => 1 - (1 - k) ** 3, clamp = (v: number, a = 0, b = 1) 
 /** 자리마다 부품이 오가는 길 (cm). 소음기는 총구 앞에서 돌려 끼운다. */
 const PATH: Record<Place, [number, number, number]> = { optic: [0, 11, 3], muzzle: [0, 0, -17], grip: [0, -12, 0], light: [0, 0, -14], laser: [0, 8, -7], shells: [-9, 0, 0], ammo: [0, -17, 1.5] };
 /** 옆이 아니라 앞을 보여 주는 도구와 그 각도. */
-const FLAT = new Map<string, number>([["batshield", Math.PI - 0.5], ["charge", -0.4], ["slugs", -0.35], ["robot", Math.PI - 0.7]]);
+const FLAT = new Map<string, number>([["batshield", Math.PI - 0.5], ["charge", -0.4], ["slugs", -0.35], ["robot", Math.PI - 0.7], ["medkit", 0.5]]);
 const mags = /^(mag|s\d|r\d)$/;
 
 export class Bench {
@@ -38,7 +38,7 @@ export class Bench {
     this.vol = new THREE.Data3DTexture(px as unknown as Uint8Array<ArrayBuffer>, 2, 2, 2); this.vol.format = THREE.RGBAFormat; this.vol.type = THREE.UnsignedByteType; this.vol.minFilter = this.vol.magFilter = THREE.LinearFilter; this.vol.unpackAlignment = 1; this.vol.needsUpdate = true;
   }
   /** 쓰는 모델을 미리 읽는다. */
-  async load(): Promise<void> { await Promise.all([...MAINS, ...SIDES, "taser7", "spray", "bola", "breach", "strongarm", "flashbang", "rounds", "batshield", "halligan", "picks", "charge", "slugs", "robot", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
+  async load(): Promise<void> { await Promise.all([...MAINS, ...SIDES, "taser7", "spray", "bola", "breach", "strongarm", "flashbang", "rounds", "batshield", "halligan", "picks", "charge", "slugs", "robot", "medkit", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
   private async prop(name: string, key = name): Promise<void> {
     const m: Model = await loadModel(name), man = name.startsWith("officer"), mat = modelMaterial(textureOf(m), m.bones.length, { rim: man ? 0.3 : 0.12, shine: true }), mesh = new THREE.Mesh(geometry(m), mat), box = new Map<string, THREE.Box3>(); mesh.frustumCulled = false; mesh.visible = false; this.sc.add(mesh);
     m.bones.forEach((b) => box.set(b.name, new THREE.Box3())); const p = V(); for (const i of m.idx) box.get(m.bones[m.bone[i]].name)!.expandByPoint(p.fromArray(m.pos, i * 3)); this.props.set(key, { mesh, mat, names: m.bones.map((b) => b.name), box, B: mat.uniforms.uB.value as THREE.Matrix4[] });
@@ -126,7 +126,7 @@ export class Bench {
     this.moves = this.moves.filter((m) => m.t < OUT + IN); const G = this.ghost; p.names.forEach((n, i) => { const M = at.get(n), hide = (off.has(n) && !M) || gone.has(n) || n === "shell" || G?.hide.includes(n); if (hide) p.B[i].copy(ZERO); else if (M) p.B[i].multiplyMatrices(P, M); else p.B[i].copy(P); });
     if (G) { const B = G.mat.uniforms.uB.value as THREE.Matrix4[], lift = this.slide(p, s.id, G.slot, G.bones, 0.02 + 0.02 * Math.sin(this.t * 4)); p.names.forEach((n, i) => (G.bones.includes(n) ? B[i].multiplyMatrices(P, G.slot === "muzzle" ? new THREE.Matrix4() : lift) : B[i].copy(ZERO))); G.mesh.visible = true; }
     // 고른 탄은 탄창 옆에 크게 띄운다
-    this.round.k = damp(this.round.k, this.place === "ammo" ? 1 : 0, 9, dt); const R = this.props.get("rounds")!; if (this.round.id && this.round.k > 0.01) { R.mesh.visible = true; this.oneRound(R, this.round.id, new THREE.Matrix4().makeTranslation(-0.17 * (1.5 / this.zoom), -0.075, 0.1).multiply(new THREE.Matrix4().makeRotationZ(-0.28)).multiply(new THREE.Matrix4().makeRotationY(this.t * 0.7)), 0.42 * this.round.k); }
+    this.round.k = damp(this.round.k, this.place === "ammo" ? 1 : 0, 9, dt); const R = this.props.get("rounds")!; if (this.round.id && this.round.k > 0.01) { R.mesh.visible = true; this.oneRound(R, this.round.id, new THREE.Matrix4().makeTranslation(-0.17 * (1.5 / this.zoom), -0.075, 0.1).multiply(new THREE.Matrix4().makeRotationZ(-0.28)).multiply(new THREE.Matrix4().makeRotationY(this.t * 0.7)), (this.round.id.startsWith("40") ? 0.24 : 0.42) * this.round.k); }
   }
   private oneRound(R: Prop, id: AmmoId, M: THREE.Matrix4, k: number): void { const c = this.bounds(R, [id]).getCenter(V()); R.names.forEach((n, i) => (n === id ? R.B[i].copy(M).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)) : R.B[i].copy(ZERO))); }
   private face3: ReturnType<typeof visorPane> | null = null;

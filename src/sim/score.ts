@@ -10,7 +10,7 @@ export function score(w: World): Score {
   if (s.civDead) add("민간인 사망", `${s.civDead}`, -40 * s.civDead); { // 잘못 맞힌 것: 싸우는 중에 스친 것은 가볍게, 아닌 것은 무겁게, 죽인 것은 민간인 사망만큼
     const L = s.log, hurt = (side: "civ" | "cop") => L.filter((q) => q.side === side && !q.dead), cost = (q: (typeof L)[0]) => (q.soft ? (q.hot ? 4 : 8) : q.hot ? 8 : 18), civ = hurt("civ"), cop = hurt("cop"), dead = L.filter((q) => q.side === "cop" && q.dead);
     if (civ.length) add("민간인을 맞힘", `${civ.length}`, -civ.reduce((n, q) => n + cost(q), 0)); if (cop.length) add("동료를 맞힘", `${cop.length}`, -cop.reduce((n, q) => n + cost(q), 0)); if (dead.length) add("동료를 쏘아 쓰러뜨림", `${dead.length}`, -40 * dead.length);
-  } if (s.bad) add("부당한 사격", `${s.bad}`, -15 * s.bad); if (s.mates) add("대원 부상", `${s.mates}`, -8 * s.mates);
+  } if (s.bad) add("부당한 사격", `${s.bad}`, -15 * s.bad); if (s.saved) add("살린 사람", `${s.saved}`, 6 * s.saved); if (s.mates) add("대원 부상", `${s.mates}`, -8 * s.mates);
   const points = Math.max(0, Math.min(100, rows.reduce((a, r) => a + r[2], 0)));
   return { points, rows, grade: !done ? "F" : points >= 95 ? "S" : points >= 85 ? "A" : points >= 72 ? "B" : points >= 55 ? "C" : "D" };
 }

@@ -3,7 +3,7 @@ import { free } from "./hostage";
 import { clamp, dist3, fwd, near, turnTo, v3, type V3 } from "./math";
 import { DT, type Actor, type World } from "./world";
 
-export interface Zap { /** 쏜 사람 */ by: number; /** 맞은 뒤의 시간 */ t: number; /** 전기가 끊기는 때 */ len: number; /** 다 일어나는 때 */ end: number; /** 누운 정도 0..1 */ lie: number; /** front, back 쓰러지는 쪽. sink는 누울 데가 없어 무릎부터 주저앉는다. stay는 그 자세 그대로 굳는다 */ how: "front" | "back" | "sink" | "stay"; /** 쓰러질 자리를 찾아 돌아서는 쪽 */ yaw: number; /** 전선이 이어져 있다 */ wire: boolean; /** 그만두라는 말을 들었다 */ give?: boolean }
+export interface Zap { /** 쏜 사람 */ by: number; /** 맞은 뒤의 시간 */ t: number; /** 전기가 끊기는 때 */ len: number; /** 다 일어나는 때 */ end: number; /** 누운 정도 0..1 */ lie: number; /** front, back 쓰러지는 쪽. sink는 누울 데가 없어 무릎부터 주저앉는다. stay는 그 자세 그대로 굳는다 */ how: "front" | "back" | "sink" | "stay"; /** 쓰러질 자리를 찾아 돌아서는 쪽 */ yaw: number; /** 전선이 이어져 있다 */ wire: boolean; /** 그만두라는 말을 들었다 */ give?: boolean; /** 전기가 아니라 누웠다 일어나는 중 (medic.ts) */ up?: boolean }
 const CYCLE = 5, REST = 2.4, RISE = 1.2, REACH = 8.6, LONG = 0.8;
 /** 전기가 흐르는 중인가. */
 export const live = (a: Actor): boolean => !!a.zap && a.zap.t < a.zap.len;
@@ -32,7 +32,7 @@ export function stepZap(w: World, a: Actor): void {
   if (!w.link && flat && z.t < 0.45) a.yaw = turnTo(a.yaw, z.yaw, DT * 4); if (!w.link && flat && z.lie > old) { const f = fwd(a.yaw), k = (z.lie - old) * LONG * (z.how === "front" ? 1 : -1); w.sp.walk(a, f.x * k, f.z * k, 0.17, 0.6, 0); a.fall = z.how === "front" ? 1 : 0; } // 몸의 가운데가 그 자리에 오게, 쓰러지는 만큼 옮긴다
   if (z.t < z.len && Math.floor(z.t / 0.9) !== Math.floor(was / 0.9)) w.ev.push({ t: "zap", id: a.id, by: z.by, k: "tick", p: w.chest(a) }); if (w.link) return;
   if (z.wire && (!by || by.hp <= 0 || by.reload > 0 || w.gunOf(by)?.id !== "taser7" || dist3(by, a) > REACH)) { z.wire = false; if (z.t < z.len) { const tail = z.end - z.len; z.len = z.t; z.end = z.t + tail; } w.ev.push({ t: "zap", id: a.id, by: z.by, k: "snap", p: w.chest(a) }); }
-  a.stun = z.end - z.t; if (z.t < z.end) return; a.zap = undefined; a.stun = 0; if (a.man) return;
+  a.stun = z.end - z.t; if (z.t < z.end) return; a.zap = undefined; a.stun = 0; if (a.man || z.up) return;
   if (a.side === "cop") { a.talkT = -9; w.say(a, by?.side === "cop" ? "ffZap" : "pain", true); return; } const b = a.brain; if (!b) { a.pose = "cower"; return; } if (a.pose !== "stand") return;
   // 일어난 뒤: 대개 그만둔다. 배짱이 좋고 지켜보는 사람이 없으면 다시 덤빈다
   const eyes = w.cops().some((c) => w.sees(c, a, 1.2, 10)); if (z.give || w.rng.chance(clamp((eyes ? 0.9 : 0.35) - b.nerve * 0.4, 0.1, 0.95))) { w.yieldTo(a); b.fakeT = w.rng.range(5, 9); return; }

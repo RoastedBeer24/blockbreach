@@ -2,6 +2,7 @@
 import { facts } from "../sim/clues";
 import { caps } from "./keys";
 import { missionOf } from "../maps/missions";
+import { left, savable } from "../sim/medic";
 import { AMMO, THROWS, VESTS, TOOLS } from "../sim/arms";
 import { clamp } from "../sim/math";
 import type { Stage } from "../render/stage";
@@ -45,7 +46,7 @@ export class Hud {
     // ---- 팀
     if (w.mission) {
       const p = w.squad.pick, name = p === 0 ? "전체" : p === 1 ? "A조" : p === 2 ? "B조" : w.actors[p - 10]?.name ?? "";
-      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return "쓰러짐"; if (b.zap) return "감전"; if (w.stats.revolt.includes(w.me.id) && !b.man) return "명령 거부"; if (b.man) return `체력 ${Math.ceil(b.hp)}`; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.set ? "폭파 대기" : q.g.stage === "act" && q.g.worker === b.id ? "문 여는 중" : q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; if (q.k === "rope" && q.g.stage === "ready") return "돌입 대기"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", rope: "레펠", snipe: "틈을 노리는 중", mend: "붕대 감는 중", chore: q.k === "chore" ? { peek: "문틈 확인", wedge: "문 막는 중", search: "수색", bang: "투척", disarm: "함정 푸는 중" }[q.what] : "", idle: "" }[q.k]; };
+      const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return savable(w, b) ? `위급 ${left(w, b)}초` : "쓰러짐"; if (b.zap?.up) return "일어나는 중"; if (b.zap) return "감전"; if (w.stats.revolt.includes(w.me.id) && !b.man) return "명령 거부"; if (b.man) return `체력 ${Math.ceil(b.hp)}`; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.set ? "폭파 대기" : q.g.stage === "act" && q.g.worker === b.id ? "문 여는 중" : q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; if (q.k === "rope" && q.g.stage === "ready") return "돌입 대기"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", treat: "응급 처치", rope: "레펠", snipe: "틈을 노리는 중", mend: "붕대 감는 중", chore: q.k === "chore" ? { peek: "문틈 확인", wedge: "문 막는 중", search: "수색", bang: "투척", disarm: "함정 푸는 중" }[q.what] : "", idle: "" }[q.k]; };
       const l = w.actors.filter((b) => b.side === "cop" && b !== a); this.put("team", l.length ? `<p><kbd>Tab</kbd>명령 받을 사람 <b>${name}</b></p>` + l.map((b) => `<div class="${b.hp <= 0 ? "x" : p === 0 || p === b.team || p === 10 + b.id ? "on" : ""}" style="--c:${TEAM[b.team]}"><b>${b.name}</b><span>${st2(b)}</span></div>`).join("") : "");
     } else this.put("team", "");
     this.put("goal", o.goal); if (this.card && (this.card.t -= dt) <= 0) this.card = null; { const c = this.card; this.put("card", c && !this.wheel && !this.map ? `<h3>${esc(c.title)}</h3><p>${esc(c.body)}</p>${c.fact ? `<p class="f">${esc(c.fact)}</p>` : ""}` : ""); }

@@ -1,6 +1,6 @@
 // 진입 도구: 방탄 방패, 할리건 바, 자물쇠 따개, 폭약과 기폭기, 문 파괴용 산탄, 정찰 로봇.
 import { engrave, FONT, G, M, mat, tool } from "./gunkit";
-import type { ModelDef, RGBA } from "./types";
+import type { Texel, ModelDef, RGBA } from "./types";
 
 /** 방패의 크기 (cm, 손잡이가 원점, 바깥이 -Z). 규칙(sim/tools.ts)과 그림이 함께 쓴다. */
 export const SHIELD = { half: 25.5, top: 38, low: -48, win: [-14, 16, 14, 34] as const, z: -7.4 };
@@ -63,4 +63,13 @@ const trip = tool("tripwire", [{ name: "lamp", pivot: [0, 0, 0] }, { name: "wire
   add("body", [-3.4, 3, 0.4], [3.4, 3.7, 1.6], M.yellow); for (const x of [-3, 2.5]) add("body", [x, -1.1, 0.8], [x + 0.5, -0.1, 1.7], M.steel); tube("lamp", "z", 0, 2, 0.75, 2.1, 2.9, mat(G.red, { v: 0.75, g: 0.8 }));
   tube("wire", "x", -0.6, 1.2, 0.09, 2.8, 16, mat(G.white, { v: 0.95, g: 0.6 })); add("wire", [15.6, -1, 0.8], [16.2, -0.2, 1.6], M.steel); add("hook", [-1.1, -1.8, 0], [1.1, 1.8, 0.4], M.yellow); add("hook", [-0.35, -0.35, 0.4], [0.35, 0.35, 1.6], M.steel);
 }, 4);
-export const entry: ModelDef[] = [shield, halligan, picks, charge, clicker, slugs, robot, trip];
+/** 구급 가방: 위로 열리는 뚜껑, 안에는 붕대와 거즈와 지혈대. 바닥 가운데가 원점이고 앞은 +Z. */
+const medkit = tool("medkit", [{ name: "lid", pivot: [0, 17, -6.4] }], (b) => {
+  const { add, tube } = b, cl = mat(G.tan, { v: 0.4, g: 0.04, w: 0.14, n: 0.16 }), dk = mat(G.tan, { v: 0.26, g: 0.05, n: 0.12 }), web = mat(G.tan, { v: 0.3, g: 0.04 }, (_t, p) => (p.u % 2.6 < 0.3 ? -0.14 : 0.03)), wh = mat(G.white, { v: 0.75, g: 0.06, n: 0.08 });
+  add("body", [-13.5, 0, -7], [13.5, 1.4, 7], dk); add("body", [-13.5, 1, -7], [13.5, 17, -5.9], cl); add("body", [-13.5, 1, 5.9], [13.5, 15.4, 7], cl); add("body", [-13.5, 1, -7], [-12.4, 16.4, 7], cl); add("body", [12.4, 1, -7], [13.5, 16.4, 7], cl); add("body", [-12.4, 1.3, -5.9], [12.4, 9, 5.9], M.hole);
+  for (let i = 0; i < 4; i++) add("body", [-12.6, 2.6 + i * 2.9, 6.9], [12.6, 4.4 + i * 2.9, 7.3], web); add("body", [-7, 5.2, 7.1], [7, 11.2, 7.9], mat(G.red, { v: 0.34, g: 0.06 }, Object.assign(((t: Texel, p: { side: number }) => { const c = FONT["MEDIC"[Math.floor((t.x + 5) / 2.1)]], u = ((t.x + 5) % 2.1) / 0.55, v = (10 - t.y) / 0.72; return t.nz > 0.5 && c && t.x >= -5 && u < 3 && v >= 0 && v < 5 && (+c[Math.floor(v)] >> (2 - Math.floor(u))) & 1 ? [232, 232, 228, 254] : p.side < 0.3 ? 0.2 : 0; }) as never, { fine: 10 })));
+  for (const s of [-1, 1]) { add("body", [s > 0 ? 13.4 : -15.6, 2, -4.6], [s > 0 ? 15.6 : -13.4, 11, 4.6], cl); add("body", [s > 0 ? 13.3 : -15.9, 10.4, -4.8], [s > 0 ? 15.9 : -13.3, 12, 4.8], dk); }
+  for (const [x, z, r] of [[-9, -2, 2.5], [-4, -2.4, 2.3], [-8.4, 3, 2.2]] as const) tube("body", "y", x, z, r, 8.6, 13.4, wh); add("body", [0.6, 8.8, -5], [6.4, 14.6, -3.4], wh); add("body", [0.9, 8.8, -3], [6, 14, -1.6], mat(G.sleeve, { v: 0.9, g: 0.4 })); add("body", [0.4, 8.8, 0.2], [6.4, 13, 2], mat(G.orange, { v: 0.5, g: 0.2 })); add("body", [7.6, 8.8, -4.6], [11.6, 13.6, 4.4], mat(G.poly, { v: 0.4, g: 0.1 })); tube("body", "z", 9.6, 14, 0.5, -4, 4, M.bright); add("body", [-3.6, 8.8, 2.4], [6.2, 12, 5.2], wh);
+  add("lid", [-13.6, 16.3, -7], [13.6, 17.7, 7], cl); add("lid", [-13.6, 13.4, 6.9], [13.6, 17.6, 8.1], cl); add("lid", [-13.2, 16.5, 6.6], [13.2, 17.9, 7.6], dk); for (const x of [-3.4, 2.4]) add("lid", [x, 17.6, -0.6], [x + 1, 19.4, 0.6], dk); add("lid", [-3.4, 18.9, -0.6], [3.4, 20, 0.6], dk); add("lid", [-11.6, 15.8, -5.4], [11.6, 16.4, 5.2], mat(G.tan, { v: 0.5, g: 0.03 }, (_t, p) => (p.u % 7.6 < 0.3 ? -0.2 : 0)));
+}, 4);
+export const entry: ModelDef[] = [shield, halligan, picks, charge, clicker, slugs, robot, trip, medkit];
