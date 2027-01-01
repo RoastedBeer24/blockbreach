@@ -124,6 +124,8 @@ export class Level {
       const p = d.def, k = 0.6, r = (x: number, z: number) => this.sp.room(x, p.y, z); this.doorMesh.push({ tex, px, fall: 0, shake: 0, pivot, room: p.axis === "x" ? [r(p.x, p.z - k), r(p.x, p.z + k)] : [r(p.x - k, p.z), r(p.x + k, p.z)] });
     }
   }
+  /** 상한 문짝의 그림을 처음으로 되돌린다. */
+  mend(which: (i: number) => boolean): void { this.doorMesh.forEach((D, i) => { if (!which(i)) return; D.px.fill(0); D.tex.needsUpdate = true; D.fall = D.shake = 0; const d = this.sp.doors[i]; D.pivot.position.set(d.hx, d.def.y, d.hz); }); }
   /** 총알이 지나간 문: 작은 구멍과 그 둘레의 결, 그리고 뜯겨 나간 칸을 그림에 적는다. */
   hurtDoor(i: number, u: number, v: number, r: number, gone: number[]): void {
     const D = this.doorMesh[i], d = this.sp.doors[i], set = (x: number, y: number, c: number) => { if (x >= 0 && y >= 0 && x < DW && y < DH && D.px[y * DW + x] < c) D.px[y * DW + x] = c; }, X = Math.floor((u / d.w) * DW), Y = Math.floor((v / d.h) * DH), R = Math.max(1, Math.round((r / d.w) * DW)), H = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };

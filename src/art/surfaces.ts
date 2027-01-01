@@ -62,6 +62,8 @@ export const SURFACES: Record<string, Tex> = {
   floor_frost: (x, y) => mul(h("#aebac0"), 1 + grain(x, y, 32, 39) * 0.34 + grain(x, y, 8, 40) * 0.1 + (rand(x, y, 41) > 0.95 ? 0.16 : 0)),
   grate: (x, y) => { const u = stripe(x, 8), v = stripe(y, 4); return mul(h("#6a7076"), u < 2 ? 1.1 : v < 2 ? 0.9 : 0.3); }, steel_y: speck("#c99a2a", 0.14, 32, 0.08, 42),
   siding_ware: (x, y) => { const u = stripe(x, 20), y4 = stripe(y, 256); return mul(h(y4 > 200 && y4 < 236 ? "#2f6b70" : "#a9b2b6"), (u < 2 ? 0.7 : u < 4 ? 0.88 : 1) + grain(x, y, 64, 43) * 0.1); },
+  // 훈련용 건물: 합판을 나사로 박은 벽. 2.44미터마다 이음매
+  wall_ply: (x, y) => { const u = stripe(x, 78), v = stripe(y, 156), e = Math.min(u, 77 - u), q = h(rand(Math.floor(x / 78), 5) > 0.5 ? "#a8946f" : "#a08c68"); if (u === 0 || v === 0) return mul(q, 0.55); if ((e === 3 || u === 39) && stripe(y, 26) === 13) return h("#5a5148"); return mul(q, 1 + Math.sin((y * 0.22 + grain(x, y, 64, 51) * 9 + grain(x, y, 16, 52) * 2)) * 0.04 + grain(x, y * 2, 32, 53) * 0.07 + (rand(x, y, 54) - 0.5) * 0.04 + (y < 6 ? -0.1 : 0)); },
   roof: (x, y) => { const r = Math.floor(y / 12), u = stripe(x + (r % 2) * 8, 16), v = stripe(y, 12); return mul(h("#4a4550"), (u === 0 || v === 0 ? 0.6 : 1) + (rand(Math.floor((x + (r % 2) * 8) / 16), r, 3) - 0.5) * 0.25); },
 };
 /** 벽과 바닥의 윤기 (0 무광, 1 거울). */

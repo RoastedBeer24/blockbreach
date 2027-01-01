@@ -25,7 +25,7 @@ for (const id of Object.keys(MAPS)) {
   if (only.length && !only.includes(id)) continue;
   const t0 = Date.now(), m = builtMap(id), V = VOLS[id], R = new Rng(7), D = m.def, S = 0.1;
   // 막힌 칸
-  const gx = Math.ceil((V.nx * V.s) / S) + 4, gy = Math.ceil((V.ny * V.s) / S) + 14, gz = Math.ceil((V.nz * V.s) / S) + 4, ox = V.x - 0.2, oy = -0.4, oz = V.z - 0.2, grid = new Uint8Array(gx * gy * gz);
+  const gx = Math.ceil((V.nx * V.s) / S) + 4, gy = Math.ceil((V.ny * V.s) / S) + 14, gz = Math.ceil((V.nz * V.s) / S) + 4, ox = V.x - 0.2, oy = Math.min(-0.4, V.y - 0.45), oz = V.z - 0.2, grid = new Uint8Array(gx * gy * gz);
   const mark = (b: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }) => {
     const r = (lo: number, hi: number, o: number, n: number): [number, number] => { const f = (v: number) => (v - o) / S, c = Math.min(1, (hi - lo) / S) * 0.45; return [Math.max(0, Math.ceil(f(lo) + c - 1)), Math.min(n - 1, Math.floor(f(hi) - c))]; };
     const [x0, x1] = r(b.x0, b.x1, ox, gx), [y0, y1] = r(b.y0, b.y1, oy, gy), [z0, z1] = r(b.z0, b.z1, oz, gz);
@@ -83,7 +83,7 @@ for (const id of Object.keys(MAPS)) {
     const c = C.list[i], n = [0, 0, 0]; n[q.axis] = q.sign; const ax = q.axis === 0 ? 2 : 0, bx = q.axis === 1 ? 2 : 1, far = q.room < 0 && (q.a1 - q.a0) * (q.b1 - q.b0) > 40;
     for (let b = 0; b < c.h; b++) for (let a = 0; a < c.w; a++) {
       const p = [0, 0, 0], ia = Math.min(0.06, (q.a1 - q.a0) / 3), ib = Math.min(0.06, (q.b1 - q.b0) / 3); p[q.axis] = q.d + q.sign * 0.105; p[ax] = q.a0 + ia + ((q.a1 - q.a0 - 2 * ia) * a) / (c.w - 1); p[bx] = q.b0 + ib + ((q.b1 - q.b0 - 2 * ib) * b) / (c.h - 1);
-      if (q.axis !== 1 && p[1] < -0.02) continue;
+      if (q.axis !== 1 && q.room < 0 && p[1] < -0.02) continue;
       // 가구에 가려 파묻힌 자리는 이웃의 빛으로 채운다
       if (solid(p[0], p[1], p[2])) continue;
       direct(p[0], p[1], p[2], n, o, far ? 2 : 7); gather(vol, p[0], p[1], p[2], n, g, far ? 3 : 1);

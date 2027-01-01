@@ -18,7 +18,8 @@ import { readBook, takeProof } from "./sim/deal";
 import { readClue } from "./sim/clues";
 import { disarm, rummage, spot, type Task } from "./sim/duty";
 import { hasCam, lookTraps, Notice, POLE, poleHead, underHead } from "./sim/cam";
-import { inSights } from "./sim/friend";
+import { inSights, josa } from "./sim/friend";
+import { below } from "./sim/drill";
 import { hook, inward, overAt, overQ, ropeHint } from "./sim/rope";
 import { startle } from "./sim/nerve";
 import { canFull, fitScreen, full, isFull, keysHeld, turn } from "./ui/screen";
@@ -86,7 +87,7 @@ const party = new Party(screens, { start: (s) => void start(s.id, s.from, s), hq
 async function start(id: string, from: "front" | "roof" = "front", sent?: Start): Promise<void> {
   if (busy && started) { queued = () => void start(id, from, sent); return; }
   if (!sent && id === "hq") { party.guest?.leave(); if (w?.mission) party.host?.hq(); }
-  if (ride) { ride = null; snd.hush(); hud.el.classList.remove("ride"); veil.remove(); rideTip.remove(); } busy = true; keep(); if (document.pointerLockElement) document.exitPointerLock(); hud.reset(); hud.el.className = "off"; snd.music(id === "hq");
+  if (ride) { ride = null; snd.hush(); hud.el.classList.remove("ride"); veil.remove(); rideTip.remove(); } busy = true; keep(); if (document.pointerLockElement) document.exitPointerLock(); hud.reset(); hud.el.className = "off"; snd.music(id === "hq"); calmTune = true;
   const step = screens.loading(id === "hq" ? "본부로 가는 중" : "현장으로 가는 중"); await new Promise((r) => setTimeout(r, 30));
   const seed = TEST ? +(query.get("seed") ?? 1) : (Date.now() ^ (Math.random() * 1e9)) >>> 0, level = TEST ? ((query.get("level") as "normal") ?? "normal") : settings.level, plan = sent ?? (id !== "hq" && party.host?.peers.length ? party.host.start(id, from, level, seed) : null);
   w = plan ? new World(id, structuredClone(plan.host.kit), plan.seed, from, plan.level, structuredClone(plan.guests), plan.host.name) : new World(id, { ...kit }, seed, from, level); if (sent) w.become(sent.you); ears = new Ears(w); hums = humsOf(w); step(0.15);
@@ -103,9 +104,9 @@ function riding(dt: number): void {
   stage.ride(w, r.crew, { yaw: r.yaw, pitch: r.pitch }, dt, r.t, r.speed);
 }
 /** 들리는 길과 살림의 소리 (hear.ts). 0.15초마다 고른다. */
-let ears!: Ears, hums: Hum[] = [], hearT = 0, beatT = 0;
+let calmTune = true, ears!: Ears, hums: Hum[] = [], hearT = 0, beatT = 0;
 function hearing(dt: number): void {
-  if ((hearT -= dt) > 0) return; hearT = 0.15; const c = stage.cam.position, ear = v3(c.x, c.y, c.z); snd.space(ears.ring(ear)); const by = new Map<string, { id: string; key: string; gain: number; p: { x: number; y: number; z: number }; cut: number }[]>();
+  if ((hearT -= dt) > 0) return; hearT = 0.15; if (!w.mission && calmTune === below(w.me)) { calmTune = !calmTune; snd.music(calmTune); } /* 훈련장에서는 음악을 끈다 */ const c = stage.cam.position, ear = v3(c.x, c.y, c.z); snd.space(ears.ring(ear)); const by = new Map<string, { id: string; key: string; gain: number; p: { x: number; y: number; z: number }; cut: number }[]>();
   for (const [i, h] of hums.entries()) { if (h.live && !w.power) continue; const d = dist3(ear, h.p); if (d > h.far * 2) continue; const H = ears.over(ear, h.p), q = H?.p ?? h.p, L = dist3(ear, q), g = 1.8 * h.gain * (H?.gain ?? 1) * Math.max(0, 1 - L / (h.far * 2)) / (1 + (L / h.far) * 2.5); if (g < 0.0008) continue; const l = by.get(h.key) ?? []; l.push({ id: `${h.key}${i}`, key: h.key, gain: g, p: q, cut: H?.cut ?? 20000 }); by.set(h.key, l); }
   const rain = stage.out?.rain, room = ears.ring(ear) >= 0, puff = w.me.hp > 0 && !w.me.masked ? Math.max(0, Math.max(w.tense, w.puffed) - 0.42) / 0.58 : 0; /* 큰일을 겪은 뒤에만 들린다 */
   if (w.me.hp > 0 && w.mission && w.tense > 0.5 && w.t >= beatT) { beatT = w.t + 60 / (88 + 50 * w.tense); snd.small("heart", { gain: 0.25 + 0.6 * (w.tense - 0.5) }); } if (beatT > w.t + 2) beatT = 0;
@@ -114,7 +115,7 @@ function hearing(dt: number): void {
 }
 /** 지금 입은 장비. 본부에서 바꾸면 곧바로 갈아입는다. */
 let worn = JSON.stringify(kit);
-function resume(clicked = true): void { if (w && !w.mission && worn !== JSON.stringify(kit)) { worn = JSON.stringify(kit); slot = 0; w.me.slot = 0; w.equip(kit); party.changed(); snd.small("swap"); hud.note("장비를 갖췄다"); } screens.close(); snd.start(); snd.music(!w?.mission); grab(clicked); if (settings.full && clicked && !TEST) void full(true); }
+function resume(clicked = true): void { if (w && !w.mission && worn !== JSON.stringify(kit)) { worn = JSON.stringify(kit); slot = 0; w.me.slot = 0; w.equip(kit); party.changed(); snd.small("swap"); hud.note("장비를 갖췄다"); } screens.close(); snd.start(); snd.music(!w?.mission && !below(w.me)); grab(clicked); if (settings.full && clicked && !TEST) void full(true); }
 function grab(clicked: boolean): void {
   if (free || TEST) return; const ask = (o?: object) => (canvas.requestPointerLock as (o?: object) => Promise<void> | undefined).call(canvas, o);
   // 누른 지 오래되면(불러오기가 길었을 때) 브라우저가 거절한다. 그때는 눌러서 시작하게 한다. 누른 직후에도 안 되면 잡지 않고 논다
@@ -201,7 +202,7 @@ function doorWheel(i: number): { title: string; items: WheelItem[] } {
   const d = w.sp.doors[i], a = w.me, shut = Math.abs(d.to) < 0.5, items: WheelItem[] = [], mySide = w.sp.side(d, a.x, a.z), inside = d.wedged && mySide === d.wedge, known = d.tried && stuck(i);
   if (shut && !d.broken) {
     const hand: WheelItem[] = [{ label: "당겨 열기", run: () => tryDoor(i, "pull") }, { label: "살짝 열기", run: () => tryDoor(i, "peek") }], kick: WheelItem = { label: "발로 차기", run: () => kickDoor(i) }, under: WheelItem[] = !hasCam(a) ? [] : [{ label: "문 밑으로 카메라 넣기", run: () => doing("under", 0.9, () => { if (!inReach(i) || Math.abs(d.to) > 0.05) return; stage.scope = i; cam.yaw = cam.pitch = 0; notice = new Notice(); spot(w, d); if (d.wedged && mySide !== d.wedge) { d.tried = true; hud.note("문 밑에 쐐기가 박혀 있다", 2.5); } }) }];
-    const wedge: WheelItem = inside ? { label: "쐐기 빼기", run: () => unwedge(i) } : { label: "쐐기 박기", run: () => doing("wedge", 0.9, () => { if (!inReach(i)) return; if (Math.abs(d.to) > 0.01 || Math.abs(d.open) > 0.1) return hud.note("문을 닫아야 쐐기를 박을 수 있다"); if (!setWedge(w, d, w.me, true)) { d.tried = true; hud.note("저쪽에 이미 쐐기가 박혀 있다"); } }) }, tools = w.mission ? toolItems(i) : [];
+    const wedge: WheelItem = inside ? { label: "쐐기 빼기", run: () => unwedge(i) } : { label: "쐐기 박기", run: () => doing("wedge", 0.9, () => { if (!inReach(i)) return; if (Math.abs(d.to) > 0.01 || Math.abs(d.open) > 0.1) return hud.note("문을 닫아야 쐐기를 박을 수 있다"); if (!setWedge(w, d, w.me, true)) { d.tried = true; hud.note("저쪽에 이미 쐐기가 박혀 있다"); } }) }, tools = w.live ? toolItems(i) : [];
     if (inside) items.push(wedge, ...under); else if (known) items.push(...tools, ...under, kick, wedge); else items.push(...hand, ...under, kick, wedge, ...tools); // 잠긴 줄 아는 문에서는 여는 도구가 먼저다
   } else if (!d.broken) items.push({ label: "닫기", run: () => void w.openDoor(d, w.me, "close") }, { label: "살짝만 열어 두기", run: () => void w.openDoor(d, w.me, "peek") });
   if (d.trap?.known && !d.trap.ring) items.unshift({ label: "함정 풀기", run: () => doing("pick", 3, () => { if (disarm(w, d)) snd.small("click"); }) }); return { title: `${d.def.name ?? "문"}${known ? d.locked ? " (잠김)" : " (막힘)" : ""}`, items };
@@ -220,7 +221,7 @@ function throwWheel(): { title: string; items: WheelItem[] } | null {
 }
 /** 방독면: 두 손으로 뒤집어쓴다. */
 function mask(): void { const a = w.me; if (!a.mask) return hud.note("방독면이 없다. 장비실에서 고를 수 있다"); if (act.k !== "none" || tied()) return; const on = !a.masked; snd.small("strap"); a.reload = 0; doing("nvg", 0.9, () => { w.setMask(on); }); }
-function throwBang(): void { if (tied()) return; if (gadget === "clicker" && slot === 3) return detonate(); if (poling()) return; if (gadget === "robot" && slot === 3) { if (!w.mission) return hud.note("본부 안에서는 던질 수 없다"); toss = 0.001; tossed = false; return; } gadget = ""; if (!w.mission) return hud.note("본부 안에서는 던질 수 없다"); choose(); if (toss >= 0 || w.loose <= 0) return void (w.loose <= 0 && hud.note("던질 것이 없다")); back = slot; toss = 0.001; tossed = false; w.me.reload = 0; }
+function throwBang(): void { if (tied()) return; if (gadget === "clicker" && slot === 3) return detonate(); if (poling()) return; if (gadget === "robot" && slot === 3) { if (!w.live) return hud.note("지하 훈련장에서만 던질 수 있다"); toss = 0.001; tossed = false; return; } gadget = ""; if (!w.live) return hud.note("본부에서는 지하 훈련장에서만 던질 수 있다"); choose(); if (toss >= 0 || w.loose <= 0) return void (w.loose <= 0 && hud.note("던질 것이 없다")); back = slot; toss = 0.001; tossed = false; w.me.reload = 0; }
 
 /** 내 눈에 보이는 인질범. */
 const captor = () => w.actors.find((b) => b.grab >= 0 && b.hp > 0 && dist3(b, w.me) < 16 && w.sees(w.me, b, 1.2, 16));
@@ -283,7 +284,7 @@ const seen = () => w.mission && w.actors.some((b) => b.side !== "cop" && b.hp > 
 function down(code: string): void {
   if (ride) { if (code === "Space" || code === "Enter" || code === "KeyF") ride.skip(); return; }
   const a = w.me; if (vending(code)) return; if (code === "Enter" && w.phase === "clear") return finish(); if (a.hp <= 0) return;
-  if (code === "F5") { if (w.mission) hud.note("3인칭 시점은 본부에서만 볼 수 있다"); else stage.third = !stage.third; return; } if (grabbing || binning) return;
+  if (code === "F5") { if (w.live) hud.note("3인칭 시점은 본부에서만 볼 수 있다"); else stage.third = !stage.third; return; } if (grabbing || binning) return;
   if (/^(Digit\d|KeyG|KeyV|KeyR|KeyI)$/.test(code) && keepIt()) return;
   if (a.rung !== undefined && /^(Digit\d|Key[GVRITJNOBFH])$/.test(code) && code !== "KeyT") return hud.note("사다리에서는 두 손을 쓸 수 없다", 1.4);
   if (w.haul && /^(Digit\d|Key[GVRITJNLBOHZ])$/.test(code) && code !== "KeyZ" && code !== "KeyT") return hud.note("두 손으로 메고 있다. F로 내려놓으세요", 1.4);
@@ -349,6 +350,8 @@ function events(): void {
     if (e.only !== undefined && e.only !== me.id) continue; stage.event(w, e);
     switch (e.t) {
       case "shot": if (w.mission) { if (e.id === me.id) { if (!GUNS[e.gun].soft) startle(w, 0.035); } else if (!GUNS[e.gun].soft) { const d = dist3(ear, e.from); if (d < 18) startle(w, (w.actors[e.id]?.side === "sus" ? 0.2 : 0.05) * (1 - d / 24)); } } if (!e.quiet && !GUNS[e.gun].soft && dist3(ear, e.from) < 7 && ears.ring(ear) >= 0) snd.numbs((e.id === me.id ? 0.16 : 0.1) * GUNS[e.gun].loud); if (e.id === me.id) { snd.shot(e.gun, { gain: 0.8 }, e.quiet, e.id); if (like(e.gun) === "r870" && GUNS[e.gun].pump) snd.small("rack", { gain: 0.8 }); } else snd.shot(e.gun, { p: e.from, muffle: wall(e.from), gain: 0.9 }, e.quiet, e.id); break;
+      case "down": { const v = w.actors[e.id], k = e.by >= 0 && e.by !== e.id ? w.actors[e.by] : null; if (e.id === me.id) { downed(); hud.note(k ? `${k.name}에게 쓰러졌다` : "쓰러졌다", 3); snd.small("bad"); } else hud.note(k === me ? `${josa(v.name, "을", "를")} 쓰러뜨렸다` : k ? `${k.name}의 총에 ${josa(v.name, "이", "가")} 쓰러졌다` : `${josa(v.name, "이", "가")} 쓰러졌다`, 3); break; }
+      case "back": if (e.id === me.id) { slot = 0; inp.yaw = me.yaw; inp.pitch = 0; crouch = false; worn = JSON.stringify(kit); snd.small("swap"); hud.note("준비실에서 다시 시작한다", 2); } break;
       case "ping": snd.small("ping", e.id === me.id ? { gain: 1 } : { p: e.p, far: 26, muffle: wall(e.p) }); break; case "nip": snd.small("hit", { gain: 0.5 }); break;
       case "body": if (e.id !== me.id) snd.small(e.armor ? "armor" : "hit", { p: e.p, far: 9 }); break; case "hurt": startle(w, e.armor ? 0.35 : 0.5); hud.hurt(e.dir, e.dmg); if (w.link) me.kickP += 0.03; snd.small(e.armor ? "armor" : "hit", { gain: 1.2 }); break;
       case "bola": { const mine = e.id === me.id; if (e.k === "hit") { snd.small("lash", mine ? { gain: 0.8 } : { p: e.p, muffle: wall(e.p) }); if (e.to === me.id) hud.note("다리에 줄이 감겼다", 2); else if (mine && !wrapTold) { wrapTold = true; hud.note("팔은 자유롭다. 손을 보며 다가가라", 4); } } else if (e.k === "free") snd.small("bandage", { p: e.p, gain: 0.7 }); else { snd.small("lash", { p: e.p, gain: 0.5, muffle: wall(e.p) }); if (mine) hud.note(e.k === "miss" ? "빗나갔다" : "감기지 않았다", 1.2); } break; }
@@ -362,8 +365,13 @@ function events(): void {
   }
   w.ev.length = 0;
 }
+/** 훈련장에서 쓰러졌다: 손에 든 일을 모두 놓는다. */
+function downed(): void { letGo(); if (driving) drive(false); waiting = false; stage.scope = -1; stage.third = false; toss = -1; later = null; gadget = ""; act = { k: "none", t: 0 }; actEnd = null; actCue = []; pressed = 0; peek = -1; begun = null; }
+/** 쓰러졌다가 준비실로 돌아가는 동안 화면을 가린다. */
+const shut = Object.assign(document.createElement("div"), { id: "shut" }); document.body.append(shut); let gloom = 0;
 function goal(): string {
-  if (!w.mission) return `<h3>경찰 본부</h3><p>1. 상황실 탁자에서 <kbd>F</kbd>브리핑 보기</p><p>2. 장비실 총기대에서 <kbd>F</kbd>장비 고르기</p><p>3. 차고의 차에서 <kbd>F</kbd>출동</p><p>사격장에서 총을 쏴 볼 수 있습니다. <kbd>M</kbd>평면도</p>`;
+  if (!w.mission && below(w.me)) return `<h3>지하 훈련장</h3><p>훈련탄입니다. 쓰러지면 준비실에서 다시 시작합니다.</p>`;
+  if (!w.mission) return `<h3>경찰 본부</h3><p>1. 상황실 탁자에서 <kbd>F</kbd>브리핑 보기</p><p>2. 장비실 총기대에서 <kbd>F</kbd>장비 고르기</p><p>3. 차고의 차에서 <kbd>F</kbd>출동</p><p>사격장에서 총을 쏴 볼 수 있습니다. 복도 서쪽 끝의 계단은 <b>지하 훈련장</b>입니다. <kbd>M</kbd>평면도</p>`;
   const s = w.actors.filter((a) => a.side === "sus" && a.safe).length, c = w.actors.filter((a) => a.side === "civ" && a.safe && a.hp > 0).length; if (w.phase === "clear") return `<h3 class="ok">임무 완료</h3><p>구급대가 들어온다.</p><p>차로 돌아가거나 <kbd>Enter</kbd>복귀</p>`;
   const M = missionOf(w.map.def.id), P = w.deal?.proofs; return `<h3>${M.title}</h3><p>${M.goal}</p>${held()}<p>제압한 용의자 <b>${s}</b> · 확보한 민간인 <b>${c}</b></p>${P ? `<p>증거 <b>${P.filter((p) => p.state === "got").length}/${P.length}</b>${P.some((p) => p.state === "lost") ? " (장부는 사라졌다)" : ""}${w.deal!.known ? "" : " · 숙박부는 1층 사무실에"}</p>` : ""}${tips < 75 ? "<p><kbd>Z</kbd>투항 외치기 <kbd>T</kbd>팀 명령 <kbd>M</kbd>평면도</p>" : ""}`;
 }
@@ -422,7 +430,7 @@ function draw(dt: number): void {
   if (stage.lost) return; if (ride) { if (!screens.open || w.crew) riding(dt); return; }
   if ((aimT -= dt) <= 0) { aimT = 0.1; cmdAim = aimed(); { const q = w.mission && w.me.hp > 0 && !w.me.seat && w.gunOf(w.me) ? inSights(w, w.me) : null; mark = q && !q.gone ? (q.side === "cop" ? "cop" : q.side === "civ" ? "civ" : q.pose === "hands" || q.pose === "kneel" || q.pose === "cuffed" ? "quit" : "") : ""; } const l = w.me.hp > 0 && !w.me.climb && !w.me.rope && w.me.rung === undefined && !w.me.air && !w.me.seat ? (w.ladders.length && downNear(w, w.me.yaw) >= 0 ? ("down" as const) : w.vault(w.me.yaw)) : null; hopAim = l === "down" ? "창을 넘어 사다리로 내려가기" : !l || l === "high" ? "" : l.pane >= 0 ? "창을 깨고 넘기" : "짚고 넘기"; } const a = w.me; snd.listen(a.x, a.y + 1.6, a.z, a.yaw); hearing(dt);
   { const l = w.crew && w.me.hp <= 0 && w.t - w.me.deadT > 2.5 && !endT ? w.actors.filter((b) => b.side === "cop" && b.hp > 0).sort((p, q) => +!!q.man - +!!p.man) : []; stage.eyes = l.includes(stage.eyes!) ? stage.eyes : l[0] ?? null; }
-  stage.robot = driving && !!w.bot; stage.spy = spying(); stage.frame(w, clamp(acc / DT), dt, look, shown(), w.t); look = { x: 0, y: 0 }; hud.el.classList.toggle("off", !!screens.open && screens.open !== "pause"); hud.update(w, stage, run ? dt : 0, { slot, gadget, mark, prompt: w.crew && party.host?.waiting ? `손님 ${party.host.waiting}명이 불러오는 중…` : stage.eyes ? `쓰러졌다. <b>${stage.eyes.name}</b>의 눈으로 보는 중` : run ? prompt() : "", goal: goal(), semi: w.semi, point: pointing }); pace(dt);
+  { const k = !w.mission && w.me.hp <= 0 ? clamp((w.t - w.me.deadT - 1.5) / 0.9) : 0; gloom = k > gloom ? k : Math.max(k, gloom - dt * 1.8); shut.style.opacity = gloom.toFixed(2); } stage.robot = driving && !!w.bot; stage.spy = spying(); stage.frame(w, clamp(acc / DT), dt, look, shown(), w.t); look = { x: 0, y: 0 }; hud.el.classList.toggle("off", !!screens.open && screens.open !== "pause"); hud.update(w, stage, run ? dt : 0, { slot, gadget, mark, prompt: w.crew && party.host?.waiting ? `손님 ${party.host.waiting}명이 불러오는 중…` : stage.eyes ? `쓰러졌다. <b>${stage.eyes.name}</b>의 눈으로 보는 중` : run ? prompt() : "", goal: goal(), semi: w.semi, point: pointing }); pace(dt);
 }
 stage.fov = settings.fov; stage.blood = settings.blood; hud.calm = settings.hud === "calm"; stage.sway = settings.shake; fitScreen(); snd.volume = settings.volume; snd.musicVolume = settings.music; quality(); stage.onClip = (p, hard) => snd.small("clink", { p, far: 14, gain: hard ? 1 : 0.5 }); stage.fx.onCase = (p) => snd.small("case", { p, far: 5 });
 if (TEST) Object.assign(window, { bb: { peekMag, get peek() { return peek; }, snd, party, bench, Sound, MIX, get w() { return w; }, stage, hud, screens, start, get inp() { return inp; }, down, up, tick, draw, keys, shown, doing, take3, hook: (q: World["anchors"][0]) => { hook(w, w.me, q); slot = 1; }, drive, detonate, doorWheel, rungs: { raise, fold, mount }, get ride() { return ride; }, get driving() { return driving; }, get gadget() { return gadget; }, command: (c: Cmd) => command(w, c), set: (o: { slot?: number }) => { if (o.slot !== undefined) swapTo(o.slot); }, get busy() { return busy; }, get carry() { return carry; }, set carry(v) { carry = v; }, wave, sip } });

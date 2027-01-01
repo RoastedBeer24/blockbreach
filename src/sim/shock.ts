@@ -2,6 +2,7 @@
 import { free } from "./hostage";
 import { clamp, dist3, fwd, near, turnTo, v3, type V3 } from "./math";
 import { rise } from "./habits";
+import { harm } from "./drill";
 import { DT, type Actor, type World } from "./world";
 
 export interface Zap { /** 쏜 사람 */ by: number; /** 맞은 뒤의 시간 */ t: number; /** 전기가 끊기는 때 */ len: number; /** 다 일어나는 때 */ end: number; /** 누운 정도 0..1 */ lie: number; /** front, back 쓰러지는 쪽. sink는 누울 데가 없어 무릎부터 주저앉는다. stay는 그 자세 그대로 굳는다 */ how: "front" | "back" | "sink" | "stay"; /** 쓰러질 자리를 찾아 돌아서는 쪽 */ yaw: number; /** 전선이 이어져 있다 */ wire: boolean; /** 그만두라는 말을 들었다 */ give?: boolean; /** 전기가 아니라 누웠다 일어나는 중 (medic.ts) */ up?: boolean }
@@ -20,7 +21,7 @@ export function zapOn(w: World, by: Actor, b: Actor): void {
 }
 /** 방아쇠를 다시 당겼다: 꽂힌 채로 한 번 더 흘린다. */
 export function zapAgain(w: World, by: Actor, b: Actor): boolean {
-  const z = b.zap; if (!z || !z.wire || z.by !== by.id || b.hp <= 0) return false; if (w.link) { w.link("zap", [b.id]); return true; }
+  const z = b.zap; if (!z || !z.wire || z.by !== by.id || b.hp <= 0) return false; if (w.link) { w.link("zap", [b.id]); return true; } if (!w.mission && b !== w.me) { harm(w, b, { ammo: "zap", zone: "chest", front: true, k: 1, p: w.chest(b), d: v3(0, 0, 1) }); return true; }
   const tail = z.end - z.len; z.len = Math.max(z.len, z.t + (b.man ? 3 : CYCLE)); z.end = z.len + tail; b.stun = Math.max(b.stun, z.end - z.t); w.ev.push({ t: "zap", id: b.id, by: by.id, k: "again", p: w.chest(b) }); if (!b.man) { b.talkT = -9; w.say(b, "zapped", true); } return true;
 }
 /** 내 전선에 꽂혀 있는 사람. */

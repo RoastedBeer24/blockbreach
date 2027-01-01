@@ -1,5 +1,6 @@
 // 경찰 본부. 상황실, 장비실, 사격장, 차고가 복도 하나로 이어진다.
 import { box } from "../sim/math";
+import { DEEP, drill } from "./drill";
 import type { MapDef, PropDef } from "./types";
 
 const H = 3;
@@ -10,7 +11,7 @@ put("brief_screen", 4.5, 0.4, 0, 1.75); put("big_table", 4.5, 3.6); for (const x
 // 장비실 (9..17.4, 0.3..7.8)
 put("gun_rack", 11, 0.6); put("gun_rack", 13.3, 0.6); put("locker", 16.4, 0.6); put("locker", 17.1, 2.1, 3); put("locker", 17.1, 3.35, 3); put("big_table", 12.7, 4); put("ammo_crate", 9.5, 1.4, 1); put("ammo_crate", 9.5, 2.5, 1); put("bench", 16.2, 6.6, 1); put("ammo_crate", 9.5, 7.2);
 // 복도 (0.3..17.4, 8..10.4)
-put("bench", 2.7, 8.3); put("board", 8.2, 8.08, 0, 1.6); put("picture_a", 15, 8.05, 0, 1.6); put("trash_can", 0.7, 8.4); put("plant", 17, 10.0); put("sofa_dark", 11.2, 9.85, 2);
+put("bench", 2.7, 8.3); put("board", 8.2, 8.08, 0, 1.6); put("picture_a", 15, 8.05, 0, 1.6); put("trash_can", 0.7, 10.05); put("plant", 17, 10.0); put("sofa_dark", 11.2, 9.85, 2);
 // 사격장 (17.6..24.7, -14..10.4)
 for (const x of [18.8, 21.1, 23.4]) put("range_booth", x, 6.3); put("ammo_crate", 18.95, 9.9); put("bench", 23.2, 9.8); put("gun_rack", 20.9, 10.08, 2); put("trash_can", 24.35, 5.0); put("picture_c", 24.66, 8.6, 3, 1.6);
 // 차고 (0.3..17.4, 10.6..20.7)
@@ -39,25 +40,27 @@ lay("glock17", 13.75, 4.25, 20); lay("glock17", 13.75, 3.85, 14); lay("taser7", 
 
 export const RANGE = { lanes: [18.8, 21.1, 23.4], far: [-2, -6, -11] };
 export const hqMap: MapDef = {
-  id: "hq",
+  id: "hq", floors: [DEEP, 0],
   ground: [{ b: box(-4, -0.4, -18, 29, 0, 25), mat: "asphalt" }],
-  mass: [{ b: box(0, -0.4, 0, 17.6, 0, 21), mat: "stone", stuff: "stone" }, { b: box(17.4, -0.4, -14.3, 25, 0, 10.7), mat: "stone", stuff: "stone" }, { b: box(0, 0, 0, 17.6, 3.4, 21), mat: "brick", stuff: "brick" }, { b: box(17.4, 0, -14.3, 25, 3.4, 10.7), mat: "brick", stuff: "brick" }],
+  mass: [{ b: box(0, -0.4, 0, 17.6, 0, 21), mat: "stone", stuff: "stone" }, { b: box(17.4, -0.4, -14.3, 25, 0, 10.7), mat: "stone", stuff: "stone" }, { b: box(0, 0, 0, 17.6, 3.4, 21), mat: "brick", stuff: "brick" }, { b: box(17.4, 0, -14.3, 25, 3.4, 10.7), mat: "brick", stuff: "brick" }, ...drill.mass],
   rooms: [
     { id: "brief", name: "상황실", rects: [[0.3, 0.3, 8.8, 7.8]], y: 0, h: H, wall: "wall_office", floor: "carpet_blue", ceil: "ceil_panel" },
     { id: "armory", name: "장비실", rects: [[9, 0.3, 17.4, 7.8]], y: 0, h: H, wall: "wall_office", floor: "concrete", ceil: "ceil_panel" },
     { id: "corridor", name: "복도", rects: [[0.3, 8, 17.4, 10.4]], y: 0, h: H, wall: "wall_office", floor: "floor_vinyl", ceil: "ceil_panel" },
     { id: "range", name: "사격장", rects: [[17.6, -14, 24.7, 10.4]], y: 0, h: H, wall: "wall_raw", floor: "concrete", ceil: "ceil_raw" },
     { id: "garage", name: "차고", rects: [[0.3, 10.6, 17.4, 20.7]], y: 0, h: H, wall: "wall_raw", floor: "concrete", ceil: "ceil_raw" },
+    ...drill.rooms,
   ],
   carve: [{ b: box(5, 0, 20.7, 11, 2.21, 21), mat: "trim" }],
-  extras: [{ b: box(17.6, 0.0, -14, 24.7, 2.2, -13.4), mat: "sand", stuff: "soil" }, { b: box(17.6, 0, 5.74, 24.7, 0.02, 5.84), mat: "stripe", stuff: "stone", walk: true }],
+  extras: [{ b: box(17.6, 0.0, -14, 24.7, 2.2, -13.4), mat: "sand", stuff: "soil" }, { b: box(17.6, 0, 5.74, 24.7, 0.02, 5.84), mat: "stripe", stuff: "stone", walk: true }, ...drill.extras],
   doors: [
     { x: 4.6, z: 7.9, y: 0, axis: "x", model: "door_steel", name: "상황실", w: 0.96 }, { x: 13, z: 7.9, y: 0, axis: "x", model: "door_steel", name: "장비실" }, { x: 17.5, z: 9.2, y: 0, axis: "z", model: "door_steel", name: "사격장" }, { x: 8.2, z: 10.5, y: 0, axis: "x", model: "door_steel", name: "차고" },
+    ...drill.doors,
   ],
-  windows: [{ x: 0.15, z: 5, y: 0, axis: "z", w: 1.6, h: 1.2, sill: 1 }, { x: 0.15, z: 1.4, y: 0, axis: "z", w: 1.2, h: 1.2, sill: 1, bare: true }],
-  props: P, lamps, show,
-  bounds: box(-4, -0.4, -18, 29, 7, 25),
+  windows: [{ x: 0.15, z: 5, y: 0, axis: "z", w: 1.6, h: 1.2, sill: 1 }, { x: 0.15, z: 1.4, y: 0, axis: "z", w: 1.2, h: 1.2, sill: 1, bare: true }, ...drill.windows],
+  props: [...P, ...drill.props], lamps: [...lamps, ...drill.lamps], show,
+  bounds: box(-4, DEEP - 0.4, -18, 29, 7, 25),
   spawn: [{ x: 4.5, y: 0, z: 6.6, yaw: 0 }, { x: 2.7, y: 0, z: 2.2, yaw: -1.2 }, { x: 14.6, y: 0, z: 5.8, yaw: 1.2 }, { x: 6, y: 0, z: 12.6, yaw: 2.6 }, { x: 10.8, y: 0, z: 8.7, yaw: 2.9 }],
   sus: [], civ: [], sky: 0.4,
-  uses: [{ k: "light", label: "사격장 불", x: 17.62, y: 1.25, z: 7.9, r: 0.55 }, { k: "brief", label: "작전 브리핑", x: 4.5, y: 0.9, z: 3.6, r: 1.5 }, { k: "gear", label: "장비 고르기", x: 11, y: 1.2, z: 0.6, r: 1.1 }, { k: "gear", label: "장비 고르기", x: 13.3, y: 1.2, z: 0.6, r: 1.1 }, { k: "gear", label: "장비 고르기", x: 12.7, y: 0.9, z: 4, r: 1.4 }, { k: "van", label: "출동", x: 9.6, y: 1.2, z: 16.2, r: 2.9 }, { k: "cold", label: "찬물 받기", x: 9.62, y: 0.9, z: 8.38, r: 0.45 }, { k: "hot", label: "뜨거운 물 받기", x: 9.78, y: 0.9, z: 8.38, r: 0.45 }, { k: "vend", label: "음료 뽑기", x: 5, y: 1.25, z: 9.5, r: 0.9 }, { k: "gear", label: "장비 고르기", x: 20.9, y: 1.2, z: 10.0, r: 1.0 }, ...([[18.95, 9.9], [9.5, 1.4], [9.5, 2.5], [9.5, 7.2]] as const).map(([x, z]) => ({ k: "ammo", label: "탄약 채우기", x, y: 0.5, z, r: 0.5 })), ...([[0.7, 8.4], [16.9, 11.1], [6.05, 10.05], [24.35, 5.0]] as const).map(([x, z]) => ({ k: "bin", label: "쓰레기통에 버리기", x, y: 0.7, z, r: 0.6 })), ...seats],
+  uses: [{ k: "light", label: "사격장 불", x: 17.62, y: 1.25, z: 7.9, r: 0.55 }, { k: "brief", label: "작전 브리핑", x: 4.5, y: 0.9, z: 3.6, r: 1.5 }, { k: "gear", label: "장비 고르기", x: 11, y: 1.2, z: 0.6, r: 1.1 }, { k: "gear", label: "장비 고르기", x: 13.3, y: 1.2, z: 0.6, r: 1.1 }, { k: "gear", label: "장비 고르기", x: 12.7, y: 0.9, z: 4, r: 1.4 }, { k: "van", label: "출동", x: 9.6, y: 1.2, z: 16.2, r: 2.9 }, { k: "cold", label: "찬물 받기", x: 9.62, y: 0.9, z: 8.38, r: 0.45 }, { k: "hot", label: "뜨거운 물 받기", x: 9.78, y: 0.9, z: 8.38, r: 0.45 }, { k: "vend", label: "음료 뽑기", x: 5, y: 1.25, z: 9.5, r: 0.9 }, { k: "gear", label: "장비 고르기", x: 20.9, y: 1.2, z: 10.0, r: 1.0 }, ...([[18.95, 9.9], [9.5, 1.4], [9.5, 2.5], [9.5, 7.2]] as const).map(([x, z]) => ({ k: "ammo", label: "탄약 채우기", x, y: 0.5, z, r: 0.5 })), ...([[0.7, 10.05], [16.9, 11.1], [6.05, 10.05], [24.35, 5.0]] as const).map(([x, z]) => ({ k: "bin", label: "쓰레기통에 버리기", x, y: 0.7, z, r: 0.6 })), ...seats, ...drill.uses],
 };

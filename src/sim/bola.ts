@@ -1,6 +1,7 @@
 // BolaWrap: 두 추에 이은 줄이 옆으로 펼쳐져 날아가 사람을 감는다. 다리가 묶이면 걷지 못하지만 두 팔은 자유롭다.
 import { clamp, dist3, v3, type V3 } from "./math";
 import { slip } from "./friend";
+import { harm } from "./drill";
 import { GUNS, type Zone } from "./arms";
 import { DT, type Actor, type World } from "./world";
 
@@ -16,7 +17,7 @@ export function bola(w: World, a: Actor, dir: V3, o: V3): void {
   for (const s of [0, 0.16, -0.16]) { const e = v3(o.x + sx * s, o.y, o.z + sz * s); if (s && !w.sp.clear(o, e)) continue; const q = w.touch(a, e, d, T); if (q && q.t < T - 0.02) (who = q.who), (zone = q.zone), (T = q.t); }
   const p = v3(o.x + d.x * T, o.y + d.y * T, o.z + d.z * T); w.noise(o, 20, a);
   const legs = zone === "leg" || zone === "belly", ok = !!who && T >= NEAR * 0.8 && zone !== "head" && w.rng.chance(legs ? 0.95 : 0.5) && !(who.guard > 0.5 && w.inFov(who, a.x, a.z, 0.9));
-  w.ev.push({ t: "bola", id: a.id, to: ok ? who!.id : -1, from: o, p, k: ok ? "hit" : who ? "fail" : "miss" }); if (w.link || !who) return; const b = who;
+  w.ev.push({ t: "bola", id: a.id, to: ok ? who!.id : -1, from: o, p, k: ok ? "hit" : who ? "fail" : "miss" }); if (w.link || !who) return; const b = who; if (!w.mission) { if (ok) harm(w, b, { ammo: "bola", zone, front: true, k: 1, p, d }); return; }
   if (a.side === "cop" && b.side === "sus" && !b.wronged && (b.pose === "hands" || b.pose === "kneel" || b.pose === "cuffed") && w.t - (b.quitT ?? -9) > 0.45) { b.wronged = true; w.stats.bad++; w.ev.push({ t: "ui", k: "note", text: "저항하지 못하는 용의자에게 줄을 쏘았다", only: a.id }); } slip(w, a, b, GUNS.bola.name, true);
   if (!ok) { if (b.brain) b.brain.press += 0.06; if (T < NEAR * 0.8) w.ev.push({ t: "ui", k: "note", text: "너무 가까워 줄이 펴지지 않았다", only: a.id }); return; }
   wrapOn(w, b);

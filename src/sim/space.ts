@@ -16,6 +16,7 @@ export interface Leap { x: number; z: number; x1: number; y1: number; z1: number
 export interface Pane { b: Box; broken: boolean; /** 총알이 지나간 자리: 왼쪽 아래에서 잰 미터 */ hits: { u: number; v: number }[] }
 /** 가구와 물건은 이보다 높으면 밟고 오르지 않는다 (계단과 턱은 0.42까지). */
 export const LOW = 0.2;
+const hinges = (m: string): number[] => [1, 1, 1].map(() => (m === "door_steel" ? 26 : m === "door_front" || m === "door_back" ? 20 : 13));
 export class Space {
   readonly doors: Door[];
   readonly glass: Pane[];
@@ -29,10 +30,12 @@ export class Space {
     this.doors = map.def.doors.map((def, i) => {
       const w = def.w ?? DOOR_W, h = def.h ?? DOOR_H;
       const R = map.def.rooms, at = (s: number) => map.shell.roomAt(def.axis === "x" ? def.x : def.x - s * 0.6, def.y + 0.5, def.axis === "x" ? def.z + s * 0.6 : def.z), p = at(1), q = at(-1), home = (r: number) => r >= 0 && /^r\d/.test(R[r].id), inner = p < 0 && q >= 0 ? -1 : q < 0 && p >= 0 ? 1 : home(p) && !home(q) ? 1 : home(q) && !home(p) ? -1 : 0;
-      return { i, inner, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, wedge: 0, hp: 100, area: carveDoor(def), tried: false, cells: new Float32Array(CELL_U * CELL_V).fill(DOORS[def.model].panel), lock: DOORS[def.model].lock, hinge: [1, 1, 1].map(() => (def.model === "door_steel" ? 26 : def.model === "door_front" || def.model === "door_back" ? 20 : 13)), fallTo: 0, fallen: false };
+      return { i, inner, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, wedge: 0, hp: 100, area: carveDoor(def), tried: false, cells: new Float32Array(CELL_U * CELL_V).fill(DOORS[def.model].panel), lock: DOORS[def.model].lock, hinge: hinges(def.model), fallTo: 0, fallen: false };
     });
     this.glass = map.glass.map((b) => ({ b, broken: false, hits: [] }));
   }
+  /** 문을 처음처럼 고친다 (훈련장이 비었을 때). */
+  mend(d: Door): void { const q = DOORS[d.def.model]; Object.assign(d, { open: 0, to: 0, speed: 3, locked: !!d.def.locked, broken: false, wedged: false, wedge: 0, hp: 100, tried: false, lock: q.lock, hinge: hinges(d.def.model), fallTo: 0, fallen: false, holed: false, trap: undefined, was: undefined }); d.cells.fill(q.panel); }
   private key(x: number, z: number) { return (x + 500) * 4096 + z + 500; }
   /** 이 네모에 닿는 상자를 훑는다. */
   around(x0: number, z0: number, x1: number, z1: number, f: (s: Solid) => void): void {

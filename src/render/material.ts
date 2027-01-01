@@ -16,7 +16,7 @@ export const shared = {
 let vol: { v: VolDef; d: Uint8Array } | null = null;
 /** 그 자리의 밝기 (야간투시경의 자동 증폭과, 어두운 곳인지 알아보는 데 쓴다). */
 export function ambient(x: number, y: number, z: number): number {
-  if (!vol) return 0; const { v, d } = vol, c = (q: number, n: number) => Math.max(0, Math.min(n - 1, Math.round(q))), i = (c((y - v.y) / v.s, v.ny) * v.nz + c((z - v.z) / v.s, v.nz)) * v.nx + c((x - v.x) / v.s, v.nx), s = [0, 1, 2].map((k) => (d[i * 4 + k] / 255) ** 2 * PEAK), D = shared.uDim.value, dim = x > D.x && x < D.z && z > D.y && z < D.w ? 1 - 0.985 * shared.uDimK.value : 1; return (s[0] * 0.75 * shared.uPower.value + s[1] * 0.92 + s[2] * 0.5) * dim;
+  if (!vol) return 0; const { v, d } = vol, c = (q: number, n: number) => Math.max(0, Math.min(n - 1, Math.round(q))), i = (c((y - v.y) / v.s, v.ny) * v.nz + c((z - v.z) / v.s, v.nz)) * v.nx + c((x - v.x) / v.s, v.nx), s = [0, 1, 2].map((k) => (d[i * 4 + k] / 255) ** 2 * PEAK), D = shared.uDim.value, dim = x > D.x && x < D.z && z > D.y && z < D.w && y > -0.2 ? 1 - 0.985 * shared.uDimK.value : 1; return (s[0] * 0.75 * shared.uPower.value + s[1] * 0.92 + s[2] * 0.5) * dim;
 }
 export function setVolume(v: VolDef, data: Uint8Array): void {
   vol = { v, d: data };
@@ -27,7 +27,7 @@ export function setVolume(v: VolDef, data: Uint8Array): void {
 }
 export const LIGHT = /* glsl */ `
   uniform vec3 uWarm, uCool, uSky, uVolO, uVolS; uniform float uPower, uExpo; uniform vec4 uFog, uDim; uniform float uDimK; uniform vec3 uNv;
-  float lamps(vec3 p) { return 1.0 - 0.985 * uDimK * step(uDim.x, p.x) * step(p.x, uDim.z) * step(uDim.y, p.z) * step(p.z, uDim.w); }
+  float lamps(vec3 p) { return 1.0 - 0.985 * uDimK * step(uDim.x, p.x) * step(p.x, uDim.z) * step(uDim.y, p.z) * step(p.z, uDim.w) * step(-0.2, p.y); }
   uniform vec4 uSpotP[${SPOTS}], uSpotD[${SPOTS}], uFlashP[${FLASHES}], uFlashB[${FLASHES}]; uniform vec2 uFlashY[${FLASHES}]; uniform vec3 uSpotC[${SPOTS}], uFlashC[${FLASHES}];
   uniform int uSpotN, uFlashN; uniform mediump sampler3D tVol;
   uniform int uShN;

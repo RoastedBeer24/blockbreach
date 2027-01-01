@@ -15,7 +15,7 @@ export class Guest {
   /** 이름과 장비를 알린다. 장비를 바꾸면 다시 부른다. */
   hello(): void { this.wire.send(JSON.stringify({ k: "hello", v: BUILD, ...this.me() })); }
   private hear(m: Record<string, unknown>): void {
-    if (m.k === "hi" && m.v !== BUILD) this.onOld?.(); else if (m.k === "hi") this.host = String(m.name ?? "방장").slice(0, 10); else if (m.k === "p") this.hall.take(m as unknown as Here); else if (m.k === "pout") this.hall.drop(m.from as number); else if (m.k === "start") { this.w = null; this.hall.clear(); this.onStart?.(m as unknown as Start); } else if (m.k === "hq") { this.w = null; this.onHq?.(); }
+    if (m.k === "hi" && m.v !== BUILD) this.onOld?.(); else if (m.k === "hi") { this.host = String(m.name ?? "방장").slice(0, 10); this.hall.no = Number(m.no) || -1; } else if (m.k === "p") this.hall.take(m as unknown as Here); else if (m.k === "pout") this.hall.drop(m.from as number); else if (m.k === "start") { this.w = null; this.hall.clear(); this.onStart?.(m as unknown as Start); } else if (m.k === "hq") { this.w = null; this.onHq?.(); }
     else if (m.k === "s" && this.w) { const w = this.w, d = m.d as O; this.all = patch(this.all, d) as O; const died = w.me.hp > 0; apply(w, this.all, d); if (died && w.me.hp <= 0) { w.me.rope = undefined; w.me.climb = null; } if (m.u) { this.purse = patch(this.purse, m.u as O) as O; applyPurse(w, this.purse); } if (m.e) for (const e of m.e as Ev[]) { if (e.t === "shot" && !e.ends) e.ends = []; w.ev.push(e); } }
   }
   /** 세계를 다 불러왔다. */

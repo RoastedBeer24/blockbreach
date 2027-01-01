@@ -11,14 +11,14 @@ export class Nav {
   private g: Float32Array; private from: Int32Array; private seen: Uint32Array; private shut: Uint32Array; private run = 0;
   private zone: Int32Array; /** 아무 데로도 이어지지 않는 작은 틈 (옷장 뒤 같은). 가까운 설 자리로 뽑지 않는다 */ private nook: Uint8Array; private gates: { z: number; /** 그 덩어리가 문의 어느 쪽인가 */ s: number }[][] = []; readonly hops: Hop[] = []; private hopAt = new Map<number, number[]>(); private via: Int16Array; private bar: Uint32Array; private leaves = new Map<number, number[]>();
   constructor(private sp: Space) {
-    const b = sp.map.def.bounds, TOP = Math.max(...(sp.map.def.floors ?? [0, 3])) + 0.3, X: number[] = [], Y: number[] = [], Z: number[] = [];
+    const b = sp.map.def.bounds, FL = sp.map.def.floors ?? [0, 3], TOP = Math.max(...FL) + 0.3, LOWEST = Math.min(0, ...FL) - 0.05, X: number[] = [], Y: number[] = [], Z: number[] = [];
     for (let i = Math.ceil((b.x0 + 0.6) / S); i * S < b.x1 - 0.6; i++) for (let k = Math.ceil((b.z0 + 0.6) / S); k * S < b.z1 - 0.6; k++) {
       const x = i * S + 0.1, z = k * S + 0.1, tops: number[] = [], boxes: [number, number, number][] = [], mid: [number, number][] = [];
       sp.around(x - R, z - R, x + R, z + R, (s) => {
         if (s.x1 <= x - R || s.x0 >= x + R || s.z1 <= z - R || s.z0 >= z + R) return;
         boxes.push([s.y0, s.y1, s.prop === undefined ? 0.41 : LOW]);
         if (s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z) mid.push([s.y0, s.y1]);
-        if (s.walk && s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z && s.y1 > -0.05 && s.y1 < TOP) tops.push(s.y1);
+        if (s.walk && s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z && s.y1 > LOWEST && s.y1 < TOP) tops.push(s.y1);
       });
       for (const h of new Set(tops)) if (!mid.some(([lo, hi]) => lo <= h + 0.01 && hi > h + 0.001) && !boxes.some(([lo, hi, up]) => hi > h + up && lo < h + 1.75)) { const n = X.length, key = this.key(i, k); X.push(x); Y.push(h); Z.push(z); const l = this.cells.get(key); if (l) l.push(n); else this.cells.set(key, [n]); }
     }
@@ -48,7 +48,7 @@ export class Nav {
     const open = new Set(this.gates.flat().map((g) => g.z)); this.nook = Uint8Array.from(this.zone, (z) => (z >= 0 && !open.has(z) && size.get(z)! < 60 ? 1 : 0));
     // 1층의 창: 양쪽에 설 수 있고 넘을 수 있으면 잇는다. 유리가 깨진 뒤에만 쓴다
     sp.glass.forEach(({ b }, pane) => {
-      if (b.y0 > 1.6) return; const ax = b.x1 - b.x0 > b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      if (b.y0 > 1.6 || b.y0 < 0) return; const ax = b.x1 - b.x0 > b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
       for (const s of [1, -1]) { const x = ax ? cx : cx - s * 0.5, z = ax ? cz - s * 0.5 : cz, y = sp.ground(x, 0.2, z, 0.15), l = y > -1 ? sp.leap({ x, y, z }, Math.atan2(ax ? 0 : -s, ax ? -s : 0)) : null; if (!l || l === "high" || !l.over) continue; const a = this.near(x, y, z, 2), e = this.near(l.x1, l.y1, l.z1, 2); if (a < 0 || e < 0 || this.zone[a] < 0 || this.zone[e] < 0) continue; const h = this.hops.push({ a, b: e, pane, leap: l }) - 1, q = this.hopAt.get(a); if (q) q.push(h); else this.hopAt.set(a, [h]); }
     });
   }

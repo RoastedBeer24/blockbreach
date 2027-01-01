@@ -1,5 +1,6 @@
 // 진입 도구: 방탄 방패가 막는 자리, 문을 여는 네 가지 방법, 정찰 로봇.
 import { slip } from "./friend";
+import { inDrill } from "./drill";
 import { clamp, damp, dist2, dist3, fwd, near, v3, wrap, yawTo, type V3 } from "./math";
 import { CELL_U, type Door } from "./space";
 import { hearSuspect } from "./suspects";
@@ -64,10 +65,13 @@ export function standoff(w: World, c: Charge, n: number): V3[] {
 /** 폭약을 터뜨린다: 문짝은 날아가고, 너머 가까이 있던 사람은 크게 휘청인다. 붙인 쪽도 문 정면은 위험하다. */
 export function blow(w: World, c: Charge): void {
   if (w.link) { w.link("detonate", [c.door]); return; }
-  const d = w.sp.doors[c.door], by = w.actors[c.by], ax = d.def.axis === "x", ajar = !d.broken && Math.abs(d.open) > 0.3, e = w.sp.leaf(d), p = ajar ? v3((d.hx + e.x) / 2, d.def.y + 1, (d.hz + e.z) / 2) : mid(d); w.charges = w.charges.filter((q) => q !== c); w.ev.push({ t: "blast", p, side: c.side, ax }); if (d.broken) return;
-  d.locked = d.wedged = false; d.hp = 0; d.tried = true; d.to = c.side * 0.02; d.broken = d.fallen = true; d.fallTo = c.side; w.ev.push({ t: "door", door: d.i, how: "burst", p }); w.noise(p, 45, by);
-  for (const a of w.actors) {
-    if (a.hp <= 0 || Math.abs(a.y - d.def.y) > 1.4) continue; const D = dist2(a, p); if (D > 5.5) continue; const far = !ajar && w.sp.side(d, a.x, a.z) !== c.side, lat = ajar ? 0 : Math.abs(ax ? a.x - d.def.x : a.z - d.def.z), n = ajar ? 0 : (far ? -1 : 1) * c.side * 0.3, o = ax ? v3(p.x, p.y + 0.3, p.z + n) : v3(p.x - n, p.y + 0.3, p.z); if (!w.sp.clear(o, w.chest(a))) continue;
+  const d = w.sp.doors[c.door], by = w.actors[c.by], ax = d.def.axis === "x", ajar = !d.broken && Math.abs(d.open) > 0.3, e = w.sp.leaf(d), p = ajar ? v3((d.hx + e.x) / 2, d.def.y + 1, (d.hz + e.z) / 2) : mid(d); w.charges = w.charges.filter((q) => q !== c); w.ev.push({ t: "blast", p, side: c.side, ax, door: d.i, ajar }); if (d.broken) return;
+  d.locked = d.wedged = false; d.hp = 0; d.tried = true; d.to = c.side * 0.02; d.broken = d.fallen = true; d.fallTo = c.side; w.ev.push({ t: "door", door: d.i, how: "burst", p }); w.noise(p, 45, by); gust(w, d, c.side, p, ajar, by);
+}
+/** 터진 바람: 가까운 사람마다. 본부에서는 저마다 제 몸만 셈한다. */
+export function gust(w: World, d: Door, from: number, p: V3, ajar: boolean, by: Actor | undefined): void {
+  const c = { side: from }, ax = d.def.axis === "x"; for (const a of w.actors) {
+    if (!w.mission && (a !== w.me || !inDrill(w, a))) continue; if (a.hp <= 0 || Math.abs(a.y - d.def.y) > 1.4) continue; const D = dist2(a, p); if (D > 5.5) continue; const far = !ajar && w.sp.side(d, a.x, a.z) !== c.side, lat = ajar ? 0 : Math.abs(ax ? a.x - d.def.x : a.z - d.def.z), n = ajar ? 0 : (far ? -1 : 1) * c.side * 0.3, o = ax ? v3(p.x, p.y + 0.3, p.z + n) : v3(p.x - n, p.y + 0.3, p.z); if (!w.sp.clear(o, w.chest(a))) continue;
     const s = far ? clamp((6 - D) / 4, 0.2, 1) : lat < 0.62 ? clamp((2.8 - D) / 1.8) : 0; if (s <= 0) { a.blind = Math.max(a.blind, 0.25); continue; }
     const held = a.guard > 0.5 && w.inFov(a, d.def.x, d.def.z, 0.7) ? 0.35 : 1, hurt = (far ? clamp((1.9 - D) / 1.2) * 55 : s * 40) * held; a.blind = Math.max(a.blind, 1.6 * s * held);
     if (hurt > 1 && !(a.man && w.god)) { a.hp = Math.max(6, a.hp - hurt); a.hit = 1; const l = D || 1, u = v3((a.x - p.x) / l, 0, (a.z - p.z) / l); w.ev.push({ t: "body", id: a.id, p: w.chest(a), d: u, armor: true, zone: "chest", front: true, dmg: 0 }); if (a.man) w.ev.push({ t: "hurt", dir: wrap(Math.atan2(u.x, u.z) - a.yaw), dmg: hurt, armor: false, only: a.id }); if (a.side !== "sus" && by) slip(w, by, a, "문 폭약", true); }

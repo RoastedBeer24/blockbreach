@@ -11,7 +11,7 @@ const thru = (w: World, q: Puff, x: number, z: number): boolean => { const l = M
 export class Gas {
   readonly puffs: Puff[] = []; private tick = 0; private n = 0;
   get any(): boolean { return this.puffs.length > 0; }
-  emit(w: World, p: V3, k = 1, life = LIFE): void { if (this.puffs.length >= MAX) this.puffs.shift(); const a = this.n * 2.4, v = 0.9 * k; this.puffs.push({ x: p.x, y: p.y + 0.25, z: p.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, t: 0, life, r: 0.3, room: w.sp.room(p.x, p.y, p.z), seed: this.n++ % 97, k, low: Math.max(-1, w.sp.ground(p.x, p.y, p.z, 0.05)) }); }
+  emit(w: World, p: V3, k = 1, life = LIFE): void { if (this.puffs.length >= MAX) this.puffs.shift(); const a = this.n * 2.4, v = 0.9 * k; this.puffs.push({ x: p.x, y: p.y + 0.25, z: p.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, t: 0, life, r: 0.3, room: w.sp.room(p.x, p.y, p.z), seed: this.n++ % 97, k, low: Math.max(Math.min(0, w.map.def.floors?.[0] ?? 0) - 1, w.sp.ground(p.x, p.y, p.z, 0.05)) }); }
   /** 그 자리의 진하기 0..1.5쯤. */
   at(w: World, p: V3): number {
     if (!this.puffs.length) return 0; let s = 0; const room = w.sp.room(p.x, p.y - 0.4, p.z);
@@ -38,7 +38,7 @@ export function airOut(w: World, a: Actor): V3 | null {
 export function breathe(w: World): void {
   const dt = DT * 6; if (!w.gas.any && !w.actors.some((a) => a.gas > 0)) return;
   for (const a of w.actors) {
-    if (a.hp <= 0) { a.gas = 0; continue; } const c = w.gas.at(w, w.eye(a));
+    if (!w.mission && a !== w.me) continue; if (a.hp <= 0) { a.gas = 0; continue; } const c = w.gas.at(w, w.eye(a));
     if (a.side === "cop" && !a.man && a.mask && !a.masked && (c > 0.02 || w.gas.puffs.some((q) => dist3(q, a) < 4))) { a.masked = true; w.ev.push({ t: "mask", id: a.id, on: true }); }
     a.gas = clamp(a.gas + (a.masked ? 0 : c * 0.75 * dt) - (c < 0.05 || a.masked ? 0.11 * dt : 0), 0, 1.5);
     if (a.gas < 0.25 || w.t < a.coughT) continue; a.coughT = w.t + w.rng.range(1.5, 3.2) / (0.6 + a.gas); w.ev.push({ t: "cough", id: a.id, k: a.gas });

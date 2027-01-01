@@ -1,12 +1,13 @@
 // 세계의 모습을 글로 옮긴다. 방장은 지난번과 달라진 것만 보내고, 손님은 받은 것을 제 세계에 덮어쓴다.
 import type { Breach } from "../sim/squad";
+import type { Door } from "../sim/space";
 import type { Actor, World } from "../sim/world";
 
 type J = null | boolean | number | string | J[] | { [k: string]: J };
 type O = { [k: string]: J };
 const r3 = (v: number) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0), r2 = (v: number) => Math.round(v * 100) / 100;
 /** 숫자를 줄이고, 바뀌지 않는 것(고리)은 번호로 적는다. */
-const plain = (v: unknown): J => { if (v === null || v === undefined) return null; if (typeof v === "number") return r3(v); if (typeof v !== "object") return v as J; if (ArrayBuffer.isView(v)) return Array.from(v as unknown as ArrayLike<number>, r3); if (Array.isArray(v)) return v.map(plain); const o: O = {}; for (const [k, q] of Object.entries(v)) if (q !== undefined) o[k] = plain(q); return o; };
+export const plain = (v: unknown): J => { if (v === null || v === undefined) return null; if (typeof v === "number") return r3(v); if (typeof v !== "object") return v as J; if (ArrayBuffer.isView(v)) return Array.from(v as unknown as ArrayLike<number>, r3); if (Array.isArray(v)) return v.map(plain); const o: O = {}; for (const [k, q] of Object.entries(v)) if (q !== undefined) o[k] = plain(q); return o; };
 
 /** 손님이 스스로 정하는 제 몸의 것. */
 export const OWN = ["x", "y", "z", "yaw", "pitch", "lean", "crouch", "vx", "vz", "run", "slot", "swap", "reload", "dry", "ads", "pt", "torch", "laser", "nv", "masked", "aiming", "dist", "swing", "guard", "air", "tool", "lastShot", "tend", "rung"] as const;
@@ -21,11 +22,14 @@ const actor = (a: Actor, w: World): O => {
   const o: O = {}, q = a as unknown as O; for (const k of OWN) o[k] = typeof q[k] === "number" ? (COARSE.has(k) ? r2(q[k] as number) : r3(q[k] as number)) : q[k] ?? null; for (const k of HOST) o[k] = typeof q[k] === "number" ? (COARSE.has(k) ? (k === "hands" || (q[k] as number) > 1 ? Math.round((q[k] as number) * 4) / 4 : r2(q[k] as number)) : r2(q[k] as number)) : q[k] ?? null;
   o.guns = plain(a.guns); o.climb = a.climb ? plain({ ...a.climb, t: r2(Math.min(0, a.climb.t)) }) : null; o.rope = rope(a); o.seat = plain(a.seat); o.nest = plain(a.nest && { ...a.nest, t: 0 }); o.zap = a.zap ? plain({ ...a.zap, t: Math.round(a.zap.t * 2) / 2, lie: 0 }) : null; o.dents = plain(a.dents); o.order = order(a); o.fight = (w.squad.mem.get(a.id)?.target ?? -1) >= 0; o.rag = a.rag ? { p: Array.from(a.rag.p, r2), tied: !!a.rag.tied, size: a.rag.size, asleep: a.rag.asleep } : null; o.brain = a.brain ? { grip: r2(a.brain.grip), trust: r2(a.brain.trust), nerve: r2(a.brain.nerve), more: a.brain.more ?? 0, since: r2(a.brain.since) } : null; return o;
 };
+/** 문 하나의 모습. */
+export const doorOf = (d: Door): O => ({ to: r2(d.to), speed: d.speed, locked: d.locked, wedged: d.wedged, wedge: d.wedge, broken: d.broken, fallen: !!d.fallen, fallTo: d.fallTo ?? 0, tried: d.tried, holed: !!d.holed, trap: plain(d.trap ? { ...d.trap, ring: d.trap.ring > 0 ? 1 : 0 } : null), cells: d.holed ? Array.from(d.cells, (c) => (c > 0 ? 1 : 0)).join("") : "" });
+export function putDoor(q: Door, c: O): void { const { open, cells, trap, ...rest } = c; Object.assign(q, rest); if (typeof open === "number" && Math.abs(q.open - open) > 0.25 && Math.abs(q.to - open) < 0.01) q.open = open; if (trap !== undefined) q.trap = (trap as unknown as typeof q.trap) ?? undefined; if (typeof cells === "string") for (let k = 0; k < cells.length; k++) if (cells[k] === "0") q.cells[k] = 0; }
 /** 온 세계. slow는 자주 보내지 않아도 되는 것까지 담는다. */
 export function state(w: World, slow: boolean, was: O | null): O {
   const g = w.squad.groups, D = w.deal; return {
     t: r2(w.t), phase: w.phase, why: w.failWhy, power: w.power, stats: { ...w.stats, log: plain(w.stats.log), revolt: [...w.stats.revolt], time: Math.round(w.stats.time) } as unknown as O, actors: w.actors.map((a) => actor(a, w)),
-    doors: w.sp.doors.map((d) => ({ to: r2(d.to), open: Math.abs(d.open - d.to) < 0.01 ? r2(d.open) : null, speed: d.speed, locked: d.locked, wedged: d.wedged, wedge: d.wedge, broken: d.broken, fallen: !!d.fallen, fallTo: d.fallTo ?? 0, tried: d.tried, holed: !!d.holed, trap: plain(d.trap ? { ...d.trap, ring: d.trap.ring > 0 ? 1 : 0 } : null), cells: d.holed ? Array.from(d.cells, (c) => (c > 0 ? 1 : 0)).join("") : "" })),
+    doors: w.sp.doors.map((d) => ({ ...doorOf(d), open: Math.abs(d.open - d.to) < 0.01 ? r2(d.open) : null })),
     glass: w.sp.glass.map((q) => [q.broken, plain(q.hits)]), bangs: plain(w.bangs), glows: plain(w.glows), charges: plain(w.charges), ladders: [...w.ladders], bot: plain(w.bot ?? w.seats.find((s) => s.bot)?.bot ?? null), botBy: w.bot ? w.me.id : w.seats.find((s) => s.bot)?.me.id ?? -1,
     clues: w.clues.map((c) => c.read), searched: [...w.searched], deal: D ? { known: D.known, hint: [...D.hint], proofs: plain(D.proofs) } : null,
     seen: [...w.squad.seen], groups: g.map((q) => ({ d: q.door.i, side: q.side, hold: q.hold, stage: q.stage, set: !!q.set, ids: [...q.ids], worker: q.worker ?? -1 })), drops: w.drops.map((q) => ({ a: q.a.i, to: q.a.holes.indexOf(q.to), hold: q.hold, stage: q.stage, ids: [...q.ids], how: q.how })),
@@ -50,7 +54,7 @@ export function apply(w: World, s: O, d: O): void {
   const has = (k: string) => k in d, me = w.me; if (Math.abs(w.t - (s.t as number)) > 0.25) w.t = s.t as number; else w.t += ((s.t as number) - w.t) * 0.1;
   if (has("phase")) { w.phase = s.phase as World["phase"]; if (s.phase === "fail") w.failT = w.t; } if (has("why")) w.failWhy = s.why as string; if (has("power")) w.power = s.power as boolean; if (has("stats")) Object.assign(w.stats, structuredClone(s.stats));
   const S = s.actors as O[], da = (d.actors ?? {}) as O | O[]; for (let i = 0; i < w.actors.length; i++) { const c = (Array.isArray(da) ? da[i] : da[`#${i}`]) as O | undefined; if (c) body(w, w.actors[i], S[i], c, w.actors[i] === me); }
-  const dd = d.doors as O | O[] | undefined; if (dd) w.sp.doors.forEach((q, i) => { const c = (Array.isArray(dd) ? dd[i] : dd[`#${i}`]) as O | undefined; if (!c) return; const { open, cells, trap, ...rest } = c; Object.assign(q, rest); if (typeof open === "number" && Math.abs(q.open - open) > 0.25 && Math.abs(q.to - open) < 0.01) q.open = open; if (trap !== undefined) q.trap = (trap as unknown as typeof q.trap) ?? undefined; if (typeof cells === "string") for (let k = 0; k < cells.length; k++) if (cells[k] === "0") q.cells[k] = 0; });
+  const dd = d.doors as O | O[] | undefined; if (dd) w.sp.doors.forEach((q, i) => { const c = (Array.isArray(dd) ? dd[i] : dd[`#${i}`]) as O | undefined; if (c) putDoor(q, c); });
   if (has("glass")) (s.glass as [boolean, { u: number; v: number }[]][]).forEach(([b, h], i) => { w.sp.glass[i].broken = b; w.sp.glass[i].hits = h; });
   if (has("bangs")) w.bangs = structuredClone(s.bangs) as unknown as typeof w.bangs; if (has("glows")) w.glows = structuredClone(s.glows) as unknown as typeof w.glows; if (has("ladders")) w.ladders = [...(s.ladders as number[])]; if (has("charges")) w.charges = structuredClone(s.charges) as unknown as typeof w.charges;
   if (has("bot") || has("botBy")) { const b = s.bot as unknown as typeof w.bot; if (s.botBy === me.id) { w.wild = null; if (b && w.bot) { const yaw = w.bot.yaw; Object.assign(w.bot, b); w.bot.yaw = yaw; } else w.bot = b && { ...b }; } else { w.bot = null; w.wild = b && { ...b }; } }

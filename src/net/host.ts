@@ -37,7 +37,7 @@ export class Host {
   private spread(m: object, but?: Peer): void { const t = JSON.stringify(m); for (const q of this.peers) if (q !== but && q.kit && q.wire.behind < 200_000) q.wire.send(t); }
   add(wire: Wire): void {
     const p: Peer = { no: ++this.count, wire, name: "손님", kit: null, id: -1, ready: false, last: null, purse: null, ev: [], self: {} }; if (this.peers.length >= MAX) return wire.close(); this.peers.push(p);
-    wire.hear = joiner((t) => { try { this.hear(p, JSON.parse(t) as Record<string, unknown>); } catch (e) { console.warn("알 수 없는 글", e); } }); wire.gone = () => this.leave(p); wire.send(JSON.stringify({ k: "hi", name: this.me().name, v: BUILD })); this.onList?.();
+    wire.hear = joiner((t) => { try { this.hear(p, JSON.parse(t) as Record<string, unknown>); } catch (e) { console.warn("알 수 없는 글", e); } }); wire.gone = () => this.leave(p); wire.send(JSON.stringify({ k: "hi", name: this.me().name, v: BUILD, no: p.no })); this.onList?.();
   }
   private leave(p: Peer): void { if (!this.peers.includes(p)) return; this.peers = this.peers.filter((q) => q !== p); this.hall.drop(p.no); this.spread({ k: "pout", from: p.no }); if (this.w && p.id >= 0) this.w.vacate(this.w.actors[p.id]); this.onNote?.(`${p.name} 나감`); this.onList?.(); }
   private hear(p: Peer, m: Record<string, unknown>): void {
