@@ -58,4 +58,8 @@ describe("지하 훈련장", () => {
   it("모든 방이 이어져 있고, 표적과 다시 일어설 자리는 막히지 않는다", () => {
     const w = new World("hq", KIT, 1); for (const q of w.targets) if (q.y < 0) { expect(w.sp.fits(q.x, q.y, q.z, 0.2, 1.7), `${q.x},${q.z}`).toBe(true); expect(inDrill(w, q)).toBe(true); expect(w.sp.doors.every((d) => d.def.y > -1 || Math.hypot(d.def.x - q.x, d.def.z - q.z) > 1.05), `문 앞 ${q.x},${q.z}`).toBe(true); }
   });
+  it("훈련장의 불은 꺼져 있고, 누가 바꾸든 모두에게 같다", () => {
+    const t = two(); expect(t.a.lamp).toBe(0); put(t.a, 8, 12.6); put(t.b, 8, 8); t.run(20); expect(t.a.me.torch).toBe(true); t.b.lamp = 2; t.run(12); expect(t.a.lamp).toBe(2); t.a.lamp = 1; t.run(12); expect(t.b.lamp).toBe(1);
+    const D = t.a.map.def, dr = D.rooms.filter((r) => r.id.startsWith("t_")); for (const l of D.lamps) { const inn = dr.some((r) => l.y > r.y && l.y < r.y + r.h && r.rects.some((q) => l.x > q[0] && l.x < q[2] && l.z > q[1] && l.z < q[3])); expect(l.ch, `${l.x},${l.y},${l.z}`).toBe(inn ? 0 : 1); }
+  });
 });

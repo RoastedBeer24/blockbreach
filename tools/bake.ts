@@ -23,7 +23,7 @@ function png(w: number, h: number, rgb: Uint8Array): Buffer {
 const only = process.argv.slice(2);
 for (const id of Object.keys(MAPS)) {
   if (only.length && !only.includes(id)) continue;
-  const t0 = Date.now(), m = builtMap(id), V = VOLS[id], R = new Rng(7), D = m.def, S = 0.1;
+  const t0 = Date.now(), m = builtMap(id), V = VOLS[id], R = new Rng(7), D = m.def, S = 0.1, LAMP = 4.4 * (D.mood?.lamp ?? 1), BOUNCE = D.mood?.bounce ?? 0.62;
   // 막힌 칸
   const gx = Math.ceil((V.nx * V.s) / S) + 4, gy = Math.ceil((V.ny * V.s) / S) + 14, gz = Math.ceil((V.nz * V.s) / S) + 4, ox = V.x - 0.2, oy = Math.min(-0.4, V.y - 0.45), oz = V.z - 0.2, grid = new Uint8Array(gx * gy * gz);
   const mark = (b: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }) => {
@@ -54,7 +54,7 @@ for (const id of Object.keys(MAPS)) {
       const X = l.x - x, Y = l.y - y, Z = l.z - z, d2 = X * X + Y * Y + Z * Z; if (d2 > 260) continue;
       const d = Math.sqrt(d2), c = n ? (X * n[0] + Y * n[1] + Z * n[2]) / d : 0.55; if (c <= 0) continue;
       let v = 0; for (let r = 0; r < rays; r++) { const a = X + R.range(-0.22, 0.22), b = Y - R.range(0, 0.06), e = Z + R.range(-0.22, 0.22), L = Math.hypot(a, b, e); if (cast(x, y, z, a / L, b / L, e / L, L - 0.12) >= L - 0.13) v++; }
-      o[l.ch] += ((v / rays) * c * l.power * 4.4) / (d2 + 1.1);
+      o[l.ch] += ((v / rays) * c * l.power * LAMP) / (d2 + 1.1);
     }
   };
   const tmp = [0, 0, 0], DIR: number[][] = []; for (let i = 0; i < 48; i++) { const y = 1 - ((i + 0.5) / 48) * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; DIR.push([Math.cos(a) * r + 1e-6, y + 1e-6, Math.sin(a) * r + 1e-6]); }
@@ -65,7 +65,7 @@ for (const id of Object.keys(MAPS)) {
       const q = DIR[i], c = n ? q[0] * n[0] + q[1] * n[1] + q[2] * n[2] : 0.5; if (c <= 0.02) continue;
       W += c; const t = cast(x, y, z, q[0], q[1], q[2], 14);
       if (t >= 14) { s[2] += c * (q[1] > 0 ? 0.75 : 0.12) * D.sky; continue; }
-      sample(v, x + q[0] * Math.max(0, t - 0.2), y + q[1] * Math.max(0, t - 0.2), z + q[2] * Math.max(0, t - 0.2), tmp); const k = 0.62 * c * Math.min(1, 0.25 + t / 0.8); s[0] += tmp[0] * k; s[1] += tmp[1] * k; s[2] += tmp[2] * k;
+      sample(v, x + q[0] * Math.max(0, t - 0.2), y + q[1] * Math.max(0, t - 0.2), z + q[2] * Math.max(0, t - 0.2), tmp); const k = BOUNCE * c * Math.min(1, 0.25 + t / 0.8); s[0] += tmp[0] * k; s[1] += tmp[1] * k; s[2] += tmp[2] * k;
     }
     if (W) for (let k = 0; k < 3; k++) o[k] = s[k] / W;
   };

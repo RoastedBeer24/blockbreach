@@ -43,13 +43,13 @@ export function back(w: World): void {
 /** 한 틱. */
 export function stepDrill(w: World): void {
   const m = w.me; if (m.hp <= 0 && w.t - m.deadT > OUT) back(w);
-  if (below(m)) w.trained = true; else if (w.trained && m.y > -0.05 && m.hp > 0) { w.trained = false; if (m.hp < 100 || m.bleed || m.legs || m.arms) heal(m); } // 올라오면 상처는 남지 않는다
+  if (below(m)) { if (!w.trained && !w.lamp && !m.nv) m.torch = true; w.trained = true; } else if (w.trained && m.y > -0.05 && m.hp > 0) { w.trained = false; m.torch = false; if (m.hp < 100 || m.bleed || m.legs || m.arms) heal(m); } // 올라오면 상처는 남지 않는다
   if (w.actors.some((a) => a.man && !a.gone && below(a))) { w.used = true; return; } if (w.used) { w.used = false; tidy(w); }
 }
 /** 아무도 없으면 문과 유리를 고치고 흔적을 치운다. */
 export function tidy(w: World): void {
   for (const d of w.sp.doors) if (d.def.y < -1) w.sp.mend(d); for (const g of w.sp.glass) if (g.b.y0 < 0) { g.broken = false; g.hits = []; }
-  w.charges = []; w.bot = null; w.wild = null; w.glows = []; w.bangs = []; w.gas.puffs.length = 0; w.ev.push({ t: "tidy" });
+  w.lamp = 0; w.charges = []; w.bot = null; w.wild = null; w.glows = []; w.bangs = []; w.gas.puffs.length = 0; w.ev.push({ t: "tidy" });
 }
 /** 다른 사람이 터뜨린 문 폭약이나 부순 문에 휘청인다. */
 export const nearDoor = (w: World, i: number, far: number): boolean => { const d = w.sp.doors[i]; return !!d && inDrill(w, w.me) && dist3(w.me, v3(d.def.x, d.def.y, d.def.z)) < far; };

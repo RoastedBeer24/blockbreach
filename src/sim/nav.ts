@@ -86,7 +86,7 @@ export class Nav {
     this.leaves.set(k, l); return l;
   }
   /** doors: 문마다의 덤 (음수면 못 지난다). side는 문의 어느 쪽에서 다가가는가. */
-  path(a: V3, b: V3, doors: (d: number, side: number) => number, limit = Math.max(26000, this.x.length), hop = false): Step[] | null {
+  path(a: V3, b: V3, doors: (d: number, side: number) => number, limit = Math.max(26000, this.x.length), hop = false, /** 곧게 펴지 않고 칸을 따라간다 (모서리에 걸렸을 때) */ rough = false): Step[] | null {
     const s = this.near(a.x, a.y, a.z), e = this.near(b.x, b.y, b.z, 9);
     if (s < 0 || e < 0) return null;
     if (s === e) return [{ x: b.x, y: b.y, z: b.z, door: -1 }];
@@ -119,7 +119,7 @@ export class Nav {
     const out: Step[] = [];
     let i = 0;
     while (i < l.length - 1) {
-      let j = Math.min(l.length - 1, i + 45);
+      let j = Math.min(l.length - 1, i + (rough ? 1 : 45));
       for (let q = i + 1; q <= j; q++) if (this.via[l[q]] >= 0) { j = q === i + 1 ? q : q - 1; break; }
       while (j > i + 1 && !this.straight(l, i, j)) j--;
       out.push({ x: x[l[j]], y: y[l[j]], z: z[l[j]], door: this.door[l[j]], hop: j === i + 1 ? this.via[l[j]] : -1 });

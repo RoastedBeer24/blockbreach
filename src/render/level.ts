@@ -90,18 +90,18 @@ export class Level {
     for (const m of [...ms.values()].sort((a, b) => b.img.height - a.img.height)) { if (x + m.img.width > S) (x = 0), (y += h), (h = 0); if (y + m.img.height > 4096) (x = y = h = 0), page++; at.set(m.name, [x, y, page]); x += m.img.width; h = Math.max(h, m.img.height); tall[page] = Math.ceil((y + h) / 4) * 4; }
     const sheets = tall.map((H, n) => {
       const map = crispTexture(S, H, () => { const px = new Uint8Array(S * H * 4); for (const m of ms.values()) { const [X, Y, P] = at.get(m.name)!; if (P !== n) continue; const d = pixels(m.img); for (let r = 0; r < d.height; r++) px.set(d.data.subarray(r * d.width * 4, (r + 1) * d.width * 4), ((Y + r) * S + X) * 4); } return px; });
-      const lampOut = modelMaterial(map, 0, { glow: true }); lampOut.uniforms.uTint.value.w = 1; return { H, solid: modelMaterial(map, 0, { shine: true }), lampIn: modelMaterial(map, 0, { glow: true }), lampOut };
-    }); this.glow = sheets.map((q) => q.lampIn);
-    const by = new Map<string, PropDef[]>(); for (const p of list) { const r = this.roomOfProp(p), k = `${r}|${GLOW.test(p.m) ? 1 : 0}|${at.get(p.m)![2]}`, l = by.get(k); if (l) l.push(p); else by.set(k, [p]); }
+      const lampOut = modelMaterial(map, 0, { glow: true }); lampOut.uniforms.uTint.value.w = 1; return { H, solid: modelMaterial(map, 0, { shine: true }), lampIn: modelMaterial(map, 0, { glow: true }), lampT: modelMaterial(map, 0, { glow: true }), lampOut };
+    }); const hq = this.map.def.id === "hq"; this.glow = sheets.map((q) => (hq ? q.lampT : q.lampIn)); if (hq) for (const q of sheets) q.lampIn.uniforms.uTint.value.w = 1; // 본부에서는 훈련장의 등만 스위치를 따른다
+    const by = new Map<string, PropDef[]>(); for (const p of list) { const r = this.roomOfProp(p), k = `${r}|${GLOW.test(p.m) && !p.off ? 1 : 0}|${at.get(p.m)![2]}`, l = by.get(k); if (l) l.push(p); else by.set(k, [p]); }
     for (const [k, l] of by) {
-      const [room, lit, n] = k.split("|").map(Number), { H, solid, lampIn, lampOut } = sheets[n]; let nv = 0, ni = 0; for (const p of l) { const m = ms.get(p.m)!; nv += m.pos.length / 3; ni += m.idx.length; }
+      const [room, lit, n] = k.split("|").map(Number), { H, solid, lampIn, lampT, lampOut } = sheets[n], drill = room >= 0 && this.map.def.rooms[room].id.startsWith("t_"); let nv = 0, ni = 0; for (const p of l) { const m = ms.get(p.m)!; nv += m.pos.length / 3; ni += m.idx.length; }
       const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni); let o = 0, q = 0;
       for (const p of l) {
         const m = ms.get(p.m)!, [X, Y] = at.get(p.m)!, a = ((p.turn ?? 0) * Math.PI) / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), n = m.pos.length / 3;
         for (let i = 0; i < n; i++) { const px = m.pos[i * 3], pz = m.pos[i * 3 + 2], nx = m.nor[i * 3], nz = m.nor[i * 3 + 2], j = o + i; pos[j * 3] = p.x + px * c + pz * s; pos[j * 3 + 1] = (p.y ?? 0) + m.pos[i * 3 + 1]; pos[j * 3 + 2] = p.z - px * s + pz * c; nor[j * 3] = nx * c + nz * s; nor[j * 3 + 1] = m.nor[i * 3 + 1]; nor[j * 3 + 2] = -nx * s + nz * c; uv[j * 2] = (X + m.uv[i * 2] * m.img.width) / S; uv[j * 2 + 1] = (Y + m.uv[i * 2 + 1] * m.img.height) / H; }
         for (let i = 0; i < m.idx.length; i++) idx[q++] = m.idx[i] + o; o += n;
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); this.tris += ni / 3; this.put(room, new THREE.Mesh(g, lit ? (room >= 0 ? lampIn : lampOut) : solid));
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); this.tris += ni / 3; this.put(room, new THREE.Mesh(g, lit ? (room >= 0 ? (drill ? lampT : lampIn) : lampOut) : solid));
     }
   }
   /** 걸고 눕혀 둔 총. 손에 드는 것과 같은 모델이다. */

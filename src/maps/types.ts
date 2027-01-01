@@ -6,7 +6,7 @@ export interface RoomDef { id: string; name: string; rects: [number, number, num
 /** axis: 문이 놓인 벽이 뻗은 쪽. "x"면 벽이 x로 뻗고 문은 z로 지난다. */
 export interface DoorDef { x: number; z: number; y: number; axis: "x" | "z"; w?: number; h?: number; model: string; locked?: boolean; name?: string; shut?: boolean }
 export interface WindowDef { x: number; z: number; y: number; axis: "x" | "z"; w: number; h: number; sill: number; bare?: boolean }
-export interface PropDef { m: string; x: number; z: number; y?: number; turn?: number }
+export interface PropDef { m: string; x: number; z: number; y?: number; turn?: number; /** 꺼진 등 */ off?: boolean }
 /** ch 0: 따뜻한 등, 1: 차가운 등. */
 export interface Lamp { x: number; y: number; z: number; power: number; ch: 0 | 1; r?: number }
 export interface Extra { b: Box; mat: string; stuff: Stuff; ghost?: boolean; walk?: boolean }
@@ -33,6 +33,8 @@ export interface MapDef {
   sus: Spot[];
   civ: Spot[];
   sky: number;
+  /** 등의 세기와 벽에서 되튀는 빛 (unlit.ts). 없으면 그대로 */
+  mood?: { lamp: number; bounce: number };
   /** 임무의 세기: 용의자 수, 소총수가 나올 확률, 그가 방탄조끼를 입을 확률, 인질극 확률, 쉬움 0..1 */
   tune?: { sus: [number, number]; heavy: number; vest: number; hostage: number; ease: number };
   /** 걸거나 눕혀 둔 총과 장비. rot은 도 (YXZ). */

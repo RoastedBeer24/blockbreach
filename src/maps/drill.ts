@@ -6,7 +6,8 @@ import type { DoorDef, Extra, Lamp, MapDef, PropDef, RoomDef, WindowDef } from "
 export const DEEP = -3; const H = 2.7;
 const P: PropDef[] = [], rooms: RoomDef[] = [], doors: DoorDef[] = [], windows: WindowDef[] = [], extras: Extra[] = [], lamps: Lamp[] = [];
 const put = (m: string, x: number, z: number, turn = 0, y = 0) => P.push({ m, x, z, turn, y: DEEP + y });
-const lamp = (x: number, z: number, power: number, turn = 0) => { put("tube_lamp", x, z, turn, H); lamps.push({ x, y: DEEP + H - 0.16, z, power, ch: 0 }); };
+/** 훈련장의 등은 0번 갈래라 준비실의 스위치를 따른다(world.lamp). 본부의 나머지는 1번 갈래라 늘 켜져 있다. */
+const lamp = (x: number, z: number, power: number, turn = 0, ch: 0 | 1 = 0) => { put("tube_lamp", x, z, turn, H); lamps.push({ x, y: DEEP + H - 0.16, z, power, ch }); };
 const room = (id: string, name: string, r: [number, number, number, number], wall = "wall_ply", floor = "concrete") => rooms.push({ id, name, rects: [r], y: DEEP, h: H, wall, floor, ceil: "ceil_raw" });
 const door = (x: number, z: number, axis: "x" | "z", model: string, name: string, locked = false) => doors.push({ x, z, y: DEEP, axis, model, name, ...(locked ? { locked } : {}) });
 
@@ -30,7 +31,7 @@ door(16.2, 11.1, "x", "door_wood", "창고 북쪽 문"); door(12.5, 14.35, "z", 
 windows.push({ x: 12.5, z: 12.2, y: DEEP, axis: "z", w: 1.4, h: 1.2, sill: 0.9, bare: true });
 
 // ---- 준비실: 장비를 바꾸고 채우는 곳
-put("gun_rack", 4.13, 8.6, 3); put("ammo_crate", 4.1, 10.6, 3); put("locker", 0.5, 10.6, 1); put("gear_stand", 0.5, 7.2, 1); put("poster_safety", 4.38, 10.9, 3, 1.6); put("extinguisher", 0.22, 9.5, 1, 1); put("exit_sign", 0.22, 8.67, 1, 2.35); lamp(2.3, 9, 0.9);
+put("gun_rack", 4.13, 8.6, 3); put("ammo_crate", 4.1, 10.6, 3); put("locker", 0.5, 10.6, 1); put("gear_stand", 0.5, 7.2, 1); put("poster_safety", 4.38, 10.9, 3, 1.6); put("extinguisher", 0.22, 9.5, 1, 1); put("exit_sign", 0.22, 8.67, 1, 2.35); put("light_switch", 2.95, 6.6, 0, 1.25); put("light_switch", 2.95, 11.4, 2, 1.25); lamp(2.3, 9, 0.9, 0, 1);
 // ---- 사무실
 put("desk", 1.1, 1.9, 1); put("office_chair", 1.75, 1.9, 3); put("desk", 3.6, 3.5); put("office_chair", 3.6, 2.85); put("filing", 0.55, 4.2, 1); put("filing", 0.55, 4.72, 1); put("bookshelf", 3.2, 0.52); put("load_card", 4.6, 1.05); put("plant", 0.6, 0.7); lamp(2.7, 2.6, 0.9);
 // ---- 침실, 부엌, 세탁실
@@ -56,5 +57,5 @@ export const BACK: MapDef["spawn"] = [[1.3, 9.6], [2.3, 9.9], [3.2, 9.9], [1.7, 
 export const drill = {
   rooms, doors, windows, extras, lamps, props: P,
   mass: [{ b: box(-2.9, 0, 7.7, 0, 3.4, 12.8), mat: "brick", stuff: "brick" as const }, { b: box(-2.9, DEEP - 0.4, 0, 20.1, -0.4, 20.7), mat: "stone", stuff: "stone" as const }, { b: box(-2.9, -0.4, 7.7, 0, 0, 12.8), mat: "stone", stuff: "stone" as const }],
-  uses: [{ k: "gear", label: "장비 고르기", x: 4.13, y: DEEP + 1.2, z: 8.6, r: 1.1 }, { k: "ammo", label: "탄약 채우기", x: 4.1, y: DEEP + 0.5, z: 10.6, r: 0.5 }],
+  uses: [{ k: "lamp", label: "훈련장 불", x: 2.95, y: DEEP + 1.25, z: 6.64, r: 0.5 }, { k: "lamp", label: "훈련장 불", x: 2.95, y: DEEP + 1.25, z: 11.36, r: 0.5 }, { k: "gear", label: "장비 고르기", x: 4.13, y: DEEP + 1.2, z: 8.6, r: 1.1 }, { k: "ammo", label: "탄약 채우기", x: 4.1, y: DEEP + 0.5, z: 10.6, r: 0.5 }],
 };
