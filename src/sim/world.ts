@@ -57,7 +57,7 @@ export type Ev = { only?: number; but?: number } & (
   | { t: "alarm"; p: V3 }
   | { t: "zap"; id: number; by: number; k: "hit" | "tick" | "again" | "snap" | "fail" | "miss"; p: V3 }
   | { t: "rope"; id: number; k: "hook" | "step" | "kick"; p: V3 }
-  | { t: "ui"; k: "empty" | "reload" | "swap" | "note" | "mode" | "cuff" | "clear" | "fail" | "order" | "power" | "bandage" | "rack" | "flush" | "clue"; text?: string; id?: number; p?: V3 } | { t: "target"; i: number; p: V3; score: number });
+  | { t: "ui"; k: "empty" | "reload" | "swap" | "note" | "mode" | "cuff" | "clear" | "fail" | "order" | "power" | "bandage" | "rack" | "flush" | "clue"; text?: string; id?: number; p?: V3 } | { t: "target"; i: number; p: V3; score: number; /** 함께하는 다른 사람이 맞혔다 */ far?: boolean });
 export interface Bang { x: number; y: number; z: number; vx: number; vy: number; vz: number; fuse: number; by: number; spin: number; /** can은 갈라진 최루탄 조각 */ kind: ThrowId | "can"; puff?: number }
 export interface Stats { shots: number; hits: number; kills: number; bad: number; arrests: number; downs: number; civSafe: number; civHurt: number; civDead: number; mates: number; time: number; bangs: number; friendly: number; freed: number; /** 동료와 민간인을 맞힌 기록 */ log: Slip[]; /** 이 사람들의 명령은 팀원이 듣지 않는다 */ revolt: number[] }
 
@@ -115,6 +115,10 @@ export class World {
   become(i: number): void { const s = this.seats[i]; this.seats = []; this.me = s.me; this.kit = s.kit; this.left = s.left; this.pick = "bang"; this.kits = 2; this.trail = []; this.speedK = s.speedK; }
   /** 나간 사람의 몸은 팀원이 이어받는다. */
   vacate(a: Actor): void { const s = this.seats.find((q) => q.me === a); if (!s) return; if (s.haul) this.as(a, () => dropHaul(this)); this.seats = this.seats.filter((q) => q !== s); a.man = false; a.order = { k: "follow" }; a.climb = null; if (a.rope) a.rope.to = undefined; a.team = 1; }
+  /** 본부에 온 다른 사람을 세운다. 사람이 온 만큼 팀원은 자리를 비운다. */
+  visit(name: string, model: string): Actor { const old = this.actors.find((a) => a.man && a.gone && a.model === model), a = old ?? this.add({ side: "cop", model, name, x: 0, y: 0, z: 0, yaw: 0 }); a.name = name; a.man = true; a.gone = false; a.safe = true; a.order = undefined; a.far = undefined; a.torch = false; this.seatMates(); return a; }
+  unvisit(a: Actor): void { a.gone = true; a.far = undefined; a.seat = null; a.x = a.px = -400; a.vx = a.vz = 0; this.seatMates(); }
+  private seatMates(): void { const n = this.actors.filter((a) => a.man && a !== this.me && !a.gone).length; MATES.forEach((m, i) => { const a = this.actors.find((q) => !q.man && q.side === "cop" && q.name === m.name); if (!a) return; const out = i >= 4 - n; if (out === !!a.gone) return; a.gone = out; const s = this.map.def.spawn[1 + i]; a.x = a.px = out ? -400 : s.x; a.z = a.pz = s.z; }); }
   men(): Actor[] { return this.actors.filter((a) => a.man && a.hp > 0); }
   /** 그 사람을 이끄는 사람: 명령을 내린 사람, 없으면 가장 가까운 사람. */
   private lead(a: Actor): Actor { const b = a.boss === undefined ? undefined : this.actors[a.boss]; if (b?.man && b.hp > 0) return b; const l = this.men(); return l.length ? l.reduce((p, q) => (dist3(a, q) < dist3(a, p) ? q : p)) : this.me; }

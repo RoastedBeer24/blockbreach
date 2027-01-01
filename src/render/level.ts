@@ -1,6 +1,7 @@
 // 맵을 그린다: 벽과 바닥, 합쳐 놓은 소품, 문, 유리, 하늘. 보이지 않는 방은 통째로 뺀다.
 import type { V3 } from "../sim/math";
 import * as THREE from "three";
+import baked from "virtual:baked";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LAYER, paintSurfaces } from "../art/surfaces";
 import type { Built } from "../maps";
@@ -13,7 +14,6 @@ import { charts, VOLS } from "./lightmap";
 import { glassMaterial, modelMaterial, setVolume, shared, shellMaterial } from "./material";
 import { crispTexture, discard, geometry, loadModel, pixels, readPixels, textureOf, type Model } from "./models";
 
-const baked = import.meta.glob("../assets/*.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
 const rgba = (d: ImageData) => new Uint8Array(d.data.buffer);
 const GLOW = /^(ceiling_lamp|tube_lamp|lamp_wall|street_lamp|floor_lamp|nightstand|motel_sign|office_sign)$/;
 
@@ -35,7 +35,7 @@ export class Level {
 
   static async load(map: Built, sp: Space, step: (k: number) => void): Promise<Level> {
     const L = new Level(map, sp), id = map.def.id, quads = map.shell.quads;
-    const [light, vol] = await Promise.all([readPixels(baked[`../assets/${id}-light.png`]), readPixels(baked[`../assets/${id}-vol.png`])]); step(0.1);
+    const [light, vol] = await Promise.all([readPixels(baked[`${id}-light`]), readPixels(baked[`${id}-vol`])]); step(0.1);
     setVolume(VOLS[id], rgba(vol));
     const lt = new THREE.DataTexture(rgba(light), light.width, light.height, THREE.RGBAFormat); lt.magFilter = lt.minFilter = THREE.LinearFilter; lt.needsUpdate = true;
     const s = paintSurfaces(new Set(quads.map((q) => q.mat))); step(0.35); await new Promise((r) => setTimeout(r));

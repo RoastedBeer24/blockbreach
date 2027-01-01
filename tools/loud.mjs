@@ -15,7 +15,7 @@ export const LIST = [
 ];
 export async function measure(p, raw = false) {
   return p.evaluate(async ({ L, raw }) => {
-    const Real = OfflineAudioContext, A = window.AudioContext, keep = { ...bb.MIX }, o = []; if (raw) for (const k of Object.keys(bb.MIX)) delete bb.MIX[k];
+    const Real = OfflineAudioContext, A = window.AudioContext, keep = { ...bb.MIX }, o = []; { const ac = new Real(2, 44100, 44100), A0 = window.AudioContext; window.AudioContext = function () { return ac; }; const s = new bb.Sound(); s.start(); await s.ready; window.AudioContext = A0; Object.assign(keep, bb.MIX); } /* 녹음을 먼저 풀어 크기표를 녹음의 것으로 바꿔 둔다 */ if (raw) for (const k of Object.keys(bb.MIX)) delete bb.MIX[k];
     for (const [name, code] of [["고요", ""], ...L]) { let db = 0, pk = 0; const N = 3; for (let t = 0; t < N; t++) { const ac = new Real(2, 44100 * 2.6, 44100); Object.defineProperty(ac, "state", { get: () => "running" }); window.AudioContext = function () { return ac; }; const s = new bb.Sound(); s.volume = 0.8; s.start(); await s.ready; new Function("s", code)(s); await s.speech; const b = await ac.startRendering(), l = b.getChannelData(0), r = b.getChannelData(1); let m = 0; for (let i = 0; i + 4410 < l.length; i += 1470) { let e = 0; for (let j = 0; j < 4410; j++) e += l[i + j] ** 2 + r[i + j] ** 2; m = Math.max(m, Math.sqrt(e / 8820)); } for (const v of l) pk = Math.max(pk, Math.abs(v)); db += 20 * Math.log10(m + 1e-7); } o.push({ name, db: db / N, pk }); }
     window.AudioContext = A; Object.assign(bb.MIX, keep); return o;
   }, { L: LIST.map((q) => q.slice(0, 2)), raw });

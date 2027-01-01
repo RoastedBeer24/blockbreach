@@ -1,5 +1,6 @@
 // 함께하기: 방장의 네 자리 코드를 넣으면 이어진다 (net/meet.ts). 중계 서버가 멈췄을 때는 긴 코드와 답장을 손으로 주고받는다.
 import type { Kit } from "../sim/arms";
+import type { World } from "../sim/world";
 import { Guest } from "../net/guest";
 import { Host, MAX, type Start } from "../net/host";
 import { knock, Room, type Reply } from "../net/meet";
@@ -15,6 +16,8 @@ export class Party {
   private me = (): { name: string; kit: Kit } => ({ name: settings.name || (this.guest ? "손님" : "방장"), kit: structuredClone(kit) });
   /** 이어진 사람이 있는가. */
   get on2(): boolean { return !!this.guest || !!this.host?.peers.length; }
+  /** 본부의 한 틱: 서로의 몸짓을 주고받는다. */
+  hall(w: World, item: string): void { const h = this.host?.peers.length ? this.host.hall : this.guest?.hall; h?.tick(w, item); }
   /** 장비나 이름이 바뀌었다. */
   changed(): void { this.guest?.hello(); }
   quit(): void { this.ask?.stop(); this.ask = null; this.room?.close(); this.room = null; this.long = false; this.call?.cancel(); this.call = null; this.host?.close(); this.host = null; const g = this.guest; this.guest = null; if (g) { g.onGone = null; g.leave(); g.close(); } }

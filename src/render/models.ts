@@ -1,16 +1,16 @@
 // Blockbench에서 뽑은 .gltf를 읽어 모델마다 도형 하나로 합친다. 뼈는 번호로 적어 셰이더가 움직인다.
 import * as THREE from "three";
 import { MODELS } from "../art/model";
+import files from "virtual:models";
 import { type Packed, unitOf } from "../art/model/pack";
 
-const files = import.meta.glob("../art/model/*.pack", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 export interface Model { name: string; pos: Float32Array; nor: Float32Array; uv: Float32Array; bone: Float32Array; idx: Uint32Array; img: HTMLImageElement; bones: { name: string; parent: number; at: THREE.Vector3 }[] }
 const cache = new Map<string, Promise<Model>>();
 export function loadModel(name: string): Promise<Model> {
   let p = cache.get(name); if (!p) cache.set(name, (p = read(name))); return p;
 }
 async function read(name: string): Promise<Model> {
-  const raw = files[`../art/model/${name}.pack`]; if (!raw) throw new Error(`모델 파일이 없다: ${name}`);
+  const raw = files[name]; if (!raw) throw new Error(`모델 파일이 없다: ${name}`);
   const d = JSON.parse(raw) as Packed, s = atob(d.geo), z = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) z[i] = s.charCodeAt(i);
   const u = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   const img = new Image(); await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error(`${name}: 텍스처`)); img.src = d.png; });

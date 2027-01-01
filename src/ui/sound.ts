@@ -2,7 +2,7 @@
 import { like } from "../sim/arms";
 import type { V3 } from "../sim/math";
 import type { Voice } from "../sim/cast";
-import { full, line, load, loop, take } from "./takes";
+import { full, line, load, loop, take, tune } from "./takes";
 
 /** 큰 값을 둥글게 누르는 곡선. */
 const curve = (drive: number, top: number): Float32Array<ArrayBuffer> => { const c = new Float32Array(2049); for (let i = 0; i < c.length; i++) { const x = (i / 1024 - 1) * 1; c[i] = drive === 1 ? (Math.abs(x) < 0.7 ? x : Math.sign(x) * (0.7 + (top - 0.7) * Math.tanh((Math.abs(x) - 0.7) / (top - 0.7)))) : Math.tanh(x * drive) * top; } return c; };
@@ -11,7 +11,7 @@ type Place = { p?: V3; far?: number; muffle?: boolean; gain?: number };
 export const MIX: Record<string, number> = { dub: 0.65, radio: 0.14, alarm: 0.9, page: 0.89, flush: 0.46, rope: 2.4, hook: 1.4, lash: 3, crack: 1.3, "shot.bola": 1.12, bang: 1.8, "shot.m4a1": 3, "shot.r870": 2.8, "shot.mp5a5": 2.3, "shot.glock17": 2.3, "shot.wasr10": 2.6, "shot.m500": 2.5, "shot.m10": 2, quiet: 4.9, taser7: 0.95, zap: 2.2, "door.hit": 1.5, pane: 1.8, voice: 0.83, reload: 1.1, "door.open": 5.8, "door.close": 0.43, "door.peek": 3.3, "door.locked": 1.8, step: 7.7, climb: 2.1, land: 1.2, hit: 1.6, armor: 1.7, thud: 1.1, knock: 1.9, slash: 3.8, swing: 1.3, rack: 1.5, shell: 1.6, port: 1.1, mag: 0.99, empty: 4.5, swap: 2.2, cuff: 1.9, bandage: 1.1, bounce: 1.8, throw: 1.1, glass: 0.83, case: 0.91, click: 3.2, hum: 0.38, lid: 2.7, lidShut: 1.4, drip: 0.28, pour: 0.29, glug: 0.12, cup: 1.3, sip: 0.16, pop: 0.25, cap: 1.2, beep: 0.44, motor: 0.27, thunk: 0.68, power: 0.81, ding: 0.7, ui: 2.7, sting: 2.8, hiss: 0.36, cough: 1.25, breath: 0.28, plate: 1.6, creak: 1.3, pickt: 1.1, roll: 0.33, blast: 1.4, spray: 0.251, splat: 1, "shot.r870bb": 2.6, "shot.vks": 0.852, "shot.hk416": 3, "shot.rattler": 2.7, "shot.mp7": 2.2, "shot.benelli": 2.8, "shot.p320": 2.3, "shot.usp45": 2.5, fit: 2.5, screw: 0.8, strap: 0.45, order: 2.3, ok: 0.44, bad: 0.21 };
 /** 녹음을 틀 때의 크기. 벌마다 크기를 맞춰 두어 (blockbreach-sounds의 pack.mjs) 소리의 차례만 정한다. */
 const LOUD: Record<string, number> = { bang: 3.24, "shot.m4a1": 4.05, "shot.r870": 2.97, "shot.r870bb": 3.1, "shot.vks": 0.62, "shot.mp5a5": 2.97, "shot.glock17": 3.78, "shot.hk416": 4.05, "shot.rattler": 3.78, "shot.mp7": 2.29, "shot.benelli": 3.24, "shot.p320": 3.38, "shot.usp45": 3.1, "shot.wasr10": 2.43, "shot.m500": 2.7, "shot.m10": 2.7, quiet: 0.51, taser7: 0.65, "shot.bola": 1.1, lash: 1.5, crack: 0.38, zap: 1.5, sting: 4.05, blast: 2.56, hiss: 0.23, cough: 0.5, "door.hit": 1.8, pane: 1.4, voice: 0.83, reload: 0.29, "door.open": 0.27, "door.close": 0.37, "door.peek": 0.16, "door.locked": 0.29, step: 4.4, climb: 0.2, land: 0.45, page: 0.18, flush: 0.13, rope: 0.1, hook: 0.36, hit: 0.64, armor: 0.52, thud: 0.8, knock: 0.68, slash: 0.26, swing: 0.19, rack: 0.44, shell: 0.21, port: 0.21, mag: 0.2, empty: 0.34, swap: 0.14, cuff: 0.3, bandage: 0.1, bounce: 0.3, throw: 0.14, glass: 0.58, case: 0.088, click: 2.9, hum: 0.38, lid: 2.7, lidShut: 1.4, drip: 0.28, pour: 0.13, glug: 0.12, cup: 1.3, sip: 0.16, pop: 0.25, cap: 1.1, beep: 0.44, motor: 0.27, thunk: 0.31, power: 0.29, ding: 0.68, ui: 2.8, breath: 0.05, spray: 0.25, splat: 1.2, plate: 0.94, creak: 0.46, pickt: 0.1, roll: 0.34, fit: 2.3, screw: 0.81, strap: 0.12, order: 2.3, ok: 0.45, bad: 0.21 };
-if (full) Object.assign(MIX, LOUD);
+let fitted = false; /** 녹음이 준비되면 크기도 녹음의 것으로 바꾼다. */ const refit = (): void => { if (full && !fitted) { fitted = true; Object.assign(MIX, LOUD); } };
 /** 총마다의 녹음과 빠르기. */
 const GUN: Record<string, [string, number]> = { m4a1: ["rifle", 1], hk416: ["rifle", 0.94], rattler: ["blk", 1], mp5a5: ["smg", 1], mp7: ["pdw", 1], glock17: ["pistol", 1.02], p320: ["pistol", 0.96], usp45: ["p45", 1], m10: ["revolver", 1], wasr10: ["ak", 1], r870: ["shotgun", 1], benelli: ["shotgun", 1.05], m500: ["shotgun", 0.95], r870bb: ["beanbag", 1], vks: ["vks", 1], taser7: ["taser", 1], bola: ["bola", 1] };
 /** 작은 소리: [녹음, 가장 큰 곳이 올 때(초, 없으면 바로 시작), 빠르기] 여럿. */
@@ -30,8 +30,12 @@ export class Sound {
     const ir = ac.createBuffer(2, ac.sampleRate * 0.7, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 5); } this.wet = ac.createConvolver(); this.wet.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.3; this.wet.connect(wg).connect(this.out);
     // 멀리서 들리는 밤의 바람
     const h = ac.createBufferSource(); h.buffer = n; h.loop = true; const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 180; this.hum = ac.createGain(); this.hum.gain.value = 0.02; h.connect(f).connect(this.hum).connect(this.out); h.start();
-    this.ready = load(ac).then(() => { const b = loop(ac, "night"); if (!b) return; const q = ac.createBufferSource(), g = ac.createGain(); q.buffer = b; q.loop = true; g.gain.value = NIGHT; q.connect(g).connect(this.out); q.start(); h.stop(); });
+    this.ready = load(ac).then(() => { refit(); const b = loop(ac, "night"); if (!b) return; const q = ac.createBufferSource(), g = ac.createGain(); q.buffer = b; q.loop = true; g.gain.value = NIGHT; q.connect(g).connect(this.out); q.start(); h.stop(); });
   }
+  /** 배경음: 켜고 끌 때 천천히 커지고 사라진다. 처음 쓸 때 푼다. */
+  private band: GainNode | null = null; private tuneOn = false; private tuned = false; musicVolume = 0.5;
+  music(on: boolean): void { this.tuneOn = on; const ac = this.ac; if (!ac) return; if (on && !this.tuned) { this.tuned = true; void tune(ac, "hq").then((b) => { if (!b) return; const s = ac.createBufferSource(), g = (this.band = ac.createGain()); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.out); s.start(); this.swell(); }).catch(() => {}); } this.swell(); }
+  swell(): void { if (this.band && this.ac) this.band.gain.setTargetAtTime(this.tuneOn ? this.musicVolume * 0.22 : 0, this.ac.currentTime, this.tuneOn ? 1.6 : 0.7); }
   setVolume(v: number): void { this.volume = v; if (this.ac) this.out.gain.setTargetAtTime(v, this.ac.currentTime, 0.05); }
   listen(x: number, y: number, z: number, yaw: number): void { this.ear = { x, y, z, yaw }; }
   /** 섬광탄을 맞으면 귀가 먹먹해지고 삐 소리가 난다. */
