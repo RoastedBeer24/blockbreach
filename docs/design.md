@@ -147,6 +147,9 @@
 1. (들어갔다) 전술 장비: 방탄 방패(Baker Batshield), 방독면(Avon C50), Triple-Chaser CS, Stinger, 빈백 Remington 870, PepperBall VKS, SABRE 최루 스프레이, 정찰 로봇(Throwbot 2), 문 파괴용 산탄, 폭파 장약, 할리건 바, 자물쇠 따개
 2. (들어갔다) 총: HK416 D10, HK MP7A1, SIG MCX Rattler, Benelli M4, SIG P320, HK USP45
 
+3. (들어갔다, 2027-01-01) 방탄 면갑(Team Wendy IIIA Visor), 열화상 단안경(FLIR Breach PTQ136), 줄 발사기(BolaWrap 150), 야광봉(Cyalume SnapLight)
+4. 구상: B&T GL06, FN P90, 접이식 사다리. 그다음 구급 키트, 벽 투시 레이더(Range-R)
+
 새 총은 처음부터 부품을 따로 떼고 붙일 수 있게 만든다. 투척물은 주머니 네 칸에 섞어 담고, `4`를 길게 눌러 고른다. 문 여는 도구는 지금의 문 메뉴에 넣는다.
 
 ### 장비 창 (정해짐)

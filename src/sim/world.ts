@@ -1,8 +1,9 @@
 // 게임의 규칙. 화면도 시계도 모른다. 같은 입력과 씨앗이면 같은 결과가 나온다 (나중에 여럿이 접속할 때를 위해).
+import { bola, stepWrap } from "./bola";
 import { bodyAt, canHaul, drop as dropHaul, HAUL_SPEED, stepHaul, type Haul } from "./haul";
 import { builtMap, type Built } from "../maps";
 import type { Spot } from "../maps/types";
-import { AMMO, blowOf, BLOWS, DOORS, GUNS, HARD, HOLLOW, KIT, like, VESTS, ZONE, type AmmoId, type Blow, type GunId, type Kit, type ThrowId, type ToolId, TOOLS, type VestId, type Zone } from "./arms";
+import { AMMO, blowOf, BLOWS, DOORS, GUNS, HARD, HOLLOW, KIT, like, VESTS, ZONE, type AmmoId, type Blow, type GunId, type Kit, type ThrowId, type ToolId, TOOLS, type VestId, type Zone, faced, GLOWS, STUNS } from "./arms";
 import { hollowNear, stepNest, stepTraps, type Nest } from "./duty";
 import { castClues, clueNear, type Clue } from "./clues";
 import { castDeal, proofNear, proofsLeft, stepDeal, type Deal } from "./deal";
@@ -36,7 +37,7 @@ export interface Actor {
   hp: number; bleed: number; vest: VestId; plate: number; helmet: number; /** 헬멧을 썼다 (깨져도 쓰고 있다) */ helm: boolean; pose: Pose; stun: number; blind: number; hit: number; hitDir: number;
   guns: (GunState | null)[]; slot: number; swap: number; cool: number; reload: number; dry: boolean; ads: number; /** 어깨에 붙이고 가늠자 없이 겨눈 정도 */ pt: number; kickP: number; kickY: number; bloom: number; lastShot: number; torch: boolean; /** 켜 둔 레이저: 보이는 것, 적외선 */ laser: "" | "vis" | "ir"; /** 야간투시경을 내려 썼다 */ nv: boolean; run: boolean; aiming: boolean;
   threat: number; warned: number; cuffer: number; busy: number; safe: boolean; dist: number; talkT: number; deadT: number; fall: number; hands: number; /** 앉은 자리 */ seat: Seat | null; /** 쓰러진 몸 */ rag: Rag | null; /** 아파하는 남은 시간과 자리와 세기 0..1 */ pain: number; painZone: Zone; painK: number; painT: number; /** 이번 한 방에 받은 힘과 피해 */ jolt: number; bite: number; /** 휘두르기 시작한 뒤의 시간. 음수면 쉬는 중 */ swing: number; /** 총 대신 든 것 */ tool: string; /** 붙잡고 있는 사람 */ grab: number; /** 나를 붙잡은 사람 */ held: number;
-  /** 감전 */ zap?: Zap; /** 어깨에 멘 사람, 들거나 놓느라 굽힌 정도 0..1 */ load?: number; stoop?: number; /** 이 사람을 잘못 맞힌 경찰 */ slipBy?: number; /** 진입 도구와 남은 수 */ gear: ToolId; gearN: number; /** 방패를 든 정도 */ guard: number; /** 방패에 맞은 자리 (가운데 아래에서 잰 미터) */ dents: { u: number; v: number }[]; /** 방독면을 가졌는가, 썼는가 */ mask: boolean; masked: boolean; /** 들이마신 가스 0..1.5 */ gas: number; coughT: number; /** 장비 무게에 따른 팀원의 걸음 (1이 처음 장비) */ stride?: number; /** 뛰어올라 땅에서 떨어져 있다 */ air?: boolean; climb: Climb | null; /** 줄에 매달려 있다 */ rope?: Rope; /** 다친 다리와 팔 (0..1). 다리는 걸음을, 팔은 조준을 늦춘다 */ legs: number; arms: number; /** 흘리는 피 */ leak: number; /** 키 (1이 기준) */ size: number; /** 문가에서 비켜 앉을 자리 */ aside?: V3; asideT?: number; /** 건물 밖으로 달아났다 */ gone?: boolean; /** 가구 속에 숨었다 */ nest?: Nest; /** 민간인인 척하는 용의자 */ guise?: boolean; /** 저항하지 못하는데 맞았다 */ wronged?: boolean; /** 가진 붕대 */ kits: number; /** 저항을 그만둔 때 */ quitT?: number; /** 우리 편의 한 방에 이미 맞은 때 (산탄은 한 방에 여러 알) */ shotT?: number;
+  /** 감전 */ zap?: Zap; /** 다리에 줄이 감겨 있을 시간 */ wrap: number; /** 방탄 면갑의 남은 힘 (없으면 0) */ visor: number; /** 어깨에 멘 사람, 들거나 놓느라 굽힌 정도 0..1 */ load?: number; stoop?: number; /** 이 사람을 잘못 맞힌 경찰 */ slipBy?: number; /** 진입 도구와 남은 수 */ gear: ToolId; gearN: number; /** 방패를 든 정도 */ guard: number; /** 방패에 맞은 자리 (가운데 아래에서 잰 미터) */ dents: { u: number; v: number }[]; /** 방독면을 가졌는가, 썼는가 */ mask: boolean; masked: boolean; /** 들이마신 가스 0..1.5 */ gas: number; coughT: number; /** 장비 무게에 따른 팀원의 걸음 (1이 처음 장비) */ stride?: number; /** 뛰어올라 땅에서 떨어져 있다 */ air?: boolean; climb: Climb | null; /** 줄에 매달려 있다 */ rope?: Rope; /** 다친 다리와 팔 (0..1). 다리는 걸음을, 팔은 조준을 늦춘다 */ legs: number; arms: number; /** 흘리는 피 */ leak: number; /** 키 (1이 기준) */ size: number; /** 문가에서 비켜 앉을 자리 */ aside?: V3; asideT?: number; /** 건물 밖으로 달아났다 */ gone?: boolean; /** 가구 속에 숨었다 */ nest?: Nest; /** 민간인인 척하는 용의자 */ guise?: boolean; /** 저항하지 못하는데 맞았다 */ wronged?: boolean; /** 가진 붕대 */ kits: number; /** 저항을 그만둔 때 */ quitT?: number; /** 우리 편의 한 방에 이미 맞은 때 (산탄은 한 방에 여러 알) */ shotT?: number;
   /** 민간인: 하려는 일과 갈 곳 */ civ?: { k: "freeze" | "bolt" | "run"; to: V3 | null; t: number; told: boolean; brave: number }; brain?: Brain; order?: Order; nav: { path: Step[]; i: number; gx: number; gy: number; gz: number; t: number; stuck: number; /** 길을 새로 찾아도 거듭 걸린 횟수와, 문짝을 비집고 지나는 동안 */ jam?: number; slip?: number; fail: boolean; /** 얼마나 나아갔는지 재는 자리와 때 */ ax: number; az: number; at: number };
   eye?: { x: number; y: number; z: number };
 }
@@ -49,7 +50,7 @@ export type Ev = { only?: number; but?: number } & (
   | { t: "say"; id: number; text: string; loud: boolean }
   | { t: "door"; door: number; how: "open" | "close" | "kick" | "burst" | "locked" | "peek" | "wedge" | "ram" | "slug" | "pry" | "picked"; p: V3; id?: number }
   | { t: "plate"; id: number; p: V3; d: V3; through: boolean } | { t: "blast"; p: V3; side: number; ax: boolean } | { t: "hum"; p: V3 }
-  | { t: "bang"; p: V3 } | { t: "split"; p: V3 } | { t: "sting"; p: V3 } | { t: "mist"; id: number; from: V3; d: V3; far: number } | { t: "powder"; p: V3 } | { t: "cough"; id: number; k: number } | { t: "mask"; id: number; on: boolean } | { t: "bounce"; p: V3; v: number } | { t: "throw"; id: number } | { t: "glass"; i: number; p: V3; d: V3; whole: boolean } | { t: "climb"; id: number; over: boolean; p: V3 } | { t: "land"; id: number; p: V3; v: number } | { t: "blow"; id: number; k: Blow; hit: "none" | "body" | "wall"; p: V3 } | { t: "drop"; gun: GunId; parts?: Parts; p: V3; yaw: number } | { t: "step"; id: number; p: V3; run: boolean; stuff: string } | { t: "hurt"; dir: number; dmg: number; armor: boolean }
+  | { t: "bola"; id: number; to: number; from: V3; p: V3; k: "hit" | "fail" | "miss" | "free" } | { t: "bang"; p: V3 } | { t: "split"; p: V3 } | { t: "sting"; p: V3 } | { t: "mist"; id: number; from: V3; d: V3; far: number } | { t: "powder"; p: V3 } | { t: "cough"; id: number; k: number } | { t: "mask"; id: number; on: boolean } | { t: "bounce"; p: V3; v: number } | { t: "throw"; id: number } | { t: "glass"; i: number; p: V3; d: V3; whole: boolean } | { t: "climb"; id: number; over: boolean; p: V3 } | { t: "land"; id: number; p: V3; v: number } | { t: "blow"; id: number; k: Blow; hit: "none" | "body" | "wall"; p: V3 } | { t: "drop"; gun: GunId; parts?: Parts; p: V3; yaw: number } | { t: "step"; id: number; p: V3; run: boolean; stuff: string } | { t: "hurt"; dir: number; dmg: number; armor: boolean }
   | { t: "alarm"; p: V3 }
   | { t: "zap"; id: number; by: number; k: "hit" | "tick" | "again" | "snap" | "fail" | "miss"; p: V3 }
   | { t: "rope"; id: number; k: "hook" | "step" | "kick"; p: V3 }
@@ -60,7 +61,7 @@ export interface Stats { shots: number; hits: number; kills: number; bad: number
 const gun = (id: GunId, ammo: AmmoId, mags = GUNS[id].mags, parts?: Parts): GunState => ({ id, ammo, load: GUNS[id].mag, chamber: true, mags: GUNS[id].single ? [GUNS[id].mag * mags - (parts && like(id) === "r870" && !parts.shells ? 6 : 0)] : Array(mags).fill(GUNS[id].mag), ...(like(id) === "r870" ? { side: parts && !parts.shells ? 0 : 6 } : {}), ...(parts ? { parts } : {}) });
 const pistol = (k: Kit): GunState => { const s = sideOf(k); return gun(s, GUNS[s].ammo.includes(k.sideAmmo) ? k.sideAmmo : GUNS[s].ammo[0], undefined, clean(s, k.parts?.[s])); };
 /** 고른 총과 부품으로 네 자루를 갖춘다. */
-const load = (k: Kit): GunState[] => [gun(k.main, k.ammo, undefined, clean(k.main, k.parts?.[k.main])), pistol(k), gun(k.stun === "spray" ? "spray" : "taser7", k.stun === "spray" ? "oc" : "taser"), gun("strongarm", "blade")];
+const load = (k: Kit): GunState[] => [gun(k.main, k.ammo, undefined, clean(k.main, k.parts?.[k.main])), pistol(k), gun(k.stun ?? "taser7", STUNS[k.stun ?? "taser7"]), gun("strongarm", "blade")];
 /** 부품까지 셈한 총의 숫자. */
 export const stat = (g: GunState) => tuned(g.id, g.parts);
 export const MATES = [
@@ -78,7 +79,7 @@ export class World {
   /** 현장의 단서 (clues.ts) */ clues: Clue[] = [];
   readonly map: Built; readonly sp: Space; readonly nav: Nav; readonly rng: Rng;
   t = 0; actors: Actor[] = []; me: Actor; ev: Ev[] = []; bangs: Bang[] = []; power = true; squad: Squad; stats: Stats = { shots: 0, hits: 0, kills: 0, bad: 0, arrests: 0, downs: 0, civSafe: 0, civHurt: 0, civDead: 0, mates: 0, time: 0, bangs: 0, friendly: 0, freed: 0, log: [], revolt: [] }; slipT = new Map<string, number>();
-  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; /** 남은 투척물과 지금 고른 것 */ left: Record<ThrowId, number> = { bang: 0, cs: 0, sting: 0 }; pick: ThrowId = "bang"; get bangsLeft(): number { return this.left.bang; } /** 붙여 둔 폭약과 나가 있는 로봇 */ charges: Charge[] = []; bot: Bot | null = null; /** 로봇에게 하는 조종 */ stick = { turn: 0, go: 0 }; /** 두 손으로 다른 일을 하는 중 */ hands = false; gas = new Gas(); /** 모텔 총기 거래 */ deal: Deal | null = null; /** 옥상의 레펠 고리와 줄에 매달린 조 */ anchors: Anchor[] = []; drops: Drop[] = []; /** 이미 뒤져 본 가구 */ searched = new Set<number>(); kits = 2; /** 어깨에 멘 사람 */ haul: Haul | null = null; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { const g = this.gunOf(this.me); return !!g && g.id !== "spray" && !g.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pullT = -9; private pathT = -1; god = false;
+  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; /** 남은 투척물과 지금 고른 것 */ left: Record<ThrowId, number> = { bang: 0, cs: 0, sting: 0, glow: 0 }; /** 바닥에 놓인 야광봉 */ glows: { x: number; y: number; z: number; a: number }[] = []; pick: ThrowId = "bang"; get bangsLeft(): number { return this.left.bang; } /** 붙여 둔 폭약과 나가 있는 로봇 */ charges: Charge[] = []; bot: Bot | null = null; /** 로봇에게 하는 조종 */ stick = { turn: 0, go: 0 }; /** 두 손으로 다른 일을 하는 중 */ hands = false; gas = new Gas(); /** 모텔 총기 거래 */ deal: Deal | null = null; /** 옥상의 레펠 고리와 줄에 매달린 조 */ anchors: Anchor[] = []; drops: Drop[] = []; /** 이미 뒤져 본 가구 */ searched = new Set<number>(); kits = 2; /** 어깨에 멘 사람 */ haul: Haul | null = null; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { const g = this.gunOf(this.me); return !!g && g.id !== "spray" && !g.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pullT = -9; private pathT = -1; god = false;
   targets: { x: number; z: number; up: number; hit: number }[] = [];
   hold = { k: "", id: -1, t: 0, need: 1 }; /** 계단의 자리들 */ private steps: V3[] = []; /** 임무의 쉬움 0..1: 용의자가 늦게 알아채고 덜 맞힌다 */ ease = 0;
 
@@ -88,8 +89,8 @@ export class World {
     const S = (from === "roof" && this.map.def.roof) || this.map.def.spawn;
     this.me = this.add({ side: "cop", model: "officer", name: host, ...S[0] }); this.me.man = true; this.crew = guests.length > 0;
     this.me.guns = load(kit);
-    this.me.torch = this.mission; this.me.vest = kit.vest; this.me.plate = 100; this.me.helmet = kit.helmet ? 100 : 0; this.me.helm = kit.helmet; this.me.mask = !!kit.mask; this.issue(this.me, kit.tool);
-    guests.forEach((g, i) => { const a = this.add({ side: "cop", model: ["officer_b", "officer_c", "officer", "officer_b"][i], name: g.name, ...S[1 + i] }), k = g.kit; a.man = true; a.guns = load(k); a.torch = true; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.helm = k.helmet; a.mask = !!k.mask; this.issue(a, k.tool); this.seats.push({ me: a, kit: k, left: { bang: k.bangs, cs: k.cs ?? 0, sting: k.sting ?? 0 }, pick: "bang", hands: false, kits: 2, haul: null, trail: [], speedK: stride(loadOf(k)), hold: { k: "", id: -1, t: 0, need: 1 }, bot: null, stick: { turn: 0, go: 0 }, shoutT: -9, team: 0 }); });
+    this.me.torch = this.mission; this.me.vest = kit.vest; this.me.plate = 100; this.me.helmet = kit.helmet ? 100 : 0; this.me.helm = kit.helmet; this.me.mask = !!kit.mask; this.me.visor = faced(kit) ? 100 : 0; this.issue(this.me, kit.tool);
+    guests.forEach((g, i) => { const a = this.add({ side: "cop", model: ["officer_b", "officer_c", "officer", "officer_b"][i], name: g.name, ...S[1 + i] }), k = g.kit; a.man = true; a.guns = load(k); a.torch = true; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.helm = k.helmet; a.mask = !!k.mask; a.visor = faced(k) ? 100 : 0; this.issue(a, k.tool); this.seats.push({ me: a, kit: k, left: { bang: k.bangs, cs: k.cs ?? 0, sting: k.sting ?? 0, glow: GLOWS }, pick: "bang", hands: false, kits: 2, haul: null, trail: [], speedK: stride(loadOf(k)), hold: { k: "", id: -1, t: 0, need: 1 }, bot: null, stick: { turn: 0, go: 0 }, shoutT: -9, team: 0 }); });
     MATES.slice(0, id === "hq" ? 4 : Math.min(kit.mates, 4 - guests.length)).forEach((m, i) => {
       const s = S[1 + guests.length + i], a = this.add({ side: "cop", model: m.model, name: m.name, ...s });
       a.team = m.team;
@@ -116,16 +117,18 @@ export class World {
   /** 누군가 메고 있는 몸인가. */
   hauled(id: number): boolean { return this.haul?.id === id || this.seats.some((s) => s.haul?.id === id); }
   /** 고른 장비를 다시 입는다. 본부에서 장비를 바꾸거나 탄약을 채울 때. */
-  equip(want: Kit): void { Object.assign(this.kit, want); const a = this.me, k = this.kit; a.guns = load(k); a.laser = ""; if (!this.hasNvg) a.nv = false; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.helm = k.helmet; a.reload = 0; a.swap = 0.6; this.pouch(k); a.mask = !!k.mask; a.masked = false; this.issue(a, k.tool); this.bot = null; this.kits = 2; this.speedK = stride(loadOf(k)); this.crewUp(); }
+  equip(want: Kit): void { Object.assign(this.kit, want); const a = this.me, k = this.kit; a.guns = load(k); a.laser = ""; a.nv = a.nv && (this.hasNvg || this.hasFlir); a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.helm = k.helmet; a.reload = 0; a.swap = 0.6; this.pouch(k); a.mask = !!k.mask; a.visor = faced(k) ? 100 : 0; a.masked = false; this.issue(a, k.tool); this.bot = null; this.kits = 2; this.speedK = stride(loadOf(k)); this.crewUp(); }
   private issue(a: Actor, t: ToolId = "none"): void { a.gear = t; a.gearN = TOOLS[t].n; a.guard = 0; a.dents = []; }
-  private pouch(k: Kit): void { this.left = { bang: k.bangs, cs: k.cs ?? 0, sting: k.sting ?? 0 }; if (!this.left[this.pick]) this.pick = (["bang", "cs", "sting"] as const).find((q) => this.left[q]) ?? "bang"; }
+  private pouch(k: Kit): void { this.left = { bang: k.bangs, cs: k.cs ?? 0, sting: k.sting ?? 0, glow: this.mission ? GLOWS : 0 }; if (!this.left[this.pick]) this.pick = (["bang", "cs", "sting"] as const).find((q) => this.left[q]) ?? "bang"; }
   /** 투척물이 하나라도 남았는가. */
+  /** 던질 수 있는 것 모두 (야광봉까지). */
+  get loose(): number { return this.thrown + this.left.glow; }
   get thrown(): number { return this.left.bang + this.left.cs + this.left.sting; }
   /** 팀원마다 고른 장비를 입힌다. 무거우면 조금 느리다. */
   private crewUp(): void {
     for (const m of MATES) {
       const a = this.actors.find((q) => q.side === "cop" && q !== this.me && q.name === m.name); if (!a) continue; const c = crewOf(this.kit, m.name, m.gun), base = crewOf(KIT, m.name, m.gun);
-      a.guns = [gun(c.main, c.ammo, 8, c.parts[c.main]), gun(sideOf(this.kit), GUNS[sideOf(this.kit)].ammo[0], c.tool === "shield" ? 8 : undefined, STOCK[sideOf(this.kit)]), null]; this.issue(a, c.tool); a.slot = c.tool === "shield" ? 1 : 0; a.reload = 0; a.laser = ""; a.vest = c.vest; a.plate = 100; a.helmet = c.helmet ? 100 : 0; a.helm = c.helmet; a.mask = !!c.mask; a.masked = false; if (!c.helmet) a.nv = false; a.stride = stride(crewLoad(c, this.kit)) / stride(crewLoad(base, KIT));
+      a.guns = [gun(c.main, c.ammo, 8, c.parts[c.main]), gun(sideOf(this.kit), GUNS[sideOf(this.kit)].ammo[0], c.tool === "shield" ? 8 : undefined, STOCK[sideOf(this.kit)]), null]; this.issue(a, c.tool); a.slot = c.tool === "shield" ? 1 : 0; a.reload = 0; a.laser = ""; a.vest = c.vest; a.plate = 100; a.helmet = c.helmet ? 100 : 0; a.helm = c.helmet; a.mask = !!c.mask; a.visor = faced(c) ? 100 : 0; a.masked = false; if (!c.helmet) a.nv = false; a.stride = stride(crewLoad(c, this.kit)) / stride(crewLoad(base, KIT));
     }
   }
   /** 용의자 하나를 세운다. */
@@ -155,7 +158,7 @@ export class World {
   /** 임무의 쉬움과 난이도로 용의자의 솜씨를 정한다. ease 0이 가장 날래다. */
   setEase(e: number): void { this.ease = 1 - clamp(LEVELS[this.level].skill - e * 0.27); }
   add(o: { side: Actor["side"]; model: string; name: string; x: number; y: number; z: number; yaw: number }): Actor {
-    const a: Actor = { id: this.actors.length, team: 0, vy: 0, px: o.x, py: o.y, pz: o.z, vx: 0, vz: 0, pitch: 0, lean: 0, crouch: 0, hp: 100, bleed: 0, kits: 1, vest: "none", plate: 0, helmet: 0, helm: false, pose: "stand", stun: 0, blind: 0, gear: "none", gearN: 0, guard: 0, dents: [], mask: false, masked: false, gas: 0, coughT: 0, hit: 0, hitDir: 0, guns: [null, null, null], slot: 0, swap: 0, cool: 0, reload: 0, dry: false, ads: 0, pt: 0, kickP: 0, kickY: 0, bloom: 0, lastShot: -9, torch: o.side === "cop", laser: "", nv: false, run: false, aiming: false, threat: -99, warned: -99, cuffer: -1, busy: 0, safe: false, dist: 0, talkT: -9, deadT: 0, fall: 0, hands: 0, seat: null, rag: null, pain: 0, painZone: "chest", painK: 0, painT: 0, jolt: 0, bite: 0, swing: -1, tool: "", grab: -1, held: -1, climb: null, legs: 0, arms: 0, leak: 0, size: SIZE[o.model] ?? 1, nav: { path: [], i: 0, gx: 0, gy: -99, gz: 0, t: -9, stuck: 0, fail: false, ax: 0, az: 0, at: 0 }, ...o };
+    const a: Actor = { id: this.actors.length, team: 0, vy: 0, px: o.x, py: o.y, pz: o.z, vx: 0, vz: 0, pitch: 0, lean: 0, crouch: 0, hp: 100, bleed: 0, kits: 1, vest: "none", plate: 0, helmet: 0, helm: false, pose: "stand", stun: 0, blind: 0, gear: "none", gearN: 0, guard: 0, dents: [], mask: false, wrap: 0, visor: 0, masked: false, gas: 0, coughT: 0, hit: 0, hitDir: 0, guns: [null, null, null], slot: 0, swap: 0, cool: 0, reload: 0, dry: false, ads: 0, pt: 0, kickP: 0, kickY: 0, bloom: 0, lastShot: -9, torch: o.side === "cop", laser: "", nv: false, run: false, aiming: false, threat: -99, warned: -99, cuffer: -1, busy: 0, safe: false, dist: 0, talkT: -9, deadT: 0, fall: 0, hands: 0, seat: null, rag: null, pain: 0, painZone: "chest", painK: 0, painT: 0, jolt: 0, bite: 0, swing: -1, tool: "", grab: -1, held: -1, climb: null, legs: 0, arms: 0, leak: 0, size: SIZE[o.model] ?? 1, nav: { path: [], i: 0, gx: 0, gy: -99, gz: 0, t: -9, stuck: 0, fail: false, ax: 0, az: 0, at: 0 }, ...o };
     const g = this.sp.ground(a.x, a.y, a.z, 0.2); if (g > -5) a.y = a.py = g;
     this.actors.push(a);
     return a;
@@ -269,7 +272,7 @@ export class World {
     const g = this.gunOf(a); if (!g) return;
     const G = stat(g), A = AMMO[g.ammo], o = from ?? this.eye(a), ends: { p: V3; n: V3; stuff: string; door?: boolean; prop?: number }[] = [];
     g.load--; a.cool = 60 / G.rpm; a.lastShot = this.t; if (a.side === "sus") a.threat = this.t;
-    if (g.ammo === "oc") return this.mist(a, dir, o);
+    if (g.ammo === "oc") return this.mist(a, dir, o); if (g.ammo === "bola") { this.ev.push({ t: "shot", id: a.id, gun: g.id, quiet: false, from: o, to: o, ends: [] }); return bola(this, a, dir, o); }
     if (a.man && !G.soft) this.stats.shots++;
     let first: V3 | null = null, landed = false;
     for (let i = 0; i < A.pellets; i++) {
@@ -443,6 +446,7 @@ export class World {
       else if (b.vest === "soft" || b.vest === "plate") { armor = !A.rifle; dmg *= A.soft; }
     }
     if (zone === "head" && b.helmet > 0 && p.y > this.brim(b, d)) { armor = !A.rifle; dmg *= A.rifle ? 0.8 : 0.22; b.helmet -= A.rifle ? 100 : 40; }
+    else if (zone === "head" && b.visor > 0 && ammo !== "pava" && d.x * -Math.sin(b.yaw) + d.z * -Math.cos(b.yaw) < 0.35 * Math.hypot(d.x, d.z)) { armor = !A.rifle; dmg *= A.rifle ? 0.85 : 0.24; b.visor = Math.max(0, b.visor - (A.rifle ? 100 : blunt ? 12 : 45 / Math.sqrt(A.pellets))); } // 면갑: 얼굴 앞과 옆. 권총탄 두세 발이면 깨진다
     if (b.side === "cop") dmg *= LEVELS[this.level].hurt;
     if (b.man && this.god) dmg = 0;
     if (blunt) dmg = Math.min(dmg, Math.max(0, b.hp - 5)); // 때려서 죽이지는 않는다
@@ -470,9 +474,9 @@ export class World {
   }
   // ---- 섬광탄
   toss(a: Actor, dir: V3, speed = 9, kind: ThrowId = "bang"): void {
-    if (this.link) { this.link("toss", [dir, speed, kind]); return; } const e = this.eye(a), s = fwd(a.yaw); this.stats.bangs += a.man ? 1 : 0;
+    if (this.link) { this.link("toss", [dir, speed, kind]); return; } const e = this.eye(a), s = fwd(a.yaw); this.stats.bangs += a.man && kind !== "glow" ? 1 : 0;
     const r = { x: Math.cos(a.yaw) * 0.16, z: -Math.sin(a.yaw) * 0.16 }, st = v3(e.x + r.x + s.x * 0.1, e.y - 0.08, e.z + r.z + s.z * 0.1);
-    this.bangs.push({ ...st, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, fuse: kind === "sting" ? 2 : 1.55, by: a.id, spin: 0, kind });
+    this.bangs.push({ ...st, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, fuse: kind === "glow" ? 2.4 : kind === "sting" ? 2 : 1.55, by: a.id, spin: 0, kind });
     this.ev.push({ t: "throw", id: a.id });
   }
   private stepBangs(): void {
@@ -493,6 +497,7 @@ export class World {
       if (b.fuse > 0) continue;
       if (b.kind === "can") { this.bangs.splice(i, 1); continue; }
       if (b.kind === "cs") { this.bangs.splice(i, 1); this.ev.push({ t: "split", p: v3(b.x, b.y, b.z) }); this.noise(b, 12, null); const o = this.rng.range(0, 6.28); for (let k = 0; k < 3; k++) { const q = o + k * 2.094; this.bangs.push({ x: b.x, y: b.y + 0.05, z: b.z, vx: Math.cos(q) * 3.4, vy: 1.6, vz: Math.sin(q) * 3.4, fuse: BURN, by: b.by, spin: b.spin, kind: "can", puff: this.t + 0.15 + k * 0.2 }); } continue; }
+      if (b.kind === "glow") { this.bangs.splice(i, 1); this.rest(b); continue; }
       if (b.kind === "sting") { this.bangs.splice(i, 1); this.sting(b); continue; }
       this.bangs.splice(i, 1); this.ev.push({ t: "bang", p: v3(b.x, b.y, b.z) }); this.noise(b, 32, null);
       const c = v3(b.x, b.y + 0.12, b.z);
@@ -500,11 +505,20 @@ export class World {
         if (a.hp <= 0) continue;
         const d = dist3(c, this.eye(a)); if (d > 9 || !(this.sp.clear(c, this.eye(a)) || this.sp.clear(c, this.chest(a)))) continue;
         const face = this.inFov(a, b.x, b.z, 1.2) ? 1 : 0.55, s = clamp((9.5 - d) / 6, 0.25, 1) * face;
-        a.blind = Math.max(a.blind, (a.side === "cop" && !a.man ? 0.5 : a.nv ? 5.6 : 4.2) * s);
+        a.blind = Math.max(a.blind, (a.side === "cop" && !a.man ? 0.5 : (a === this.me ? this.tube : a.nv) ? 5.6 : 4.2) * s);
         if (a.side !== "cop") { this.stun(a, 5.6 * s); if (a.brain) a.brain.press += 0.45 * s; }
       }
     }
   }
+  /** 야광봉이 바닥에 놓였다. 본 용의자는 그쪽을 살핀다. */
+  private rest(b: Bang): void {
+    const g = this.sp.ground(b.x, b.y + 0.1, b.z, 0.02); if (g < -5) return; const s = { x: b.x, y: g + 0.012, z: b.z, a: b.spin % 6.28 }; this.glows.push(s); if (this.glows.length > 30) this.glows.shift(); const by = this.actors[b.by];
+    for (const a of this.actors) if (a.brain && this.able(a) && !a.brain.seen && dist3(a, s) < 9 && this.inFov(a, s.x, s.z, 1.1) && this.sp.clear(this.eye(a), v3(s.x, s.y + 0.08, s.z))) hearSuspect(this, a, s, 6, by);
+  }
+  /** 야광봉 곁에 서면 어두워도 잘 보인다. */
+  aglow(a: Actor): boolean { return this.glows.some((g) => Math.abs(g.y - a.y) < 1 && Math.hypot(g.x - a.x, g.z - a.z) < 1.5); }
+  /** 그 빛줄기에 처음 닿는 사람 (쏜 사람은 뺀다). */
+  touch(by: Actor, o: V3, d: V3, max: number): { who: Actor; zone: Zone; t: number } | null { let r: { who: Actor; zone: Zone; t: number } | null = null; for (const b of this.actors) { if (b === by || b.hp <= 0 || b.nest || b.gone) continue; const h = this.hitBody(b, o, d, r ? r.t : max); if (h) r = { who: b, zone: h.zone, t: h.t }; } return r; }
   /** 고무탄: 보이는 사람마다 작은 공이 튄다. 가까울수록 많이 맞는다. 죽이지는 않는다. */
   private sting(b: Bang): void {
     const c = v3(b.x, b.y + 0.15, b.z), by = this.actors[b.by]; this.ev.push({ t: "sting", p: v3(b.x, b.y, b.z) }); this.noise(b, 26, null);
@@ -524,11 +538,11 @@ export class World {
     if (g) this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(a, 0.5, 0), yaw: a.yaw + 1 });
     a.guns = [null, null, null]; a.pose = "hands"; a.quitT = this.t; a.aiming = false; a.hands = 0; a.nav.path = []; a.vx = a.vz = 0; this.say(a, "yield", true);
   }
-  canCuff(b: Actor): boolean { return b.hp > 0 && !b.safe && b.held < 0 && (b.side === "civ" || (b.side === "sus" && (b.pose === "hands" || b.pose === "kneel" || b.stun > 0.4 || !!b.guise))) && !b.nest; }
+  canCuff(b: Actor): boolean { return b.hp > 0 && !b.safe && b.held < 0 && (b.side === "civ" || (b.side === "sus" && ((b.wrap > 0 && !this.gunOf(b) && b.grab < 0) || b.pose === "hands" || b.pose === "kneel" || b.stun > 0.4 || !!b.guise))) && !b.nest; }
   cuff(b: Actor, by: Actor): void {
     if (this.link) { this.link("cuff", [b.id]); return; }
     if (b.guise) { b.guise = false; b.name = "용의자"; this.ev.push({ t: "ui", k: "order", text: "숨긴 권총이 나왔다. 투숙객이 아니었다" }); }
-    if (b.side === "sus") { const g = this.gunOf(b); if (g) this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(b, 0.4), yaw: b.yaw }); b.guns = [null, null, null]; b.pose = "cuffed"; b.stun = 0; b.zap = undefined; b.safe = true; this.stats.arrests++; this.say(by, "cuffed", true); this.ev.push({ t: "ui", k: "cuff", id: b.id }); }
+    if (b.side === "sus") { const g = this.gunOf(b); if (g) this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(b, 0.4), yaw: b.yaw }); b.guns = [null, null, null]; b.pose = "cuffed"; b.stun = 0; b.wrap = 0; b.zap = undefined; b.safe = true; this.stats.arrests++; this.say(by, "cuffed", true); this.ev.push({ t: "ui", k: "cuff", id: b.id }); }
     else { b.zap = undefined; b.stun = 0; b.pose = "cower"; b.safe = true; this.stats.civSafe++; this.say(by, "secured", true); this.ev.push({ t: "ui", k: "cuff", id: b.id }); }
     b.vx = b.vz = 0; b.aiming = false; if (b.side === "civ" && b.civ) b.civ.t = 0;
   }
@@ -599,7 +613,7 @@ export class World {
     this.sp.step(DT); this.shove(); const ev0 = this.ev.length; this.stepMe(this.haul ? { ...i, run: false, jump: false, ads: false, fire: false, lean: 0 } : i); if (this.crew) for (let n = ev0; n < this.ev.length; n++) if (this.ev[n].t === "ui") this.ev[n].only = this.me.id; stepHaul(this, DT); for (const s of [...this.seats]) this.as(s.me, () => { stepHaul(this, DT); stepBot(this, this.stick.turn, this.stick.go); }); if (this.mission) { stepSquad(this); stepFriend(this); if (this.drops.length) stepDrops(this); stepTraps(this); stepBot(this, this.stick.turn, this.stick.go); this.gas.step(this); if (++this.gasN % 6 === 0) breathe(this); if (this.deal) stepDeal(this); }
     for (const a of this.actors) {
       if (!a.man || a === this.me) { this.stepGun(a); if (a.gear === "shield") stepGuard(this, a); }
-      a.hit = Math.max(0, a.hit - DT * 4); a.stun = Math.max(0, a.stun - DT); a.blind = Math.max(0, a.blind - DT); a.busy = Math.max(0, a.busy - DT); if (a.zap) stepZap(this, a);
+      a.hit = Math.max(0, a.hit - DT * 4); a.stun = Math.max(0, a.stun - DT); a.blind = Math.max(0, a.blind - DT); a.busy = Math.max(0, a.busy - DT); if (a.zap) stepZap(this, a); if (a.wrap > 0) stepWrap(this, a);
       if (a.pose === "hands" && !a.zap) { a.hands += DT; if (a.hands > 2.2) a.pose = "kneel"; }
       if (a.bleed > 0 && a.hp > 0) { a.hp -= a.bleed * 0.55 * DT; if (a.hp <= 0) this.drop(a, "belly", v3(0, 0, 1)); if (!a.man) a.bleed = Math.max(0, a.bleed - DT * 0.12); }
       if (a.man && !a.rag) { if (a !== this.me && a.far && a.hp > 0) this.flow(a); continue; } if (this.hauled(a.id) || a.gone) continue;
@@ -628,7 +642,7 @@ export class World {
   drift(i: Input): void {
     this.t += DT; for (const a of this.actors) { a.px = a.x; a.py = a.y; a.pz = a.z; } this.sp.step(DT); this.shove(); const m = this.me; this.stepMe(this.haul ? { ...i, run: false, jump: false, ads: false, fire: false, lean: 0 } : i); if (m.hp > 0) { this.stepGun(m); if (m.gear === "shield") stepGuard(this, m); }
     const k = 1 - Math.exp(-DT * 20); for (const a of this.actors) {
-      a.hit = Math.max(0, a.hit - DT * 4); a.blind = Math.max(0, a.blind - DT); a.stun = Math.max(0, a.stun - DT); if (a.zap) stepZap(this, a); if (a === m) continue; const f = a.far; if (!f) continue; this.flow(a); if (a.climb) a.climb.t = Math.min(1, a.climb.t + DT / a.climb.len);
+      a.hit = Math.max(0, a.hit - DT * 4); a.blind = Math.max(0, a.blind - DT); a.stun = Math.max(0, a.stun - DT); if (a.zap) stepZap(this, a); if (a.wrap > 0) stepWrap(this, a); if (a === m) continue; const f = a.far; if (!f) continue; this.flow(a); if (a.climb) a.climb.t = Math.min(1, a.climb.t + DT / a.climb.len);
       if (a.rag && f.rag) for (let n = 0; n < f.rag.length; n++) { const d = f.rag[n] - a.rag.p[n]; a.rag.p[n] += Math.abs(d) > 0.8 ? d : d * k; } if (a.swing >= 0) a.swing += DT; if (a.reload > 0) a.reload = Math.max(0.01, a.reload - DT);
     }
     for (const b of this.bangs) { b.vy -= 9.81 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; b.spin += Math.hypot(b.vx, b.vy, b.vz) * DT * 4; } for (const p of this.gas.puffs) { p.t += DT; p.x += p.vx * DT; p.z += p.vz * DT; } if (this.haul) this.haul.t += DT; if (m.hp > 0) this.crowd();
@@ -676,17 +690,22 @@ export class World {
     }
   }
   /** 지금 자세의 흩어짐(라디안): 허리, 지향, 조준. 보이는 점이 있으면 가늠자 없이도 잘 맞는다. */
-  spreadOf(a: Actor): number { const g = this.gunOf(a); if (!g) return 0; const G = stat(g), one = 1 + a.guard * 0.3, dot = a.laser === "vis" || (a.laser === "ir" && a.nv); return one * (1 + a.gas * 1.6) * lerp(lerp(G.hip * (dot ? 0.72 : 1), Math.max(G.ads, G.hip * (dot ? 0.2 : 0.4)), a.pt), G.ads, a.ads); }
+  spreadOf(a: Actor): number { const g = this.gunOf(a); if (!g) return 0; const G = stat(g), one = 1 + a.guard * 0.3, dot = a.laser === "vis" || (a.laser === "ir" && (a !== this.me || this.tube)); return one * (1 + a.gas * 1.6) * lerp(lerp(G.hip * (dot ? 0.72 : 1), Math.max(G.ads, G.hip * (dot ? 0.2 : 0.4)), a.pt), G.ads * (a.visor > 0 ? 1.25 : 1), a.ads); }
   /** 든 총에 라이트나 레이저가 있는가. 나이프와 섬광탄을 들었을 때는 손전등을 쓴다. */
   lampOf(a: Actor): boolean { const g = this.gunOf(a); return !!g && (g.id === "strongarm" || !!fit(g.id, g.parts).lamp); }
   laserOf(a: Actor): "" | "vis" | "both" { const g = this.gunOf(a), f = g && fit(g.id, g.parts); return !f?.laser ? "" : f.ir ? "both" : "vis"; }
   lit(a: Actor): boolean { return a.torch && this.lampOf(a); }
+  /** 야간투시경이 눈앞에 내려와 있다 (열화상이 아니다). */
+  get tube(): boolean { return this.me.nv && this.hasNvg; }
+  /** 열화상 단안경을 쓰고 보고 있다. */
+  get heat(): boolean { return this.me.nv && this.hasFlir; }
+  get hasFlir(): boolean { return this.kit.aux === "flir" && this.kit.helmet; }
   get hasNvg(): boolean { return this.kit.aux === "nvg" && this.kit.helmet; }
   /** 빛줄기가 닿는 곳: 벽이나 물건, 사람, 표적 가운데 가장 가까운 것. */
   beam(a: Actor, o: V3, d: V3, far = 40): { p: V3; t: number } { const w = this.sp.ray(o, d, far, true); let T = w ? w.t : far; for (const b of this.actors) if (b !== a) { const h = this.hitBody(b, o, d, T); if (h) T = h.t; } for (const q of this.targets) if (q.up > 0.9 && Math.abs(d.z) > 0.01) { const t = (q.z - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t > 0 && t < T && Math.abs(x - q.x) < 0.26 && y > 0.74 && y < 1.86) T = t; } return { p: v3(o.x + d.x * T, o.y + d.y * T, o.z + d.z * T), t: T }; }
   /** 야간투시경을 내리거나 올린다. 내리면 흰 빛을 끄고 적외선으로 바꾼다. 팀원도 나를 따른다. */
   setNv(on: boolean): void {
-    if (on && !this.hasNvg) return; const m = this.me; if (on === m.nv) return; if (on) { this.wasLit = m.torch; this.wasVis = m.laser === "vis"; } m.nv = on; m.torch = on ? false : this.wasLit; if (on && m.laser === "vis" && this.laserOf(m) === "both") m.laser = "ir"; else if (!on && m.laser === "ir") m.laser = this.wasVis ? "vis" : "";
+    if (on && !this.hasNvg && !this.hasFlir) return; const m = this.me; if (on === m.nv) return; if (this.hasFlir) { m.nv = on; return; } if (on) { this.wasLit = m.torch; this.wasVis = m.laser === "vis"; } m.nv = on; m.torch = on ? false : this.wasLit; if (on && m.laser === "vis" && this.laserOf(m) === "both") m.laser = "ir"; else if (!on && m.laser === "ir") m.laser = this.wasVis ? "vis" : "";
     for (const a of this.actors) if (a.side === "cop" && !a.man && !this.link && a.hp > 0 && a.helm) { a.nv = on; if (this.mission) { a.torch = !on; a.laser = on && this.laserOf(a) === "both" ? "ir" : ""; } }
   }
   private wasLit = true; private wasVis = false;
@@ -731,6 +750,7 @@ export class World {
 
   move(a: Actor): void {
     const x = a.x, z = a.z, vy = a.vy, air = a.air;
+    if (a.wrap > 0) a.vx = a.vz = 0;
     this.sp.walk(a, a.vx * DT, a.vz * DT, a === this.me ? 0.22 : 0.17, lerp(1.72, 1.2, a.crouch), DT);
     if (a.hp > 0) this.sp.free(a, a === this.me ? 0.22 : 0.17, lerp(1.72, 1.2, a.crouch));
     if (air && !a.air) { this.ev.push({ t: "land", id: a.id, p: v3(a.x, a.y, a.z), v: -vy * 0.2 }); this.noise(a, 4, a); if (vy < -7 && a.hp > 0) { a.hp = Math.max(1, a.hp - (-vy - 6) * 5); a.kickP -= 0.12; } }

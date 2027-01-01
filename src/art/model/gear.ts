@@ -130,4 +130,14 @@ const rounds = tool("rounds", ["556jhp", "556fmj", "9jhp", "9fmj", "buck", "bag"
   // 가루탄: 두 조각을 붙인 붉은 공
   { const n = "pava", x = 52, sh = mat(G.red, { v: 0.6, g: 0.6 }); for (let i = 0; i < 7; i++) { const R = 4.3, y0 = -R + (i * 2 * R) / 7, m = y0 + R / 7; tube(n, "y", x, 0, Math.sqrt(R * R - m * m), y0 + R, y0 + R + (2 * R) / 7 + 0.02, sh); } ring(n, "y", x, 0, 4, 4.42, 4.3 - 0.2, 4.3 + 0.2, mat(G.red, { v: 0.25, g: 0.4 })); }
 }, 6);
-export const gear: ModelDef[] = [rounds, chaser, canister, stinger, c50, pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];
+/** Cyalume 야광봉: 가운데를 꺾은 흔적과 고리. 몸은 스스로 빛난다. */
+const glowstick = tool("glowstick", [], (b) => {
+  const { add, tube, ring } = b, g = mat([[20, 120, 30], [50, 200, 60], [110, 250, 110], [180, 255, 170], [235, 255, 225]] as never, { v: 0.55, g: 0.5, w: 0.1, n: 0.05 }), c = mat([[14, 80, 24], [28, 130, 44], [60, 190, 76], [110, 230, 120], [190, 255, 190]] as never, { v: 0.45, g: 0.3, n: 0.04 });
+  tube("body", "y", 0, 0, 0.72, -6.4, -0.1, g); tube("body", "y", 0.05, 0.08, 0.72, 0, 6, g); tube("body", "y", 0, 0, 0.8, -7.2, -6.3, c); tube("body", "y", 0.05, 0.08, 0.8, 5.9, 6.8, c); add("body", [-0.18, 6.7, -0.2], [0.28, 7.3, 0.36], c); ring("body", "z", 0.05, 7.9, 0.34, 0.68, -0.1, 0.26, c);
+}, 8);
+/** FLIR Breach PTQ136. PVS-31과 같은 받침에 달아 오른눈 앞으로 내려 쓴다. */
+const breach = tool("breach", [{ name: "tubes", pivot: [0, 29.5, -3.9] }], (b) => {
+  const { add, tube } = b, k = M.poly; add("body", [-0.6, 28.9, -3.95], [0.6, 30, -3.2], k); add("body", [-0.8, 29.2, -4.1], [0.8, 29.8, -3.7], M.aluDark);
+  add("tubes", [-0.35, 28.4, -5.1], [0.35, 29.9, -4], k); add("tubes", [-0.3, 27.9, -5.1], [1.5, 28.5, -4.3], k); add("tubes", [0.35, 26.4, -7.6], [2, 28, -3.9], mat(G.poly, { v: 0.42, g: 0.26, w: 0.16 })); add("tubes", [0.5, 27.9, -7.2], [1.85, 28.25, -4.4], M.ribs); tube("tubes", "z", 1.15, 27.2, 0.72, -8.4, -7.5, M.aluDark); tube("tubes", "z", 1.15, 27.2, 0.5, -8.46, -8.2, mat([[30, 10, 30], [60, 22, 50], [110, 50, 80], [170, 100, 120], [230, 190, 200]] as never, { v: 0.35, g: 1, n: 0 })); tube("tubes", "z", 1.15, 27.2, 0.62, -3.95, -3.3, M.rubber); for (const z of [-6.6, -5.8, -5]) add("tubes", [0.9, 28.2, z - 0.25], [1.4, 28.42, z + 0.25], M.rubber);
+}, 20);
+export const gear: ModelDef[] = [glowstick, breach, rounds, chaser, canister, stinger, c50, pvs31, wasr10, m500, m10, knife, strongarm, flashbang, ram, scope, cuffs, cat, wedge, boot, hands];

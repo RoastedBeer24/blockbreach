@@ -4,7 +4,7 @@ import { clearFrame, createFrame, createFx } from "pixelfx";
 import { FX } from "../art/fx";
 import { v3, type V3 } from "../sim/math";
 import type { Space } from "../sim/space";
-import { bloodMaterial, FLASHES, looseMaterial, shardMaterial, shared, spriteMaterial } from "./material";
+import { bloodMaterial, BURSTS, looseMaterial, shardMaterial, shared, spriteMaterial } from "./material";
 
 interface Sheet { tex: THREE.DataTexture; n: number; cols: number; rows: number; w: number; h: number; ox: number; oy: number; fps: number }
 const sheets = new Map<string, Sheet>();
@@ -78,7 +78,7 @@ export class FxLayer {
   spawn(name: string, p: V3, size: number, o: { mul?: number; roll?: number; view?: boolean; lit?: boolean } = {}): void {
     if (this.amount < 1 && /^(wisp|dust|smoke)/.test(name) && Math.random() > this.amount) return; const s = sheets.get(name); if (!s) return; const l = o.view ? this.vpool : this.pool, q = l.find((e) => !e.on) ?? l.reduce((a, b) => (a.t > b.t ? a : b)); q.on = true; q.s = s; q.t = 0; q.roll = o.roll ?? 0; q.mat.uniforms.tMap.value = s.tex; q.mat.uniforms.uMul.value = o.mul ?? 1; q.mat.uniforms.uLit.value = o.lit ? 1 : 0; (q.mat.uniforms.uAt.value as THREE.Vector3).set(p.x, p.y, p.z); q.m.position.set(p.x, p.y, p.z); q.m.scale.set((s.w / 64) * size, (s.h / 64) * size, 1); q.m.visible = true;
   }
-  flash(p: V3, color: number, r: number, k: number, life: number): void { if (this.flashes.length >= FLASHES) this.flashes.shift(); this.flashes.push({ t: 0, life, c: new THREE.Color(color).multiplyScalar(k), r, p: new THREE.Vector3(p.x, p.y, p.z) }); }
+  flash(p: V3, color: number, r: number, k: number, life: number): void { if (this.flashes.length >= BURSTS) this.flashes.shift(); this.flashes.push({ t: 0, life, c: new THREE.Color(color).multiplyScalar(k), r, p: new THREE.Vector3(p.x, p.y, p.z) }); }
   /** 총알 자국. 모서리 밖 허공에 걸치면 면에 다 얹힐 만큼 줄인다. */
   hole(sp: Space | null, p: V3, n: V3): void { const N = new THREE.Vector3(n.x, n.y, n.z); this.Qt.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N); this.Qt.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6.28)); let z = (sp ? 0.75 : 0.5) + Math.random() * (sp ? 0.55 : 0.25); if (sp) { const X = new THREE.Vector3(1, 0, 0).applyQuaternion(this.Qt), Y = new THREE.Vector3(0, 1, 0).applyQuaternion(this.Qt), on = (r: number) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([i, j]) => { const h = sp.ray(v3(p.x + n.x * 0.03 + (X.x * i + Y.x * j) * r, p.y + n.y * 0.03 + (X.y * i + Y.y * j) * r, p.z + n.z * 0.03 + (X.z * i + Y.z * j) * r), v3(-n.x, -n.y, -n.z), 0.05); return !!h && !h.door; }); while (z > 0.3 && !on(0.0275 * z)) z -= 0.15; if (z <= 0.3) { if (!on(0.006)) return; z = 0.3; } } this.M.compose(new THREE.Vector3(p.x, p.y, p.z).addScaledVector(N, 0.006 + (this.holeN % 7) * 0.0004), this.Qt, new THREE.Vector3(z, z, 1)); const i = this.holeN++ % 160; this.holes.setMatrixAt(i, this.M); this.holes.count = Math.min(160, this.holeN); this.holes.instanceMatrix.needsUpdate = true; }
   /** 유리가 무너진다. d는 친 쪽에서 가는 방향, n은 조각 수. */
@@ -103,7 +103,7 @@ export class FxLayer {
   reset(): void { for (const c of this.cases.values()) c.clear(); this.bits.clear(); this.chips.clear(); this.drops.clear(); this.holeN = this.holes.count = this.stainN = this.stains.count = 0; }
   update(dt: number, cam: THREE.Camera, sp: Space): void {
     for (const l of [this.pool, this.vpool]) for (const e of l) { if (!e.on) continue; const i = Math.floor(e.t * e.s.fps); if (i >= e.s.n) { e.on = false; e.m.visible = false; continue; } e.mat.uniforms.uCell.value.set((i % e.s.cols) / e.s.cols, Math.floor(i / e.s.cols) / e.s.rows, 1 / e.s.cols, 1 / e.s.rows); if (l === this.pool) e.m.quaternion.copy(cam.quaternion); else e.m.quaternion.identity(); if (e.roll) e.m.rotateZ(e.roll); e.t += dt; }
-    const P = shared.uFlashP.value, C = shared.uFlashC.value; shared.uFlashN.value = 0; this.flashes = this.flashes.filter((f) => (f.t += dt) < f.life); for (let i = 0; i < FLASHES; i++) { const f = this.flashes[i]; if (!f) { P[i].set(0, -99, 0, 0.01); C[i].setRGB(0, 0, 0); continue; } const k = 1 - f.t / f.life; P[i].set(f.p.x, f.p.y, f.p.z, f.r); shared.uFlashN.value = i + 1; C[i].copy(f.c).multiplyScalar(k * k); }
+    const P = shared.uFlashP.value, C = shared.uFlashC.value; shared.uFlashN.value = 0; this.flashes = this.flashes.filter((f) => (f.t += dt) < f.life); for (let i = 0; i < BURSTS; i++) { const f = this.flashes[i]; if (!f) { P[i].set(0, -99, 0, 0.01); C[i].setRGB(0, 0, 0); continue; } const k = 1 - f.t / f.life; P[i].set(f.p.x, f.p.y, f.p.z, f.r); shared.uFlashN.value = i + 1; C[i].copy(f.c).multiplyScalar(k * k); }
     for (const l of this.lines) { if (!l.m.visible) continue; const v = 190, s = Math.min(l.l, l.t * v), e = Math.min(l.l, s + 3.2); if (l.t > 0 && s >= l.l) { l.m.visible = false; continue; } l.m.position.copy(l.a).addScaledVector(l.d, (s + e) / 2); l.m.scale.set(0.012, 0.012, Math.max(0.02, e - s)); l.t += dt; }
     for (const c of this.cases.values()) c.update(dt, sp); this.sp = sp; this.now += dt; (this.stains.material as THREE.ShaderMaterial).uniforms.uNow.value = this.now; this.bits.update(dt, sp); this.chips.update(dt, sp); this.drops.update(dt, sp);
   }

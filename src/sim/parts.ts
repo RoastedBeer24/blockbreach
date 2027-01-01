@@ -92,10 +92,10 @@ export function fit(id: GunId, p?: Parts): Fit {
 /** 팀원에게 적힌 장비. 모르는 값은 처음 것으로 되돌린다. */
 export function crewOf(k: Kit, name: string, gun: GunId): Crew {
   const c = k.crew?.[name], main = c && MAINS.includes(c.main) ? c.main : gun, ammo = c && GUNS[main].ammo.includes(c.ammo) ? c.ammo : GUNS[main].ammo[0];
-  return { main, ammo, vest: c && c.vest in VESTS ? c.vest : "plate", helmet: c?.helmet !== false, mask: !!c?.mask, tool: c?.tool && c.tool in TOOLS && fits870(c.tool, main) ? c.tool : "none", parts: Object.fromEntries(MAINS.map((g) => [g, clean(g, c?.parts?.[g] ?? STOCK[g])])) };
+  return { main, ammo, vest: c && c.vest in VESTS ? c.vest : "plate", helmet: c?.helmet !== false, mask: !!c?.mask, face: !!c?.face, tool: c?.tool && c.tool in TOOLS && fits870(c.tool, main) ? c.tool : "none", parts: Object.fromEntries(MAINS.map((g) => [g, clean(g, c?.parts?.[g] ?? STOCK[g])])) };
 }
 /** 팀원이 지는 무게. 섬광탄 둘을 가진다. */
-export const crewLoad = (c: Crew, k: Kit): number => weightOf({ ...KIT, main: c.main, vest: c.vest, helmet: c.helmet, mask: c.mask, tool: c.tool, bangs: 2, aux: k.aux === "nvg" && k.helmet ? "nvg" : "none" }, tuned(c.main, c.parts[c.main] ?? {}).weight);
+export const crewLoad = (c: Crew, k: Kit): number => weightOf({ ...KIT, main: c.main, vest: c.vest, helmet: c.helmet, mask: c.mask, face: c.face, tool: c.tool, bangs: 2, aux: k.aux === "nvg" && k.helmet ? "nvg" : "none" }, tuned(c.main, c.parts[c.main] ?? {}).weight);
 /** 무게에 따른 걸음 (1이 맨몸쯤). */
 export const stride = (kg: number): number => 1.06 - kg * 0.0095;
 /** 가진 것 모두의 무게. */

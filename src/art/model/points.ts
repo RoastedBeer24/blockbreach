@@ -16,6 +16,8 @@ export const POINTS: Record<string, Points> = {
   spray: { muzzle: [0, 3.9, -2.6], sight: [0, 5.4, 0], left: [0, -40, 0], eject: [0, 0, 0], pistol: true },
   glock17: { muzzle: [0, 3.3, -15.8], sight: [0, 4.98, 2], left: [-1.6, -2.4, 0.4], eject: [1.4, 3.6, -6], pistol: true, light: [0, -0.85, -16.9], mag: [0, -9.6, 3] },
   taser7: { muzzle: [0, 2.6, -16], sight: [0, 5.4, 1.4], left: [-1.6, -2.4, 0.4], eject: [0, 0, 0], pistol: true, light: [0, -0.3, -13.8], mag: [0, 2.6, -15] },
+  bola: { muzzle: [0, 3.6, -17.5], sight: [0, 6.6, 1.4], left: [-1.6, -2.4, 0.4], eject: [0, 0, 0], pistol: true, light: [0, 0.1, -12.5], mag: [0, 3.2, -15] },
+  glowstick: { muzzle: [0, 0, 0], sight: [0, 6, 0], left: [0, -40, 0], eject: [0, 0, 0] },
   wasr10: { muzzle: [0, 4.4, -58], sight: [0, 9, -13], left: [0, 1.6, -25], eject: [1.8, 5, -6], mag: [0, -9, -13] },
   m500: { muzzle: [0, 4.4, -67], sight: [0, 6.4, -6], left: [0, -0.4, -42], eject: [1.8, 4.2, -12] },
   m10: { muzzle: [0, 4.6, -18.8], sight: [0, 6.6, 0], left: [-1.6, -2.2, 0.4], eject: [0, 0, 0], pistol: true },
