@@ -13,7 +13,7 @@ export const PLATE = { half: 0.255, top: 0.13, tall: 0.86, z: -0.5, x: -0.055, b
 export interface Rect { x0: number; x1: number; y0: number; y1: number; z: number }
 /** 든 방패나 등에 멘 방패가 가리는 네모 (몸의 좌표). 총알은 그림이 있는 데서만 막힌다. */
 export function plateOf(w: World, a: Actor): Rect | null {
-  if (a.gear !== "shield" || a.hp <= 0 || a.climb || a.seat) return null; const P = PLATE, L = a.lean * 0.34;
+  if (a.gear !== "shield" || a.hp <= 0 || a.climb || a.rung !== undefined || a.seat) return null; const P = PLATE, L = a.lean * 0.34;
   if (a.guard > 0.5) { const y = w.eyeH(a) + P.top - (1 - a.guard) * 0.5; return { x0: P.x - P.half + L, x1: P.x + P.half + L, y0: Math.max(0.03, y - P.tall), y1: y, z: P.z }; }
   if (a.guard > 0.05 || a.pose !== "stand") return null; const y = 1.56 - 0.3 * a.crouch; return { x0: -P.half + L * 0.7, x1: P.half + L * 0.7, y0: y - P.tall, y1: y, z: P.back };
 }
@@ -25,7 +25,7 @@ export function onPlate(r: Rect, X: number, Y: number, Z: number, dx: number, dy
 /** 방패를 들 수 있는 때: 한 손으로 쓰는 것을 들었을 때. 두 손이 필요하면 등에 멘다. */
 export function stepGuard(w: World, a: Actor): void {
   if (a.gear !== "shield") { a.guard = 0; return; }
-  const one = (a.slot === 1 || a.slot === 2) && a.hp > 0 && a.pose === "stand" && !a.climb && !a.seat && a.cuffer < 0 && !a.tool && !(a === w.me && (w.haul || w.hands)) && a.order?.k !== "mend";
+  const one = (a.slot === 1 || a.slot === 2) && a.hp > 0 && a.pose === "stand" && !a.climb && a.rung === undefined && !a.seat && a.cuffer < 0 && !a.tool && !(a === w.me && (w.haul || w.hands)) && a.order?.k !== "mend";
   a.guard = near(a.guard, !one ? 0 : a.run ? 0.72 : a.reload > 0 ? 0.55 : 1, DT * (one ? 3.4 : 4.4));
 }
 
@@ -52,7 +52,7 @@ export function force(w: World, d: Door, by: Actor, how: Exclude<Force, "charge"
   d.locked = d.wedged = false; d.lock = 0; d.tried = true; d.to = side; d.speed = 3.2; w.ev.push({ t: "door", door: d.i, how: "pry", p: L }); w.noise(p, 7, by); void CELL_U; return true;
 }
 export interface Charge { door: number; side: number; by: number }
-export function plant(w: World, d: Door, by: Actor): boolean { if (w.link) { w.link("plant", [d.i]); return by.gearN > 0 && !d.broken; } if (by.gearN <= 0 || d.broken || w.charges.some((c) => c.door === d.i)) return false; by.gearN--; w.charges.push({ door: d.i, side: w.sp.side(d, by.x, by.z), by: by.id }); w.ev.push({ t: "door", door: d.i, how: "wedge", p: mid(d) }); w.noise(mid(d), 2, by); return true; }
+export function plant(w: World, d: Door, by: Actor): boolean { if (w.link) { w.link("plant", [d.i]); return by.gearN > 0 && !d.broken; } if (by.gear !== "charge" || by.gearN <= 0 || d.broken || Math.abs(d.to) > 0.3 || Math.abs(d.open) > 0.3 || w.charges.some((c) => c.door === d.i)) return false; by.gearN--; w.charges.push({ door: d.i, side: w.sp.side(d, by.x, by.z), by: by.id }); w.ev.push({ t: "door", door: d.i, how: "wedge", p: mid(d) }); w.noise(mid(d), 2, by); return true; }
 /** 폭약을 붙인 쪽 정면의 위험한 자리인가. */
 const front = (w: World, c: Charge, p: V3, wide = 0.8) => { const d = w.sp.doors[c.door].def; return Math.abs(p.y - d.y) < 1.4 && dist2(p, d) < 3 && Math.abs(d.axis === "x" ? p.x - d.x : p.z - d.z) < wide && w.sp.side(w.sp.doors[c.door], p.x, p.z) === c.side; };
 export function risk(w: World, c: Charge): Actor[] { return w.actors.filter((a) => a.side === "cop" && a.hp > 0 && front(w, c, a)); }
@@ -64,16 +64,19 @@ export function standoff(w: World, c: Charge, n: number): V3[] {
 /** 폭약을 터뜨린다: 문짝은 날아가고, 너머 가까이 있던 사람은 크게 휘청인다. 붙인 쪽도 문 정면은 위험하다. */
 export function blow(w: World, c: Charge): void {
   if (w.link) { w.link("detonate", [c.door]); return; }
-  const d = w.sp.doors[c.door], p = mid(d), by = w.actors[c.by], ax = d.def.axis === "x"; w.charges = w.charges.filter((q) => q !== c); w.ev.push({ t: "blast", p, side: c.side, ax }); if (d.broken) return;
+  const d = w.sp.doors[c.door], by = w.actors[c.by], ax = d.def.axis === "x", ajar = !d.broken && Math.abs(d.open) > 0.3, e = w.sp.leaf(d), p = ajar ? v3((d.hx + e.x) / 2, d.def.y + 1, (d.hz + e.z) / 2) : mid(d); w.charges = w.charges.filter((q) => q !== c); w.ev.push({ t: "blast", p, side: c.side, ax }); if (d.broken) return;
   d.locked = d.wedged = false; d.hp = 0; d.tried = true; d.to = c.side * 0.02; d.broken = d.fallen = true; d.fallTo = c.side; w.ev.push({ t: "door", door: d.i, how: "burst", p }); w.noise(p, 45, by);
   for (const a of w.actors) {
-    if (a.hp <= 0 || Math.abs(a.y - d.def.y) > 1.4) continue; const D = dist2(a, d.def); if (D > 5.5) continue; const far = w.sp.side(d, a.x, a.z) !== c.side, lat = Math.abs(ax ? a.x - d.def.x : a.z - d.def.z), n = (far ? -1 : 1) * c.side * 0.3, o = ax ? v3(p.x, p.y + 0.3, p.z + n) : v3(p.x - n, p.y + 0.3, p.z); if (!w.sp.clear(o, w.chest(a))) continue;
+    if (a.hp <= 0 || Math.abs(a.y - d.def.y) > 1.4) continue; const D = dist2(a, p); if (D > 5.5) continue; const far = !ajar && w.sp.side(d, a.x, a.z) !== c.side, lat = ajar ? 0 : Math.abs(ax ? a.x - d.def.x : a.z - d.def.z), n = ajar ? 0 : (far ? -1 : 1) * c.side * 0.3, o = ax ? v3(p.x, p.y + 0.3, p.z + n) : v3(p.x - n, p.y + 0.3, p.z); if (!w.sp.clear(o, w.chest(a))) continue;
     const s = far ? clamp((6 - D) / 4, 0.2, 1) : lat < 0.62 ? clamp((2.8 - D) / 1.8) : 0; if (s <= 0) { a.blind = Math.max(a.blind, 0.25); continue; }
     const held = a.guard > 0.5 && w.inFov(a, d.def.x, d.def.z, 0.7) ? 0.35 : 1, hurt = (far ? clamp((1.9 - D) / 1.2) * 55 : s * 40) * held; a.blind = Math.max(a.blind, 1.6 * s * held);
-    if (hurt > 1 && !(a.man && w.god)) { a.hp = Math.max(6, a.hp - hurt); a.hit = 1; const l = D || 1, u = v3((a.x - d.def.x) / l, 0, (a.z - d.def.z) / l); w.ev.push({ t: "body", id: a.id, p: w.chest(a), d: u, armor: true, zone: "chest", front: true, dmg: 0 }); if (a.man) w.ev.push({ t: "hurt", dir: wrap(Math.atan2(u.x, u.z) - a.yaw), dmg: hurt, armor: false, only: a.id }); if (a.side !== "sus" && by) slip(w, by, a, "문 폭약", true); }
+    if (hurt > 1 && !(a.man && w.god)) { a.hp = Math.max(6, a.hp - hurt); a.hit = 1; const l = D || 1, u = v3((a.x - p.x) / l, 0, (a.z - p.z) / l); w.ev.push({ t: "body", id: a.id, p: w.chest(a), d: u, armor: true, zone: "chest", front: true, dmg: 0 }); if (a.man) w.ev.push({ t: "hurt", dir: wrap(Math.atan2(u.x, u.z) - a.yaw), dmg: hurt, armor: false, only: a.id }); if (a.side !== "sus" && by) slip(w, by, a, "문 폭약", true); }
     if (a.side !== "cop") { w.stun(a, 6 * s); a.brain && (a.brain.press += 0.5 * s); } else if (!far) w.stun(a, 1.2 * s);
   }
 }
+
+/** 폭약을 붙인 문이 다른 까닭으로 부서지면 떨어진 것을 도로 챙긴다. */
+export function shedCharges(w: World): void { for (const c of w.charges) if (w.sp.doors[c.door].broken) { const a = w.actors[c.by]; w.charges = w.charges.filter((q) => q !== c); if (a?.gear === "charge") a.gearN++; if (a?.man) w.ev.push({ t: "ui", k: "note", text: "문이 부서져 폭약이 떨어졌다. 다시 챙겼다", only: a.id }); } }
 
 // ---- 정찰 로봇
 export interface Bot { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; /** 날아가며 구른 정도 */ spin: number; fly: boolean; /** 두 바퀴가 구른 정도 */ l: number; r: number; v: number; hum: number; eye: number; heard: number }
@@ -105,6 +108,6 @@ export function botNear(w: World): boolean { const b = w.bot, m = w.me; if (!b |
 export function takeBot(w: World): void { if (w.link) { w.link("takeBot", []); w.bot = null; return; } if (!w.bot) return; w.bot = null; w.me.gearN++; }
 /** 쐐기를 박거나 뺀다. 문 밑에 괴는 것이라 박은 쪽에서만 뺄 수 있다. */
 export function setWedge(w: World, d: Door, by: Actor, on: boolean, but?: number): boolean {
-  const side = w.sp.side(d, by.x, by.z); if (on ? d.wedged || d.broken || Math.abs(d.open) > 0.1 : !d.wedged || d.wedge !== side) return false;
+  const side = w.sp.side(d, by.x, by.z); if (on ? d.wedged || d.broken || Math.abs(d.to) > 0.01 || Math.abs(d.open) > 0.1 : !d.wedged || d.wedge !== side) return false;
   w.link?.("wedge", [d.i, on]); d.wedged = on; d.wedge = on ? side : 0; w.ev.push({ t: "door", door: d.i, how: "wedge", p: mid(d), id: by.id, ...(but === undefined ? {} : { but }) }); w.noise(mid(d), 2, by); return true;
 }

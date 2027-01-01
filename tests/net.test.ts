@@ -3,6 +3,7 @@ import { GUNS, KIT } from "../src/sim/arms";
 import { fwd } from "../src/sim/math";
 import { zapOn } from "../src/sim/shock";
 import { hook } from "../src/sim/rope";
+import { facing, fold, mount, raise } from "../src/sim/ladder";
 import { command } from "../src/sim/squad";
 import { IDLE, World, type Actor, type Input } from "../src/sim/world";
 import { Guest } from "../src/net/guest";
@@ -32,6 +33,11 @@ describe("함께하기", () => {
     const load = me.guns[0]!.load, hp = S.hp, aim = () => { const T = q.w.actors[S.id], e = q.w.eye(me), c = q.w.chest(T); q.i = { ...q.i, yaw: Math.atan2(-(c.x - e.x), -(c.z - e.z)), pitch: Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)) }; }; aim(); run(0.1); aim(); q.i.fire = true; run(0.05); q.i.fire = false; run(0.3); expect(me.guns[0]!.load).toBe(load - 1); expect(S.hp).toBeLessThan(hp); expect(w.stats.shots).toBe(1); expect(q.w.actors[S.id].hp).toBeCloseTo(S.hp, 0);
     S.hp = 80; S.rag = null; S.pose = "kneel"; run(0.2); q.w.cuff(q.w.actors[S.id], me); run(0.3); expect(S.pose).toBe("cuffed"); expect(q.w.actors[S.id].safe).toBe(true); expect(w.stats.arrests).toBe(1);
   });
+  it("손님이 사다리를 세워 오르고, 모두에게 보이고, 접는다", () => {
+    const { w, sides, run } = party("house", 2, 3, 0), [q, o] = sides, me = q.w.me, H = w.actors[me.id]; calm(w); run(0.3); H.gear = "ladder"; H.gearN = 1; run(0.3); expect(me.gear).toBe("ladder"); const p = q.w.perches[1]; Object.assign(me, { x: p.x - p.dx * 0.4, y: p.g, z: p.z - p.dz * 0.4, yaw: facing(p) }); q.i = { ...q.i, yaw: facing(p) }; run(0.3);
+    expect(q.w.focus().label).toBe("사다리 세우기"); raise(q.w, me, 1); run(0.3); for (const v of [w, q.w, o.w]) expect(v.ladders).toEqual([1]); expect(me.gearN).toBe(0); expect(mount(q.w, me, 1)).toBe(true); q.i = { ...q.i, mz: -1 }; run(1.2); expect(H.rung).toBe(1); expect(o.w.actors[me.id].rung).toBe(1); expect(H.y).toBeGreaterThan(0.8); expect(Math.abs(o.w.actors[me.id].y - me.y)).toBeLessThan(0.2); fold(w, H, 1); expect(w.ladders).toEqual([1]);
+    run(3); q.i = { ...q.i, mz: 0, jump: true }; run(0.05); q.i = { ...q.i, jump: false }; run(2.5); expect(me.rung).toBeUndefined(); expect(H.rung).toBeUndefined(); expect(H.y).toBeCloseTo(p.y, 1); expect(w.sp.glass[p.pane].broken).toBe(true); Object.assign(me, { x: p.x - p.dx * 0.4, y: p.g, z: p.z - p.dz * 0.4 }); run(0.5); fold(q.w, me, 1); run(0.3); for (const v of [w, q.w, o.w]) expect(v.ladders).toEqual([]); expect(me.gearN).toBe(1);
+  }, 30000);
   it("손님의 명령을 팀원이 따르고, 손님 곁으로 온다", () => { const { w, sides, run } = party("house", 1, 4, 2), q = sides[0], m = w.actors.find((a) => a.side === "cop" && !a.man)!; calm(w); run(0.3); const n = w.nav.near(12, 0, 3, 6); Object.assign(q.w.me, { x: w.nav.x[n], y: 0, z: w.nav.z[n], px: w.nav.x[n], pz: w.nav.z[n] }); w.sp.doors.forEach((d) => { d.locked = false; }); run(0.3); expect(command(q.w, { k: "follow" })).toBe(true); run(20); expect(m.boss).toBe(q.w.me.id); expect(Math.hypot(m.x - q.w.me.x, m.z - q.w.me.z)).toBeLessThan(4.5); });
   it("손님이 맞으면 손님의 체력이 줄고, 모두 쓰러져야 끝난다", () => { const { w, sides, run, seen } = party("house", 1, 5, 0), q = sides[0], P = w.actors[q.w.me.id]; calm(w); run(0.3); w.god = false; w.wound(P, w.actors.find((a) => a.side === "sus")!, "9jhp", "leg", true, 1, w.chest(P), { x: 0, y: 0, z: 1 }); run(0.2); expect(q.w.me.hp).toBeLessThan(100); expect(seen.some((e) => e.t === "hurt")).toBe(true); for (let i = 0; i < 12 && P.hp > 0; i++) w.wound(P, w.actors.find((a) => a.side === "sus")!, "762", "head", true, 1, w.eye(P), { x: 0, y: 0, z: 1 }); run(1); expect(q.w.me.hp).toBeLessThanOrEqual(0); expect(w.phase).toBe("play"); expect(q.w.phase).toBe("play"); for (let i = 0; i < 12 && w.me.hp > 0; i++) w.wound(w.me, P, "762", "head", true, 1, w.eye(w.me), { x: 0, y: 0, z: 1 }); run(0.3); expect(w.phase).toBe("fail"); expect(q.w.phase).toBe("fail"); });
   it("섬광탄, 메기, 단서가 손님의 것으로 셈해진다", () => {

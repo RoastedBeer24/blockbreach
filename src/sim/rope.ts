@@ -53,7 +53,9 @@ export function anchorsOf(sp: Space): Anchor[] {
   });
 }
 /** 고리에 손이 닿는가. */
-export function anchorNear(w: World): number { const m = w.me; if (m.rope || m.air) return -1; return w.anchors.findIndex((a) => Math.abs(m.y - a.top) < 0.6 && dist2(m, a) < 1.5 && !taken(w, a, m)); }
+export function anchorNear(w: World): number { const m = w.me; if (m.rope || m.air) return -1; return w.anchors.findIndex((a) => Math.abs(m.y - a.top) < 0.6 && dist2(m, a) < 1.5 && !taken(w, a, m) && !laddered(w, a)); }
+/** 줄이 내려갈 길에 사다리가 서 있다. */
+const laddered = (w: World, a: Anchor): boolean => w.ladders.some((i) => a.holes.some((h) => h.pane === w.perches[i].pane));
 /** 그 줄에 두 명이 이미 매달려 있다. */
 const taken = (w: World, a: Anchor, me: Actor): boolean => w.actors.filter((q) => q !== me && q.hp > 0 && q.rope?.a === a).length > 1;
 /** 비어 있는 옆자리. 다른 사람이 매달린 쪽을 피한다. */
@@ -103,6 +105,7 @@ function crash(w: World, a: Actor, H: Hole, P: number): void {
 // ---- 팀원
 /** 고른 팀원에게 이 고리로 그 층의 창 옆까지 내려가 기다리게 한다. */
 export function sendDrop(w: World, l: Actor[], A: Anchor, to: Hole, how: Drop["how"]): boolean {
+  if (laddered(w, A)) return false;
   const who = l.filter((a) => a.hp > 0 && !a.rope).sort((p, q) => dist3(p, v3(A.x, A.top, A.z)) - dist3(q, v3(A.x, A.top, A.z))).slice(0, 2 - w.actors.filter((q) => q.hp > 0 && q.rope?.a === A).length); if (!who.length) return false;
   const g: Drop = { a: A, to, ids: who.map((a) => a.id), how, hold: true, stage: "go", t: 0 }; w.drops.push(g); who.forEach((a, i) => { a.order = { k: "rope", g, lat: i ? -1 : 1 }; }); if (who.length === 1 && w.me.rope?.a === A) (who[0].order as { lat: number }).lat = w.me.rope.lat > 0 ? -1 : 1; return true;
 }

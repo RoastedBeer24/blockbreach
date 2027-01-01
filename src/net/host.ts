@@ -7,6 +7,7 @@ import { lay, lift } from "../sim/haul";
 import { command, type Cmd } from "../sim/squad";
 import { zapAgain } from "../sim/shock";
 import { treat } from "../sim/medic";
+import { fold, raise } from "../sim/ladder";
 import { blow, force, plant, setWedge, takeBot, throwBot } from "../sim/tools";
 import type { Level } from "../sim/habits";
 import type { Actor, Ev, World } from "../sim/world";
@@ -25,7 +26,7 @@ const DO: Record<string, (w: World, a: Actor, q: A) => void> = {
   glass: (w, a, [i, p, d, h]) => w.hitGlass(n(i), p3(p), p3(d), n(h), a), noise: (w, a, [p, r]) => w.noise(p3(p), Math.min(60, n(r)), a), stun: (w, _a, [i, s]) => { const b = w.actors[n(i)]; if (b) w.stun(b, Math.min(8, n(s))); }, zap: (w, a, [i]) => { const b = w.actors[n(i)]; if (b) zapAgain(w, a, b); }, say: (w, a, [k]) => w.say(a, k as "yes", true),
   cuff: (w, a, [i]) => { const b = w.actors[n(i)]; if (b && w.canCuff(b)) w.cuff(b, a); }, shout: (w, a) => void w.shout(a), power: (w, _a, [on]) => w.setPower(!!on), bandage: (w) => w.bandage(),
   toss: (w, a, [d, s, k]) => { const t = k as "bang"; if (!(w.left[t] > 0)) return; w.left[t]--; w.toss(a, p3(d), Math.min(12, n(s)), t); }, command: (w, _a, [c, pick]) => { w.squad.pick = n(pick); command(w, c as Cmd); },
-  force: (w, a, [i, how]) => void force(w, w.sp.doors[n(i)], a, how as "pick"), plant: (w, a, [i]) => void plant(w, w.sp.doors[n(i)], a), detonate: (w, a, [i]) => { const c = w.charges.find((q) => q.door === n(i) && q.by === a.id); if (c) blow(w, c); }, robot: (w, a, [d, s]) => throwBot(w, a, p3(d), Math.min(9, n(s))), takeBot: (w) => takeBot(w),
+  force: (w, a, [i, how]) => void force(w, w.sp.doors[n(i)], a, how as "pick"), plant: (w, a, [i]) => void plant(w, w.sp.doors[n(i)], a), detonate: (w, a, [i]) => { const c = w.charges.find((q) => q.door === n(i) && q.by === a.id); if (c) blow(w, c); }, ladder: (w, a, [i, on]) => void (on ? raise : fold)(w, a, n(i)), robot: (w, a, [d, s]) => throwBot(w, a, p3(d), Math.min(9, n(s))), takeBot: (w) => takeBot(w),
   lift: (w, _a, [i]) => lift(w, w.actors[n(i)]), lay: (w) => void lay(w), spot: (w, _a, [i]) => spot(w, w.sp.doors[n(i)]), disarm: (w, _a, [i]) => void disarm(w, w.sp.doors[n(i)]), treat: (w, a, [i]) => void treat(w, a, w.actors[n(i)]), wedge: (w, a, [i, on]) => void setWedge(w, w.sp.doors[n(i)], a, !!on, a.id),
   rummage: (w, _a, [i]) => { if (!rummage(w, n(i))) w.ev.push({ t: "ui", k: "note", text: "아무도 없다" }); }, clue: (w, _a, [i]) => readClue(w, n(i)), book: (w) => void readBook(w), proof: (w, _a, [i]) => { if (w.deal?.proofs[n(i)]?.state === "there") takeProof(w, n(i)); },
 };
@@ -44,7 +45,7 @@ export class Host {
     if (m.k === "hello" && m.v !== BUILD) { this.onNote?.("게임의 판이 서로 달라 이을 수 없다. 둘 다 새로 켜세요"); this.peers = this.peers.filter((q) => q !== p); setTimeout(() => p.wire.close(), 500); this.onList?.(); } else if (m.k === "hello") { const was = p.kit; p.name = String(m.name ?? "손님").slice(0, 10) || "손님"; p.kit = this.fix(m.kit as Kit); if (!was) { this.onNote?.(`${p.name} 들어옴`); for (const q of this.hall.list()) if (q.from !== p.no) p.wire.send(JSON.stringify(q)); this.hall.again(); } this.onList?.(); } else if (m.k === "ready") { p.ready = true; p.last = null; p.purse = null; p.ev = []; p.self = {}; } else if (m.k === "p") { const q = { ...(m as unknown as Here), from: p.no, name: p.name, model: ["officer_b", "officer_c", "officer", "officer_b"][this.peers.indexOf(p)] }; this.hall.take(q); this.spread(q, p); } else if (m.k === "bye") { if (w && p.id >= 0) w.vacate(w.actors[p.id]); p.id = -1; p.ready = false; }
     else if (!w || !a) return; else if (m.k === "u") { p.self = patch(p.self, m.d as never) as typeof p.self; wear(w, a, p.self, m.d as never); }
     else if (m.k === "c") { const f = DO[m.n as string]; if (f && (a.hp > 0 || m.n === "say") && w.phase === "play") try { w.as(a, () => f(w, a, (m.a as A) ?? [])); } catch (e) { console.warn("하지 못한 일", m.n, e); } }
-    else if (m.k === "e") for (const e of m.e as Ev[]) if (/^(step|climb|land|rope|mask|drip|blow)$/.test(e.t)) w.ev.push({ ...e, but: a.id });
+    else if (m.k === "e") for (const e of m.e as Ev[]) if (/^(step|climb|land|rope|ladder|mask|drip|blow)$/.test(e.t)) w.ev.push({ ...e, but: a.id });
   }
   /** 임무를 시작한다. 준비된 손님만 데려간다. */
   start(id: string, from: Start["from"], level: Level, seed: number): Start { const me = this.me(), l = this.peers.filter((p) => p.kit); this.w = null; this.hall.clear(); const s: Start = { k: "start", id, from, level, seed, host: me, guests: l.map((p) => ({ name: p.name, kit: p.kit! })), you: -1 }; for (const p of this.peers) p.id = -1; l.forEach((p, i) => { p.ready = false; p.wire.send(JSON.stringify({ ...s, you: i })); }); this.waitFor = l; return s; }

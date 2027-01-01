@@ -18,7 +18,7 @@ export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "do
 
 export const makeSquad = (w: World): Squad => { for (const a of w.actors) if (a.side === "cop" && !a.man) a.order = { k: "follow" }; return { pick: 0, groups: [], mem: new Map(), tendT: 0, restT: 0, seen: new Set(), hot: new Set(), told: new Set(), cease: -9, at: -1, strikes: new Map(), muzzle: new Map(), cries: [] }; };
 /** 지금 고른 팀원. pick: 0 전체, 1 A조, 2 B조, 10+번호는 한 명. */
-export const picked = (w: World): Actor[] => w.actors.filter((a) => a.side === "cop" && !a.man && a.hp > 0 && (w.squad.pick === 0 || a.team === w.squad.pick || w.squad.pick === 10 + a.id) && !a.rope);
+export const picked = (w: World): Actor[] => w.actors.filter((a) => a.side === "cop" && !a.man && a.hp > 0 && (w.squad.pick === 0 || a.team === w.squad.pick || w.squad.pick === 10 + a.id) && !a.rope && a.rung === undefined);
 const leave = (w: World, l: Actor[]) => { for (const g of w.drops) g.ids = g.ids.filter((i) => !l.some((a) => a.id === i)); for (const g of w.squad.groups) g.ids = g.ids.filter((i) => !l.some((a) => a.id === i)); w.squad.groups = w.squad.groups.filter((g) => g.ids.length); };
 
 export function command(w: World, c: Cmd): boolean {

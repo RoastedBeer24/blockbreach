@@ -4,7 +4,7 @@ import { LOW, type Leap, type Space } from "./space";
 
 const S = 0.2, R = 0.21;
 export interface Step { x: number; y: number; z: number; door: number; /** 창을 넘어서 닿는 자리면 그 번호 */ hop?: number }
-export interface Hop { a: number; b: number; pane: number; leap: Leap }
+export interface Hop { a: number; b: number; pane: number; leap: Leap; /** 사다리로 오르내리는 길 (ladder.ts) */ rung?: { i: number; up: boolean; on: boolean } }
 export class Nav {
   readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly door: Int8Array; readonly room: Int8Array;
   private edge: Float32Array; private links: Int32Array; private cells = new Map<number, number[]>();
@@ -24,7 +24,7 @@ export class Nav {
     }
     const n = X.length;
     this.x = Float32Array.from(X); this.y = Float32Array.from(Y); this.z = Float32Array.from(Z); this.door = new Int8Array(n).fill(-1); this.room = new Int8Array(n); this.edge = new Float32Array(n);
-    this.links = new Int32Array(n * 8).fill(-1); this.g = new Float32Array(n); this.from = new Int32Array(n); this.seen = new Uint32Array(n); this.shut = new Uint32Array(n); this.via = new Int16Array(n); this.bar = new Uint32Array(n);
+    this.links = new Int32Array(n * 8).fill(-1); this.g = new Float32Array(n); this.from = new Int32Array(n); this.seen = new Uint32Array(n); this.shut = new Uint32Array(n); this.via = new Int16Array(n); this.bar = new Uint32Array(n); this.cover = new Uint8Array(n);
     const D = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     for (let a = 0; a < n; a++) {
       const i = Math.round((X[a] - 0.1) / S), k = Math.round((Z[a] - 0.1) / S);
@@ -52,10 +52,18 @@ export class Nav {
       for (const s of [1, -1]) { const x = ax ? cx : cx - s * 0.5, z = ax ? cz - s * 0.5 : cz, y = sp.ground(x, 0.2, z, 0.15), l = y > -1 ? sp.leap({ x, y, z }, Math.atan2(ax ? 0 : -s, ax ? -s : 0)) : null; if (!l || l === "high" || !l.over) continue; const a = this.near(x, y, z, 2), e = this.near(l.x1, l.y1, l.z1, 2); if (a < 0 || e < 0 || this.zone[a] < 0 || this.zone[e] < 0) continue; const h = this.hops.push({ a, b: e, pane, leap: l }) - 1, q = this.hopAt.get(a); if (q) q.push(h); else this.hopAt.set(a, [h]); }
     });
   }
+  private cover = new Uint8Array(0);
+  private passable(h: Hop): boolean { return h.rung ? h.rung.on : this.sp.glass[h.pane].broken; }
+  /** 사다리를 세우면 바깥과 2층을 잇고, 접으면 끊는다. */
+  span(i: number, on: boolean, low: V3, high: V3, pane: number, inn: Leap, out: Leap, covers: (x: number, y: number, z: number) => boolean): void {
+    for (let n = 0; n < this.x.length; n++) if (covers(this.x[n], this.y[n], this.z[n])) this.cover[n] = on ? 1 : 0; // 사다리 밑으로는 지나가지 못한다
+    const l = this.hops.filter((h) => h.rung?.i === i); if (l.length) { for (const h of l) h.rung!.on = on; return; } if (!on) return; const a = this.near(low.x, low.y, low.z, 4), b = this.near(high.x, high.y, high.z, 3); if (a < 0 || b < 0 || this.zone[a] < 0 || this.zone[b] < 0) return;
+    for (const [s, e, up] of [[a, b, true], [b, a, false]] as const) { const n = this.hops.push({ a: s, b: e, pane, leap: up ? inn : out, rung: { i, up, on } }) - 1, q = this.hopAt.get(s); if (q) q.push(n); else this.hopAt.set(s, [n]); }
+  }
   private linked(s: number, e: number, doors: (d: number, side: number) => number, hop: boolean): boolean {
     const a = this.zone[s], b = this.zone[e]; if (a < 0 || b < 0 || a === b) return true;
     const seen = new Set([a]), st = [a];
-    while (st.length) { const z = st.pop()!; if (hop) for (const h of this.hops) if (this.sp.glass[h.pane].broken && this.zone[h.a] === z) { const k = this.zone[h.b]; if (k === b) return true; if (!seen.has(k)) { seen.add(k); st.push(k); } } for (let d = 0; d < this.gates.length; d++) { const G = this.gates[d], me = G.find((o) => o.z === z); if (me && doors(d, me.s) >= 0) for (const { z: k } of G) if (!seen.has(k)) { if (k === b) return true; seen.add(k); st.push(k); } } }
+    while (st.length) { const z = st.pop()!; if (hop) for (const h of this.hops) if (this.passable(h) && this.zone[h.a] === z) { const k = this.zone[h.b]; if (k === b) return true; if (!seen.has(k)) { seen.add(k); st.push(k); } } for (let d = 0; d < this.gates.length; d++) { const G = this.gates[d], me = G.find((o) => o.z === z); if (me && doors(d, me.s) >= 0) for (const { z: k } of G) if (!seen.has(k)) { if (k === b) return true; seen.add(k); st.push(k); } } }
     return false;
   }
   private key(i: number, k: number) { return (i + 400) * 2048 + k + 400; }
@@ -64,7 +72,7 @@ export class Nav {
     const i = Math.round((x - 0.1) / S), k = Math.round((z - 0.1) / S);
     let best = -1, bd = 1e9;
     for (let r = 0; r <= reach; r++) {
-      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; for (const n of this.cells.get(this.key(i + a, k + b)) ?? []) { if (this.nook[n]) continue; const d = Math.hypot(this.x[n] - x, this.z[n] - z) + Math.abs(this.y[n] - y) * 3; if (Math.abs(this.y[n] - y) < 1.2 && d < bd) (bd = d), (best = n); } }
+      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; for (const n of this.cells.get(this.key(i + a, k + b)) ?? []) { if (this.nook[n] || this.cover[n]) continue; const d = Math.hypot(this.x[n] - x, this.z[n] - z) + Math.abs(this.y[n] - y) * 3; if (Math.abs(this.y[n] - y) < 1.2 && d < bd) (bd = d), (best = n); } }
       if (best >= 0 && r > 0) break;
     }
     return best;
@@ -93,9 +101,9 @@ export class Nav {
       if (n === e) break;
       if (done[n] === run) continue;
       done[n] = run; count++;
-      if (hop) for (const i of this.hopAt.get(n) ?? []) { const q = this.hops[i], m = q.b, c = 3.5; if (!this.sp.glass[q.pane].broken || done[m] === run) continue; if (seen[m] !== run || g[n] + c < g[m]) { seen[m] = run; g[m] = g[n] + c; from[m] = n; this.via[m] = i; push(m, g[m] + h(m)); } }
+      if (hop) for (const i of this.hopAt.get(n) ?? []) { const q = this.hops[i], m = q.b, c = q.rung ? 9 : 3.5; if (!this.passable(q) || done[m] === run) continue; if (seen[m] !== run || g[n] + c < g[m]) { seen[m] = run; g[m] = g[n] + c; from[m] = n; this.via[m] = i; push(m, g[m] + h(m)); } }
       for (let q = 0; q < 8; q++) {
-        const m = this.links[n * 8 + q]; if (m < 0 || done[m] === run) continue;
+        const m = this.links[n * 8 + q]; if (m < 0 || done[m] === run || (this.cover[m] && !this.cover[n])) continue;
         let c = (q > 3 ? 0.283 : 0.2) * (1 + this.edge[m]) + (this.bar[m] === run ? 3 : 0);
         if (this.door[m] >= 0 && this.door[n] !== this.door[m]) { const D = this.sp.doors[this.door[m]], w = doors(this.door[m], this.sp.side(D, x[n], z[n])); if (w < 0) continue; c += w; }
         if (seen[m] !== run || g[n] + c < g[m]) { seen[m] = run; g[m] = g[n] + c; from[m] = n; this.via[m] = -1; push(m, g[m] + h(m)); }

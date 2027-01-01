@@ -92,7 +92,7 @@ export const THROWS: Record<ThrowId, { name: string; kind: string; weight: numbe
 export const GLOWS = 6;
 export const POUCH = 4;
 /** 진입 도구. 한 사람이 하나씩 맡는다. */
-export type ToolId = "none" | "shield" | "halligan" | "picks" | "slugs" | "charge" | "robot" | "medkit";
+export type ToolId = "none" | "shield" | "halligan" | "picks" | "slugs" | "charge" | "robot" | "medkit" | "ladder";
 export const TOOLS: Record<ToolId, { name: string; kind: string; weight: number; model: string; /** 가진 수 */ n: number; note: string }> = {
   none: { name: "없음", kind: "진입 도구", weight: 0, model: "", n: 0, note: "가장 가볍다. 팀은 파성추를 함께 쓴다." },
   shield: { name: "Baker Batshield", kind: "방탄 방패", weight: 6.8, model: "batshield", n: 0, note: "권총탄과 산탄을 막는다. 소총탄은 뚫린다. 권총이나 비살상 무기를 들면 앞을 가리고, 주무기를 들면 등에 멘다. 앉으면 발끝까지 가린다." },
@@ -102,6 +102,7 @@ export const TOOLS: Record<ToolId, { name: string; kind: string; weight: number;
   charge: { name: "스트립 폭약", kind: "폭파 장약", weight: 1, model: "charge", n: 2, note: "문에 붙이고 물러서서 터뜨린다. 문 너머 가까이 있던 사람은 크게 휘청이거나 다친다. 가장 시끄럽다." },
   robot: { name: "Throwbot 2", kind: "정찰 로봇", weight: 1.3, model: "robot", n: 1, note: "던져 넣고 손에 든 화면으로 조종한다. 어두워도 흑백으로 보인다. 다시 주워 쓴다." },
   medkit: { name: "NAR CCRK", kind: "구급 키트", weight: 2.2, model: "medkit", n: 3, note: "쓰러졌지만 아직 숨이 있는 사람을 살린다. 세 번 쓴다. 대원은 다시 일어서지만 팔다리가 성치 않다. 머리를 맞았거나 너무 늦으면 살릴 수 없다." },
+  ladder: { name: "Xtend+Climb 785P", kind: "접이식 사다리", weight: 9.5, model: "climb_fold", n: 1, note: "2층 창 밑의 바깥에 세우고 올라가 창으로 들어간다. 팀원도 따라 오르내린다. 오르는 동안에는 쏠 수 없다. 접어서 다시 쓴다." },
 };
 /** 주무기가 있어야 쓰는 도구. */
 export const fits870 = (t: ToolId | undefined, main: GunId): boolean => t !== "slugs" || (like(main) === "r870" && !!GUNS[main].pump);

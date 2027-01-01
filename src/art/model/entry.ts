@@ -72,4 +72,16 @@ const medkit = tool("medkit", [{ name: "lid", pivot: [0, 17, -6.4] }], (b) => {
   for (const [x, z, r] of [[-9, -2, 2.5], [-4, -2.4, 2.3], [-8.4, 3, 2.2]] as const) tube("body", "y", x, z, r, 8.6, 13.4, wh); add("body", [0.6, 8.8, -5], [6.4, 14.6, -3.4], wh); add("body", [0.9, 8.8, -3], [6, 14, -1.6], mat(G.sleeve, { v: 0.9, g: 0.4 })); add("body", [0.4, 8.8, 0.2], [6.4, 13, 2], mat(G.orange, { v: 0.5, g: 0.2 })); add("body", [7.6, 8.8, -4.6], [11.6, 13.6, 4.4], mat(G.poly, { v: 0.4, g: 0.1 })); tube("body", "z", 9.6, 14, 0.5, -4, 4, M.bright); add("body", [-3.6, 8.8, 2.4], [6.2, 12, 5.2], wh);
   add("lid", [-13.6, 16.3, -7], [13.6, 17.7, 7], cl); add("lid", [-13.6, 13.4, 6.9], [13.6, 17.6, 8.1], cl); add("lid", [-13.2, 16.5, 6.6], [13.2, 17.9, 7.6], dk); for (const x of [-3.4, 2.4]) add("lid", [x, 17.6, -0.6], [x + 1, 19.4, 0.6], dk); add("lid", [-3.4, 18.9, -0.6], [3.4, 20, 0.6], dk); add("lid", [-11.6, 15.8, -5.4], [11.6, 16.4, 5.2], mat(G.tan, { v: 0.5, g: 0.03 }, (_t, p) => (p.u % 7.6 < 0.3 ? -0.2 : 0)));
 }, 4);
-export const entry: ModelDef[] = [shield, halligan, picks, charge, clicker, slugs, robot, trip, medkit];
+/** 접이식 사다리. 편 것은 다리 끝이 원점이고 +Y로 380cm, 오르는 사람이 +Z 쪽. 접은 것은 마디를 모두 밀어 넣은 모습이다. */
+const alu = mat(G.steel, { v: 0.78, g: 0.45, w: 0.16, n: 0.08 }), collar = mat(G.poly, { v: 0.3, g: 0.12, w: 0.1 }), thumb = mat(G.orange, { v: 0.62, g: 0.18 });
+const ladder = tool("climb_ladder", [], (b) => {
+  const { add, tube } = b; for (const s of [-1, 1]) { tube("body", "y", s * 20, 0, 3.1, 0, 4, M.rubber); for (let i = 0; i < 13; i++) { const r = 2.75 - i * 0.085, y = i * 29.4; tube("body", "y", s * 20, 0, r, y + 2, Math.min(380, y + 30), alu); } tube("body", "y", s * 20, 0, 2.3, 377, 380, M.rubber); }
+  for (let i = 1; i <= 12; i++) { const y = i * 29.8 - 1.5; add("body", [-18.6, y - 1.5, -1.9], [18.6, y + 1.5, 1.9], alu); for (let k = 0; k < 3; k++) add("body", [-16, y + 1.45, -1.3 + k], [16, y + 1.7, -0.9 + k], M.aluDark); for (const s of [-1, 1]) { add("body", [s > 0 ? 16.4 : -23.4, y - 2.4, -3.3], [s > 0 ? 23.4 : -16.4, y + 2.4, 3.3], collar); add("body", [s > 0 ? 13.4 : -16.2, y - 2.6, 0.6], [s > 0 ? 16.2 : -13.4, y - 1.4, 2.4], thumb); } }
+  add("body", [22.2, 60, -1.2], [23.2, 82, 1.2], M.yellow); write(add as never, "785P", 20, 130, 0.42, 2.72, M.hole, true);
+}, 1.6);
+const ladderFold = tool("climb_fold", [], (b) => {
+  const { add, tube } = b; for (const s of [-1, 1]) { tube("body", "y", s * 20, 0, 3.1, -40, -37, M.rubber); tube("body", "y", s * 20, 0, 2.75, -37, 34, alu); tube("body", "y", s * 20, 0, 2.3, 34, 40, M.rubber); }
+  for (let i = 0; i < 12; i++) { const y = -32 + i * 5.7; add("body", [-18.6, y - 1.5, -1.9], [18.6, y + 1.5, 1.9], alu); for (const s of [-1, 1]) { add("body", [s > 0 ? 16.4 : -23.4, y - 2.5, -3.3], [s > 0 ? 23.4 : -16.4, y + 2.5, 3.3], collar); add("body", [s > 0 ? 13.4 : -16.2, y - 1, 1.6], [s > 0 ? 16.2 : -13.4, y + 0.6, 3], thumb); } }
+  for (const x of [-9, 6]) { add("body", [x, -33, 1.9], [x + 3, 33, 2.5], M.stipple); add("body", [x, -33, -2.5], [x + 3, 33, -1.9], M.stipple); } add("body", [-3, 31.6, -1], [3, 36, 1], M.stipple);
+}, 3);
+export const entry: ModelDef[] = [ladder, ladderFold, shield, halligan, picks, charge, clicker, slugs, robot, trip, medkit];

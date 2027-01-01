@@ -12,7 +12,7 @@ export interface Hit { t: number; out: number; x: number; y: number; z: number; 
 const N: V3[] = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];
 
 /** 넘어갈 턱. top은 턱의 높이, pane은 가로막은 유리판(없으면 -1). */
-export interface Leap { x: number; z: number; x1: number; y1: number; z1: number; top: number; over: boolean; pane: number }
+export interface Leap { x: number; z: number; x1: number; y1: number; z1: number; top: number; over: boolean; pane: number; /** 넘고 나면 발을 얹을 사다리 (ladder.ts) */ rung?: number }
 export interface Pane { b: Box; broken: boolean; /** 총알이 지나간 자리: 왼쪽 아래에서 잰 미터 */ hits: { u: number; v: number }[] }
 /** 가구와 물건은 이보다 높으면 밟고 오르지 않는다 (계단과 턱은 0.42까지). */
 export const LOW = 0.2;

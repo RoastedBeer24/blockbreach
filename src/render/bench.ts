@@ -21,7 +21,7 @@ const ease = (k: number) => 1 - (1 - k) ** 3, clamp = (v: number, a = 0, b = 1) 
 /** 자리마다 부품이 오가는 길 (cm). 소음기는 총구 앞에서 돌려 끼운다. */
 const PATH: Record<Place, [number, number, number]> = { optic: [0, 11, 3], muzzle: [0, 0, -17], grip: [0, -12, 0], light: [0, 0, -14], laser: [0, 8, -7], shells: [-9, 0, 0], ammo: [0, -17, 1.5] };
 /** 옆이 아니라 앞을 보여 주는 도구와 그 각도. */
-const FLAT = new Map<string, number>([["batshield", Math.PI - 0.5], ["charge", -0.4], ["slugs", -0.35], ["robot", Math.PI - 0.7], ["medkit", 0.5]]);
+const FLAT = new Map<string, number>([["batshield", Math.PI - 0.5], ["charge", -0.4], ["slugs", -0.35], ["robot", Math.PI - 0.7], ["medkit", 0.5], ["climb_fold", 0.45]]);
 const mags = /^(mag|s\d|r\d)$/;
 
 export class Bench {
@@ -38,7 +38,7 @@ export class Bench {
     this.vol = new THREE.Data3DTexture(px as unknown as Uint8Array<ArrayBuffer>, 2, 2, 2); this.vol.format = THREE.RGBAFormat; this.vol.type = THREE.UnsignedByteType; this.vol.minFilter = this.vol.magFilter = THREE.LinearFilter; this.vol.unpackAlignment = 1; this.vol.needsUpdate = true;
   }
   /** 쓰는 모델을 미리 읽는다. */
-  async load(): Promise<void> { await Promise.all([...MAINS, ...SIDES, "taser7", "spray", "bola", "breach", "strongarm", "flashbang", "rounds", "batshield", "halligan", "picks", "charge", "slugs", "robot", "medkit", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
+  async load(): Promise<void> { await Promise.all([...MAINS, ...SIDES, "taser7", "spray", "bola", "breach", "strongarm", "flashbang", "rounds", "batshield", "halligan", "picks", "charge", "slugs", "robot", "medkit", "climb_fold", "pvs31", "officer", "officer_b", "officer_c"].map((n) => this.prop(n))); for (const q of Object.values(THROWS)) for (let i = 0; i < 4; i++) await this.prop(q.model, i ? `${q.model}${i}` : q.model); await this.prop("c50"); }
   private async prop(name: string, key = name): Promise<void> {
     const m: Model = await loadModel(name), man = name.startsWith("officer"), mat = modelMaterial(textureOf(m), m.bones.length, { rim: man ? 0.3 : 0.12, shine: true }), mesh = new THREE.Mesh(geometry(m), mat), box = new Map<string, THREE.Box3>(); mesh.frustumCulled = false; mesh.visible = false; this.sc.add(mesh);
     m.bones.forEach((b) => box.set(b.name, new THREE.Box3())); const p = V(); for (const i of m.idx) box.get(m.bones[m.bone[i]].name)!.expandByPoint(p.fromArray(m.pos, i * 3)); this.props.set(key, { mesh, mat, names: m.bones.map((b) => b.name), box, B: mat.uniforms.uB.value as THREE.Matrix4[] });

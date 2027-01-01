@@ -43,6 +43,6 @@ export function inSights(w: World, a: Actor, far = 30): Actor | null {
 export function stepFriend(w: World): void {
   const S = w.squad; for (const c of S.cries) if (w.t >= c.at) { const a = w.actors[c.id]; if (a.hp > 0 && !a.zap) { a.talkT = -9; w.say(a, c.k, true); } } S.cries = S.cries.filter((c) => w.t < c.at);
   if ((S.look = (S.look ?? 0) + DT) < 0.1) return; const dt = S.look; S.look = 0;
-  for (const a of w.actors) { if (!a.man || a.hp <= 0) continue; const g = w.gunOf(a), b = g && g.id !== "strongarm" && g.id !== "spray" && !a.run && a.swap <= 0 && !a.climb && !a.rope ? inSights(w, a, 4.5) : null, was = S.muzzle.get(a.id) ?? 0; if (!b || b.side !== "cop" || b.man || hot(w, b)) { S.muzzle.set(a.id, Math.max(was < 0 ? was + dt : 0, was < 0 ? -99 : 0)); continue; } const v = was + dt; if (v > 1.7 && b.stun <= 0) { S.muzzle.set(a.id, -14); w.say(b, "muzzle", true); } else S.muzzle.set(a.id, v); }
+  for (const a of w.actors) { if (!a.man || a.hp <= 0) continue; const g = w.gunOf(a), b = g && g.id !== "strongarm" && g.id !== "spray" && !a.run && a.swap <= 0 && !a.climb && !a.rope && a.rung === undefined ? inSights(w, a, 4.5) : null, was = S.muzzle.get(a.id) ?? 0; if (!b || b.side !== "cop" || b.man || hot(w, b)) { S.muzzle.set(a.id, Math.max(was < 0 ? was + dt : 0, was < 0 ? -99 : 0)); continue; } const v = was + dt; if (v > 1.7 && b.stun <= 0) { S.muzzle.set(a.id, -14); w.say(b, "muzzle", true); } else S.muzzle.set(a.id, v); }
 }
 export type Cry = { id: number; at: number; k: Line };
