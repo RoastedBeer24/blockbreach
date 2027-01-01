@@ -15,6 +15,7 @@ import { cupWater } from "./canteen";
 import { modelMaterial, viewTurn } from "./material";
 import { Pane } from "./plate";
 import { ropeHand } from "./rope";
+import { leapLen, railAt } from "../sim/rope";
 import { geometry, loadModel, textureOf, type Model } from "./models";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), RAD = Math.PI / 180, ease = (k: number) => k * k * (3 - 2 * k), seg = (t: number, a: number, b: number) => ease(clamp((t - a) / (b - a))), bump = (t: number, a: number, w: number) => (t < a || t > a + w ? 0 : Math.sin(((t - a) / w) * Math.PI));
@@ -196,14 +197,14 @@ export class ViewModel {
       this.pane2.set(B, a.dents, true); const G0 = { m: B.clone().multiply(wrist({ at: [1.5, 4.6, 8.8], f: [0.05, -0.32, -0.94], p: [0, -0.94, 0.32] })), c: CURL.fist }; if (R < 0) { HL = mix(HL, G0, clamp(k * 1.4)); el = [-24, -34, 10]; }
     } else this.pane2.root.visible = false;
     const rp = a.rope; if (rp) { // 왼손은 줄을 쥔다. 난간을 넘을 때는 두 손으로 난간을 짚는다
-      const A = rp.a, o = A.out, over = rp.s === "over" || rp.s === "back", q0 = clamp(rp.t / (rp.s === "over" ? 2.3 : 2)), q = rp.s === "back" ? 1 - q0 : q0, F = (x: number, y: number, z: number) => { const v = V(x, y, z).transformDirection(view.matrixWorldInverse); return [v.x, v.y, v.z]; };
-      const g = near3(ropeHand(a)), seen = seg(-g.z, 12, 26), sl = Math.sin(rp.walk * 9) * (Math.abs(rp.vy) > 0.2 ? 0.7 : 0), rope = cam([clamp(g.x - 4.6, -34, 30), g.y - 5.5 + sl, Math.min(-20, g.z + 6.5)], F(o * 0.5, 0.3, -o * 0.8), F(o * 0.86, -0.1, o * 0.5), CURL.fist), off = cam([-26, -50, -30], [0.2, 0.2, -0.96], [0.3, -0.95, 0], CURL.flat); HL = mix(off, rope, seen); el = [-30, -44, -6];
-      if (over) { const top = A.top + 0.93, on = seg(q, 0.04, 0.2) * (1 - seg(q, 0.62, 0.8)), at2 = (sd: number) => { const m = near3(V(a.x + sd * 0.2 * o, top, A.wall - o * 0.1)); if (m.z > -16) return null; m.z = clamp(m.z, -62, -26); m.y = clamp(m.y, -34, -9); m.x = clamp(m.x, sd < 0 ? -26 : 6, sd < 0 ? -6 : 26); return m; }, pl = at2(-1), pr = at2(1); if (pl && pr) { HL = mix(HL, cam([pl.x, pl.y + 2, pl.z + 6], [0.12, -0.2, -0.97], [0, -0.97, 0.2], CURL.flat), on); HR = mix(HR, cam([pr.x, pr.y + 2, pr.z + 6], [-0.12, -0.2, -0.97], [0, -0.97, 0.2], CURL.flat), on); if (on > 0.02) er = [32, -44, -4]; } }
+      const A = rp.a, o = A.out, over = rp.s === "over" || rp.s === "back", F = (x: number, y: number, z: number) => { if (over) return [x * o, y, z * o]; const v = V(x, y, z).transformDirection(view.matrixWorldInverse); return [v.x, v.y, v.z]; };
+      const g = near3(ropeHand(a)), seen = seg(-g.z, 12, 26), sl = Math.sin(rp.walk * 9) * (Math.abs(rp.vy) > 0.2 ? 0.7 : 0), rope = cam([clamp(g.x - 4.6, -34, 30), g.y - 5.5 + sl, Math.min(-20, g.z + 6.5)], F(o * 0.5, 0.3, -o * 0.8), F(o * 0.86, -0.1, o * 0.5), CURL.fist), off = cam([-26, -50, -30], [0.2, 0.2, -0.96], [0.3, -0.95, 0], CURL.flat); HL = mix(off, rope, seen * (rp.s === "in" ? 1 - seg(rp.t / leapLen(rp.pow), 0.4, 0.56) : 1)); el = [-30, -44, -6];
+      if (over) { const rl = railAt(rp, a.x, a.z), m = near3(V(rl.p.x, rl.p.y, rl.p.z)); m.z = clamp(m.z, -56, -40); m.y = clamp(m.y, m.z * 0.34, -9); m.x = clamp(m.x, 3, 24); HR = mix(cam([24, -52, -28], [-0.2, 0.2, -0.96], [-0.3, -0.95, 0], CURL.flat), cam([m.x, m.y + 2, m.z + 6], [-0.12, -0.2, -0.97], [0, -0.97, 0.2], CURL.flat), rl.k); er = [32, -44, -4]; }
       this.hl = HL;
     }
     if (doing || cl) this.hl = HL; this.prevAct = act.k;
     layHand(H.mats, "R", HR.m, HR.c, V(er[0] * 0.01, er[1] * 0.01, er[2] * 0.01)); layHand(H.mats, "L", HL.m, HL.c, V(el[0] * 0.01, el[1] * 0.01, el[2] * 0.01));
-    p.mesh.visible = this.low < 0.9; H.mesh.visible = p.mesh.visible || doing || !!rp;
+    p.mesh.visible = this.low < 0.9 && !(rp && (rp.s === "over" || rp.s === "back")); H.mesh.visible = p.mesh.visible || doing || !!rp;
     // ---- 조준경의 유리와 붉은 점
     const W = P.glass, opt = !!W && p.mesh.visible, slid = kin === "glock17" && P.glass ? p.mats[p.model.bones.findIndex((b) => b.name === "slide")] : base; this.glass.visible = opt && P.round; this.pane.visible = opt && !P.round; if (W && opt) { const q = P.round ? this.glass : this.pane; q.position.set(0, P.sight[1] * 0.01, (P.sight[2] + W[2]) * 0.01).applyMatrix4(slid); q.quaternion.setFromRotationMatrix(base); if (P.round) q.rotateZ(Math.PI / 8); else q.scale.set(W[0] * 0.01, W[1] * 0.01, 1); } (this.dot.material as THREE.MeshBasicMaterial).map = P.ring ? this.marks[1] : this.marks[0]; this.dot.scale.setScalar(P.ring ? 1.9 : 1);
     const ax = V(0, 0, -1).transformDirection(base), eye = V(0, P.sight[1] * 0.01, P.sight[2] * 0.01).applyMatrix4(base), half = P.round ? 0.012 : Math.min(W?.[0] ?? 2, W?.[1] ?? 2) * 0.005, off = Math.hypot(eye.x, eye.y); this.dot.visible = opt && off < half && R < 0; this.dot.position.copy(ax).multiplyScalar(0.8 / Math.max(0.2, -ax.z)); this.dot.position.z = -0.8; (this.dot.material as THREE.MeshBasicMaterial).opacity = clamp((half - off) / 0.005);

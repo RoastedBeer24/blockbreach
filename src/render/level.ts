@@ -1,4 +1,5 @@
 // 맵을 그린다: 벽과 바닥, 합쳐 놓은 소품, 문, 유리, 하늘. 보이지 않는 방은 통째로 뺀다.
+import type { V3 } from "../sim/math";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LAYER, paintSurfaces } from "../art/surfaces";
@@ -68,8 +69,19 @@ export class Level {
     }
   }
   /** 소품을 그림 한 장과 방마다의 도형으로 합친다. */
+  private models = new Map<string, Model>();
+  /** 소품의 보이는 면에서 빛살이 닿는 자리. 부딪히는 상자는 둥글거나 기운 모양보다 커서, 그 위에 자국을 내면 허공에 뜬다. */
+  touch(i: number, from: V3, d: V3, far: number): { p: V3; n: V3 } | null {
+    const P = this.map.def.props[i], m = P && this.models.get(P.m); if (!m) return null; const a = ((P.turn ?? 0) * Math.PI) / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), X = from.x - P.x, Z = from.z - P.z;
+    const ox = X * c - Z * s, oy = from.y - (P.y ?? 0), oz = X * s + Z * c, dx = d.x * c - d.z * s, dy = d.y, dz = d.x * s + d.z * c, q = m.pos; let best = far, hit = -1;
+    for (let k = 0; k < m.idx.length; k += 3) {
+      const A = m.idx[k] * 3, B = m.idx[k + 1] * 3, C = m.idx[k + 2] * 3, ux = q[B] - q[A], uy = q[B + 1] - q[A + 1], uz = q[B + 2] - q[A + 2], vx = q[C] - q[A], vy = q[C + 1] - q[A + 1], vz = q[C + 2] - q[A + 2], px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx, det = ux * px + uy * py + uz * pz; if (det < 1e-9) continue;
+      const tx = ox - q[A], ty = oy - q[A + 1], tz = oz - q[A + 2], u = (tx * px + ty * py + tz * pz) / det; if (u < 0 || u > 1) continue; const rx = ty * uz - tz * uy, ry = tz * ux - tx * uz, rz = tx * uy - ty * ux, w = (dx * rx + dy * ry + dz * rz) / det; if (w < 0 || u + w > 1) continue; const t = (vx * rx + vy * ry + vz * rz) / det; if (t > 0 && t < best) (best = t), (hit = A);
+    }
+    if (hit < 0) return null; const nx = m.nor[hit], nz = m.nor[hit + 2]; return { p: { x: from.x + d.x * best, y: from.y + d.y * best, z: from.z + d.z * best }, n: { x: nx * c + nz * s, y: m.nor[hit + 1], z: -nx * s + nz * c } };
+  }
   private async props(): Promise<void> {
-    const list = this.map.def.props, names = [...new Set(list.map((p) => p.m))], ms = new Map<string, Model>(); await Promise.all(names.map(async (n) => void ms.set(n, await loadModel(n))));
+    const list = this.map.def.props, names = [...new Set(list.map((p) => p.m))], ms = this.models; await Promise.all(names.map(async (n) => void ms.set(n, await loadModel(n))));
     // 그림은 2048x4096까지 한 장에 담고, 넘치면 다음 장으로 넘긴다. 높이는 쓴 만큼만 잡는다 (두 번 줄이므로 4의 배수)
     const at = new Map<string, [number, number, number]>(), S = 2048, tall: number[] = []; let x = 0, y = 0, h = 0, page = 0;
     for (const m of [...ms.values()].sort((a, b) => b.img.height - a.img.height)) { if (x + m.img.width > S) (x = 0), (y += h), (h = 0); if (y + m.img.height > 4096) (x = y = h = 0), page++; at.set(m.name, [x, y, page]); x += m.img.width; h = Math.max(h, m.img.height); tall[page] = Math.ceil((y + h) / 4) * 4; }

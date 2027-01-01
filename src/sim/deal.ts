@@ -10,7 +10,7 @@ import { DT, type Actor, type World } from "./world";
 
 export interface Proof { k: "crate" | "ledger"; x: number; y: number; z: number; turn: number; room: number; state: "there" | "held" | "got" | "lost"; by: number }
 export interface Stay { g: Guest; who: "gang" | "guest" | "none" }
-export interface Deal { stays: Stay[]; /** 숙박부를 보았다 */ known: boolean; /** 단서로 알게 된 방 */ hint: Set<string>; proofs: Proof[]; /** 일당이 열고 다니는 문 */ keys: Set<number>; /** 달아난 수 */ gone: number; /** 들린 큰 소리 */ loud: number; loudT: number }
+export interface Deal { stays: Stay[]; /** 숙박부를 보았다 */ known: boolean; /** 단서로 알게 된 방 */ hint: Set<string>; proofs: Proof[]; /** 일당이 열고 다니는 문 */ keys: Set<number>; /** 달아난 수 */ gone: number; /** 벌어진 소란의 수. 잇따른 총성과 경보는 한 번으로 친다 */ loud: number; /** 마지막 큰 소리의 때 */ loudT: number; /** 달아나기로 한 수 */ runs: number }
 /** 소리를 듣고 하려는 일. */
 export interface Job { k: "burn" | "run" | "join"; to: V3; t: number; stage: number; wait: number }
 
@@ -20,7 +20,7 @@ const onBed = (g: Guest): { x: number; z: number; turn: number } => { const [x, 
 /** 사람과 증거를 놓는다. */
 export function castDeal(w: World): void {
   const R = w.rng, D = w.map.def, order = R.shuffle([...GUESTS]), pair = R.chance(0.5) ? ["201", "202"] : ["304", "305"], n = R.int(3, 4), gang = [...GUESTS.filter((g) => pair.includes(g.no)), ...order.filter((g) => !pair.includes(g.no) && g.y > 0)].slice(0, n), rest = order.filter((g) => !gang.includes(g)), stay = rest.slice(0, 3);
-  const deal: Deal = (w.deal = { stays: GUESTS.map((g) => ({ g, who: gang.includes(g) ? "gang" : stay.includes(g) ? "guest" : "none" })), known: false, hint: new Set(), proofs: [], keys: new Set(), gone: 0, loud: 0, loudT: -9 });
+  const deal: Deal = (w.deal = { stays: GUESTS.map((g) => ({ g, who: gang.includes(g) ? "gang" : stay.includes(g) ? "guest" : "none" })), known: false, hint: new Set(), proofs: [], keys: new Set(), gone: 0, loud: 0, loudT: -99, runs: 0 });
   // 잠긴 방: 일당은 대개, 손님은 자주, 빈방은 가끔
   for (const s of deal.stays) { w.sp.doors[s.g.door].locked = R.chance(s.who === "gang" ? 0.8 : s.who === "guest" ? 0.6 : 0.3); if (s.who === "gang") { deal.keys.add(s.g.door); deal.keys.add(s.g.door + 1); } }
   w.sp.doors.forEach((d) => { if (/옆문|뒷문|사잇문/.test(d.def.name ?? "")) deal.keys.add(d.i); });
@@ -47,13 +47,23 @@ export function castDeal(w: World): void {
 const keeper = (w: World, a: Actor): boolean => { const p = w.deal!.proofs.find((q) => q.k === "ledger"); return !!p && p.state === "there" && w.sp.room(a.x, a.y, a.z) === p.room && !w.actors.some((o) => o.brain?.job?.k === "burn" && w.able(o)); };
 const EXITS = [v3(28.6, 0, 22), v3(-5.6, 0, 14), v3(27.6, 0, -4), v3(-5, 0, -4)];
 
+/** 이만큼 조용했다가 다시 나는 소리라야 새 소란이다 (초). */
+const QUIET = 8;
+/** 난이도마다: 장부를 없애기까지의 소란, 찢어 흘려보내는 시간, 달아날 마음을 먹는 정도, 많아야 달아나는 수. */
+const DEAL = { easy: { burn: 5, rip: 60, run: 0.15, runs: 1 }, normal: { burn: 4, rip: 45, run: 0.3, runs: 1 }, hard: { burn: 2, rip: 34, run: 0.45, runs: 2 } };
+const floorOf = (a: { y: number }): string => `${Math.max(1, Math.round(a.y / 3) + 1)}층`;
+
 /** 큰 소리가 났다: 저마다 할 일을 고른다. 참이면 늘 하던 경계 대신 그 일을 한다. */
 export function rouse(w: World, a: Actor, p: V3, radius: number): boolean {
-  const D = w.deal, b = a.brain!; if (!D || b.job || radius < 14) return false; if (w.t - D.loudT > 0.6) { D.loud++; D.loudT = w.t; }
-  const near = dist3(a, p) < 5, go = (k: Job["k"], to: V3, t: number) => { b.job = { k, to, t, stage: 0, wait: k === "burn" ? w.rng.range(10, 24) : w.rng.range(0.3, 1.5) }; b.goal = null; b.post = false; w.say(a, k === "run" ? "flee" : k === "burn" ? "burn" : "gather", true); return true; };
+  const D = w.deal, b = a.brain!, T = DEAL[w.level]; if (!D || radius < 14) return false; if (w.t - D.loudT > QUIET) D.loud++; D.loudT = w.t; if (b.job) return false;
+  const near = dist3(a, p) < 5, go = (k: Job["k"], to: V3, t: number) => { b.job = { k, to, t, stage: 0, wait: k === "burn" ? w.rng.range(8, 16) : w.rng.range(0.3, 1.5) }; b.goal = null; b.post = false; w.say(a, k === "run" ? "flee" : k === "burn" ? "burn" : "gather", true); return true; };
   if (near) return false; rise(a); b.habit = undefined;
-  if (D.loud > 2 && keeper(w, a)) { const q = D.proofs.find((o) => o.k === "ledger")!; return go("burn", v3(q.x, a.y, q.z), 40); }
-  if (b.nerve < 0.5 && D.loud > 1 && w.rng.chance(0.4)) { const l = [...EXITS].sort((x, y) => away(w, y) - away(w, x)); return go("run", l[0], 60); }
+  const cops = w.cops(), close = cops.some((c) => Math.abs(c.y - a.y) < 1.5);
+  // 장부: 소란이 거듭되거나, 한 번 벌어진 뒤 경찰이 그 층까지 왔을 때
+  if (w.t > 45 && keeper(w, a) && (D.loud >= T.burn || (D.loud >= T.burn - 1 && close && cops.length > 0))) { const q = D.proofs.find((o) => o.k === "ledger")!; return go("burn", v3(q.x, a.y, q.z), 40); }
+  // 달아나기: 사람마다 한 번만 마음을 정한다. 동료를 잃었거나 경찰이 코앞일 때, 배짱이 없는 이만
+  if (b.bolt === undefined && w.t > 60 && b.nerve < 0.5 && (w.actors.some((o) => o !== a && o.side === "sus" && !w.able(o)) || cops.some((c) => dist3(c, a) < 9))) b.bolt = D.runs < T.runs && w.rng.chance(T.run);
+  if (b.bolt && D.runs < T.runs) { D.runs++; const l = [...EXITS].sort((x, y) => away(w, y) - away(w, x)); w.ev.push({ t: "ui", k: "note", text: `${floorOf(a)}에서 용의자 한 명이 빠져나가려 한다` }); return go("run", l[0], 60); }
   if (w.rng.chance(0.35)) { const l = w.actors.filter((o) => o !== a && o.brain && w.able(o) && !o.brain.job && w.roomOf(o) !== w.roomOf(a) && Math.abs(o.y - a.y) < 1); if (l.length) { const o = w.rng.pick(l), i = w.nav.near(o.brain!.home.x, o.brain!.home.y, o.brain!.home.z, 3); if (i >= 0) return go("join", v3(w.nav.x[i], w.nav.y[i], w.nav.z[i]), 16); } }
   return false;
 }
@@ -71,9 +81,10 @@ export function stepJob(w: World, a: Actor): boolean {
   if (j.k === "join") { if (w.go(a, j.to, 3, 0.7)) quit(); return true; }
   if (j.k === "run") { if (!w.go(a, j.to, 3.7, 0.9)) return true; D.gone++; a.gone = true; a.safe = true; a.x = a.px = -400; a.vx = a.vz = 0; w.ev.push({ t: "ui", k: "note", text: "용의자 한 명이 달아났다" }); return true; }
   if (!L || (L.state !== "there" && L.by !== a.id) || L.state === "got") return quit();
-  if (j.stage === 0) { if (dist2(a, L) < 1.7 && Math.abs(a.y - L.y) < 1.2) { L.state = "held"; L.by = a.id; j.stage = 1; j.t = 40; const g = GUESTS.filter((q) => D.keys.has(q.door)).sort((p, q) => dist2(a, { x: p.x, z: 6 + p.out * 3 }) + Math.abs(p.y - a.y) * 4 - dist2(a, { x: q.x, z: 6 + q.out * 3 }) - Math.abs(q.y - a.y) * 4)[0], [x, z] = g.at(0.95, 1.3); j.to = v3(x, g.y, z); a.nav.fail = false; } else w.go(a, j.to, 3, 0.3); return true; }
-  if (j.stage === 1) { if (w.go(a, j.to, 2.8, 0.35)) { j.stage = 2; j.t = 24; w.ev.push({ t: "ui", k: "flush" }); } if (a.nav.fail) { j.t = 24; j.stage = 2; } return true; }
-  w.halt(a); if (j.t < 0.6) { L.state = "lost"; w.ev.push({ t: "ui", k: "note", text: "장부가 찢겨 물에 쓸려 갔다" }); quit(); } return true;
+  if (j.stage === 0) { if (dist2(a, L) < 1.7 && Math.abs(a.y - L.y) < 1.2) { L.state = "held"; L.by = a.id; j.stage = 1; w.ev.push({ t: "ui", k: "note", text: `${floorOf(a)}에서 장부를 없애려 한다! 물소리를 따라가 막아라` }); j.t = 40; const g = GUESTS.filter((q) => D.keys.has(q.door)).sort((p, q) => dist2(a, { x: p.x, z: 6 + p.out * 3 }) + Math.abs(p.y - a.y) * 4 - dist2(a, { x: q.x, z: 6 + q.out * 3 }) - Math.abs(q.y - a.y) * 4)[0], [x, z] = g.at(0.95, 1.3); j.to = v3(x, g.y, z); a.nav.fail = false; } else w.go(a, j.to, 3, 0.3); return true; }
+  if (j.stage === 1) { if (w.go(a, j.to, 2.8, 0.35)) { j.stage = 2; j.t = DEAL[w.level].rip; w.ev.push({ t: "ui", k: "flush", p: v3(a.x, a.y + 0.6, a.z) }); } if (a.nav.fail) { j.t = DEAL[w.level].rip; j.stage = 2; } return true; }
+  w.halt(a); if (Math.floor((j.t + DT) / 7) !== Math.floor(j.t / 7)) w.ev.push({ t: "ui", k: "flush", p: v3(a.x, a.y + 0.6, a.z) }); // 물소리가 되풀이해 들린다: 따라가면 막을 수 있다
+  if (j.t < 0.6) { L.state = "lost"; w.ev.push({ t: "ui", k: "note", text: "장부가 찢겨 물에 쓸려 갔다" }); quit(); } return true;
 }
 function dropLedger(w: World, a: Actor): void { const L = w.deal!.proofs.find((q) => q.by === a.id && q.state === "held"); if (!L) return; L.state = "there"; L.by = -1; const g = w.sp.ground(a.x, a.y + 0.2, a.z, 0.1); L.x = a.x; L.z = a.z; L.y = g > -5 ? g : a.y; L.room = w.roomOf(a); }
 /** 장부를 쥔 이가 잡히거나 쓰러지면 그 자리에 떨어진다. */
