@@ -19,7 +19,7 @@ export const LINES = {
   ffZap: ["왜… 왜 나한테 쏴…", "제정신이야? 나한테 전기를 쏴?"],
   muzzle: ["총구 치워!", "나한테 겨누지 마!", "총구 내려. 사람 있다."],
   refuse: ["당신 명령은 더 못 듣겠다.", "먼저 그 총부터 내려놔.", "싫다. 우리까지 쏠 셈인가."],
-  flee: ["튀어!", "뒤로 빠져!", "난 간다!", "여긴 글렀어!", "나 먼저 간다!"],
+  flee: ["뒤로 빠져!", "여긴 글렀어!"],
   fake: ["속았지!", "이대로는 못 가!"],
   pain: ["윽!", "맞았어!", "크윽…", "아악, 젠장!", "으윽, 맞았다!", "아, 피…"],
   scream: ["으아아악!", "아아악! 맞았어!", "아악! 살려 줘!", "으악! 다리가… 아악!"],
@@ -75,7 +75,6 @@ export const LINES = {
   ajar: ["문이 열려 있다. 아직 안 본 방이다.", "저기 문 열려 있다."],
   rope: ["줄 건다. 내려간다.", "레펠 준비한다."],
   hang: ["창 옆이다. 신호만 줘.", "매달려서 대기 중."],
-  breath: ["…", "흡…", "…제발 가라."],
   ambush: ["죽어!", "여기다!", "뒤가 비었네!"],
   block: ["문 막아!", "아무도 못 들어오게 해!"],
   trap: ["잠깐, 문에 줄이 걸려 있다.", "함정이다. 문 열지 마.", "여기 뭔가 걸려 있다."],
@@ -89,7 +88,6 @@ export const LINES = {
   nice: ["잘 쐈다.", "깔끔했다.", "좋은 판단이다."],
   freed: ["인질 풀려났다!", "인질 빠졌다! 데리고 나가!"],
   gives: ["항복한다! 쏘지 마!", "손 들었다. 내가 본다."],
-  runs: ["도망친다! 놓치지 마!", "한 놈 뛴다!"],
   ack: ["알았다, 상황실.", "수신했다."],
   proof: ["증거 챙겼다.", "이건 가져간다."],
   mateDown: ["당했어! 한 명 당했다고!", "야! 일어나! 야!", "너희 다 죽었어!"],
@@ -148,7 +146,6 @@ export const RADIO = {
   proof: ["증거 하나 확인. 남은 것도 찾아라."],
   proofs: ["증거를 모두 확인했다. 이제 사람만 남았다."],
   burning: ["장부를 없애려는 움직임이 있다. 서둘러라."],
-  runner: ["달아나는 놈이 있다. 출구를 막아라."],
   check: ["상황실이다. 말이 없는데, 괜찮은가.", "상황실이다. 상태를 알려라."],
   long: ["시간이 꽤 지났다. 남은 방을 차분히 확인해라."],
   clear: ["전 구역 확보, 확인했다. 수고했다. 현장은 외곽조가 넘겨받는다."],
@@ -169,7 +166,7 @@ export const RADIO = {
 export type Call = keyof typeof RADIO;
 export type Line = keyof typeof LINES;
 /** 팀원의 말이 급한 정도. 3은 남의 말을 끊고, 1과 2는 차례를 기다리고, 0은 바쁘면 하지 않는다. */
-export const RANK: Partial<Record<Line, number>> = { ffHit: 3, ffStop: 3, ffCiv: 3, ffZap: 3, muzzle: 2, refuse: 3, zapped: 3, contact: 3, blast: 3, aside: 3, pick: 2, pry: 2, slug: 3, charge: 2, bang: 3, gas: 3, noShot: 3, shout: 3, ram: 2, locked: 2, reload: 2, cover: 2, down: 2, enter: 2, ready: 2, rope: 2, hang: 2, clear: 2, notClear: 3, standoff: 3, clearAll: 2, cant: 2, cuffed: 1, secured: 1, bind: 1, care: 1, mend: 1, open: 1, stack: 1, yes: 1, snipe: 1, follow: 0, wait: 0, unseen: 0, ajar: 0, manDown: 3, freed: 2, gives: 2, runs: 2, dark: 1, hurtYou: 1, ack: 1, proof: 1, quiet: 0, nice: 0 };
+export const RANK: Partial<Record<Line, number>> = { ffHit: 3, ffStop: 3, ffCiv: 3, ffZap: 3, muzzle: 2, refuse: 3, zapped: 3, contact: 3, blast: 3, aside: 3, pick: 2, pry: 2, slug: 3, charge: 2, bang: 3, gas: 3, noShot: 3, shout: 3, ram: 2, locked: 2, reload: 2, cover: 2, down: 2, enter: 2, ready: 2, rope: 2, hang: 2, clear: 2, notClear: 3, standoff: 3, clearAll: 2, cant: 2, cuffed: 1, secured: 1, bind: 1, care: 1, mend: 1, open: 1, stack: 1, yes: 1, snipe: 1, follow: 0, wait: 0, unseen: 0, ajar: 0, manDown: 3, freed: 2, gives: 2, dark: 1, hurtYou: 1, ack: 1, proof: 1, quiet: 0, nice: 0 };
 /** 한마디에 걸리는 시간(초). */
 export const span = (text: string) => 0.3 + text.length * 0.085;
 /** 녹음까지 헤아린 길이. c는 갈래.번호 */

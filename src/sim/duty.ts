@@ -49,7 +49,7 @@ export function emerge(w: World, a: Actor, found: boolean): void {
   if (found && w.rng.chance(0.72 - b.nerve * 0.45)) { w.yieldTo(a); b.fakeT = w.rng.range(4, 8); return; } b.mode = "fight"; b.seen = false; b.notice = 1; b.react = found ? w.rng.range(0.25, 0.5) : 0.12; b.shotAt = -9; if (me) { b.last = v3(me.x, me.y, me.z); b.lastT = w.t; a.yaw = yawTo(a.x, a.z, me.x, me.z); } w.say(a, "ambush", true);
 }
 export function stepNest(w: World, a: Actor): void {
-  const n = a.nest!; n.t += DT; a.vx = a.vz = 0; const l = w.cops().filter((c) => dist2(c, a) < 4 && Math.abs(c.y - a.y) < 1); if (w.rng.chance(DT * 0.05) && l.length) w.say(a, "breath");
+  const n = a.nest!; n.t += DT; a.vx = a.vz = 0; const l = w.cops().filter((c) => dist2(c, a) < 4 && Math.abs(c.y - a.y) < 1); if (w.rng.chance(DT * 0.05) && l.length) w.ev.push({ t: "breath", id: a.id, p: w.eye(a) });
   if (a.stun > 0 || a.gas > 0.35 || a.hit > 0.5) return emerge(w, a, true); const b = a.brain; if (!b || !w.gunOf(a)) return; b.wait = l.length && l.every((c) => !w.inFov(c, a.x, a.z, 1.1)) ? b.wait + DT : 0; if (n.t > 3 && b.wait > 0.7 && b.nerve > 0.35) { b.wait = 0; emerge(w, a, false); } else if (n.t > 90 && !l.length) { emerge(w, a, false); b.mode = "alert"; }
 }
 /** 숨을 만한 가구를 뒤져 본다. */
@@ -59,7 +59,7 @@ export function hollowNear(w: World): number { const m = w.me, f = fwd(m.yaw); l
 // ---- 팀원의 일
 const at = (d: Door, side: number, off: number, lat = 0): V3 => (d.def.axis === "x" ? v3(d.def.x + lat, d.def.y, d.def.z + side * off) : v3(d.def.x - side * off, d.def.y, d.def.z + lat));
 export function stepChore(w: World, a: Actor, o: Chore, busy: boolean): void {
-  const done = (say?: string, k?: Line) => { if (say) tell(w, a, say, k); a.order = o.back; a.tool = ""; }, d = o.door >= 0 ? w.sp.doors[o.door] : null; o.t += DT; if (o.t > 45 || (a.nav.fail && o.t > 4)) { a.nav.fail = false; w.say(a, "cant", true); return done(); } if (busy) return;
+  const done = (say?: string, k?: Line) => { if (say && k) tell(w, a, say, k); a.order = o.back; a.tool = ""; }, d = o.door >= 0 ? w.sp.doors[o.door] : null; o.t += DT; if (o.t > 45 || (a.nav.fail && o.t > 4)) { a.nav.fail = false; w.say(a, "cant", true); return done(); } if (busy) return;
   if (d && o.what !== "search" && o.what !== "bang") {
     const side = w.sp.side(d, a.x, a.z), p = at(d, side, 0.62, o.what === "peek" ? 0.1 : 0.22); if (o.work <= 0 && !w.go(a, p, 2.9, 0.3)) return; w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, d.def.x, d.def.z), DT * 7); a.crouch = damp(a.crouch, 1, 6, DT); a.pitch = damp(a.pitch, -0.5, 5, DT); a.aiming = false; o.work += DT;
     if (o.what === "peek") { if (o.work < 2.6) return; const s = scan(w, d, side), n = w.roomName(beyond(w, d, side), d.def.y); return done(...((d.trap?.known ? [`${n}: 문에 함정이 있다. 열지 마.`, "peekTrap"] : s.armed ? [`${n}: 무장한 놈 ${s.armed}명${s.civ ? `, 민간인 ${s.civ}명` : ""}.`, "peekArmed"] : s.sus ? [`${n}: 수상한 놈 ${s.sus}명. 무기는 안 보인다.`, "peekSus"] : s.civ ? [`${n}: 민간인으로 보이는 사람 ${s.civ}명.`, "peekCiv"] : [`${n}: 보이는 데는 비었다. 구석은 모른다.`, "peekNone"]) as [string, Line])); }
@@ -74,4 +74,4 @@ export function stepChore(w: World, a: Actor, o: Chore, busy: boolean): void {
   const eye = w.eye(a); if (s.prop !== undefined && dist2(a, s) < 1.3 && rummage(w, s.prop)) o.p = s; w.clues.forEach((c, i) => { if (!c.read && c.room === o.room && dist3(a, c) < 2.3 && !w.sp.walled(eye, v3(c.x, c.y + 0.15, c.z))) { readClue(w, i); o.p = s; } }); w.deal?.proofs.forEach((p, i) => { if (p.state === "there" && dist3(a, p) < 2.3 && !w.sp.walled(eye, v3(p.x, p.y + 0.25, p.z))) { takeProof(w, i); o.p = s; } });
 }
 function nestAt(w: World, i: number, y: number): V3 | null { const q = w.map.def.props[i], f = fwd([Math.PI, -Math.PI / 2, 0, Math.PI / 2][q.turn ?? 0]), n = w.nav.near(q.x + f.x * 0.75, y, q.z + f.z * 0.75, 8); return n < 0 ? null : v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]); }
-function tell(w: World, a: Actor, text: string, k?: Line): void { a.talkT = w.t; w.ev.push({ t: "say", id: a.id, text, loud: true, ...(k ? { c: `${k}.0` } : {}) }); }
+function tell(w: World, a: Actor, text: string, k: Line): void { a.talkT = w.t; w.ev.push({ t: "say", id: a.id, text, loud: true, c: `${k}.0` }); }
