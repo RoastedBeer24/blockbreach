@@ -28,7 +28,7 @@ npm run play -- 10 1   # 봇이 임무를 끝까지 해 본다 (판 수, 첫 씨
 npx tsx tools/raid.ts 10 1 front  # 모텔을 하는 봇 (판 수, 첫 씨앗, front 또는 roof). 둘 다 앞에 LEVEL=easy|normal|hard를 붙일 수 있다
 npm run sound          # 소리의 크기를 잰다. 소리를 고친 뒤 -- fit을 붙이면 곱할 값(MIX)을 셈해 준다
 npm run e2e            # 빌드한 게임을 진짜로 눌러 본다. 소리 크기의 차례와 아래의 stress도 본다
-npm run lan            # 두 창을 진짜로 이어 함께하기를 눌러 본다 (빌드한 뒤, 1분)
+npm run lan            # 두 창을 진짜로 이어 함께하기를 눌러 본다 (빌드한 뒤, 1분). 앞에 REAL=1을 붙이면 흉내 대신 진짜 중계 서버로 잇는다
 node tools/photos.mjs  # 브리핑의 현장 사진과 얼굴을 다시 찍는다 (빌드한 뒤. 맵이나 사람 모델을 크게 고쳤을 때)
 npm run pages          # 빌드한 게임을 GitHub Pages에 올린다 (누구나 볼 수 있다. 사용자가 시킨 일을 마치고 시험을 통과하면 여기에 올린다. 아티팩트에는 더 올리지 않는다). 설치 정보(tools/app/)는 여기서 붙는다. 올리지 않고 만들어만 보려면 bash tools/pages.sh 폴더
 npx tsx tools/overlap.ts   # 놓인 소품끼리 파고든 곳. 소품을 옮기면 본다
@@ -45,7 +45,7 @@ src/sim/    규칙 (화면, 시계, Math.random 없음). world.ts 한 틱과 사
 src/maps/   맵. house.ts 2층 주택, motel.ts 3층 모텔과 옥상, hq.ts 본부, missions.ts 임무의 글과 시작 자리, solid.ts 덩어리에서 방을 파내 면과 충돌을 함께 뽑는다
 src/art/    모델(model/*.ts → .bbmodel, .gltf. people.ts 사람, home.ts 가구, small.ts 작은 소품, city.ts 문과 차, stuff.ts 칠, drinks.ts 마실 것, motel.ts 모텔의 소품, clues.ts 단서), 총 guns.ts와 arsenal.ts, 장비와 손 gear.ts, 진입 도구 entry.ts, 총의 도구 gunkit.ts, 게임이 읽는 .pack은 pack.ts, 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
 src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, fx.ts 탄피와 파편과 연기, pose.ts 사람의 동작, view.ts 1인칭 손과 총, rig.ts 쥐는 자리와 재장전, grasp.ts 손가락 셈, night.ts 투시경, wet.ts 흘린 물, wear.ts 입은 방어구와 주머니, plate.ts 방패, rope.ts 레펠 줄, gas.ts 가스, hands.ts 손가락, canteen.ts 정수기와 자판기, fit.ts 부품을 단 총의 자리들, bottle.ts 페트병, lightmap.ts 구운 빛의 자리표, pace.ts 자동 화질, grade.ts 화질의 단계와 항목, shade.ts 손전등 그림자, bench.ts 장비 창의 3D 작업대
-src/net/    함께하기. wire.ts 통로와 초대 코드, codec.ts 세계를 글로, host.ts 방장, guest.ts 손님
+src/net/    함께하기. meet.ts 네 자리 코드(PeerJS), wire.ts 통로와 긴 코드, codec.ts 세계를 글로, host.ts 방장, guest.ts 손님
 src/ui/     화면 정보 hud.ts, 창 screens.ts, 장비 창 armory.ts, 소리 sound.ts, 설정 settings.ts, 조작 키 keys.ts, 함께하기 창 party.ts, 앱 설치와 새 판 app.ts
 ```
 

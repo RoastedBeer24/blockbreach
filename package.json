@@ -19,6 +19,7 @@
     "pages": "bash tools/pages.sh"
   },
   "dependencies": {
+    "peerjs": "^1.5.5",
     "pixelfx": "github:patch-gg/pixelfx#5294518",
     "three": "^0.171.0"
   },

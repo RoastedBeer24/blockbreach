@@ -54,7 +54,7 @@ function gauge(): void { auto.rung = settings.rung = rate(stage.measure(w) * 1.5
 
 app.on(() => { if (screens.open === "title") screens.title(); }); startApp();
 /** 함께하기. 방장이면 세계를 돌려 알리고, 손님이면 받아 그린다. */
-const party = new Party(screens, { start: (s) => void start(s.id, s.from, s), hq: () => void start("hq"), note: (t) => hud.note(t, 3) }); screens.party = party;
+const party = new Party(screens, { start: (s) => void start(s.id, s.from, s), hq: () => void start("hq"), note: (t) => hud.note(t, 3), ring: () => snd.small("ding"), away: () => !!w?.mission || busy }); screens.party = party;
 /** 이어지는 동안에 새로 시작하라는 말이 오면 마친 뒤에 한다. */ let queued: (() => void) | null = null;
 async function start(id: string, from: "front" | "roof" = "front", sent?: Start): Promise<void> {
   if (busy && started) { queued = () => void start(id, from, sent); return; }
@@ -234,12 +234,14 @@ function up(code: string): void {
 const putDown = () => { if (lay(w)) snd.small("swap", { gain: 0.6 }); };
 function use(i: number): void { const u = w.map.def.uses[i]; const win = (f: () => void) => { letGo(); f(); if (document.pointerLockElement) document.exitPointerLock(); }; if (u.k === "brief") win(() => screens.brief()); else if (u.k === "gear") win(() => screens.gear(() => resume())); else if (u.k === "sit") w.sit(i); else if (u.k === "bin") bin(i); else if (u.k === "ammo") { w.equip(w.kit); snd.small("mag"); hud.note("탄약과 투척물을 채웠다"); } else if (u.k === "vend") { if (keepIt()) return; stage.near = true; slide = { x: 0, y: 0 }; } else if (u.k === "cold" || u.k === "hot") { const c = stage.canteen; if (keepIt()) return; if (c?.stage === 3) reach("cup", () => c.take()); else if (c && !c.stage) { c.pour(u.k === "hot"); doing("door", 0.6); } } else if (u.k === "book") { doing("door", 0.6); if (readBook(w)) { snd.small("page"); hud.map = true; } } else if (u.k === "power") { w.setPower(!w.power); } else if (u.k === "light") { w.dark = !w.dark; snd.small("click", { p: u }); } else if (u.k === "van") { if (!w.mission) win(() => screens.brief()); else if (w.phase === "clear") finish(); else hud.note("아직 임무가 끝나지 않았다"); } }
 function finish(): void { if (endT) return; endT = 1; letGo(); screens.result(w); if (document.pointerLockElement) document.exitPointerLock(); }
+/** 글을 쓰는 칸에서는 브라우저의 단축키(붙여넣기, 지우기)와 오른쪽 메뉴를 막지 않는다. */
+const writing = (t: EventTarget | null): boolean => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
 addEventListener("keydown", (e) => {
-  const f = e.target instanceof HTMLInputElement; if (!f && (/^(Tab|Space|Slash|Quote|Backquote|F[136789]|F10|Alt.*|Backspace)$/.test(e.code) || ((e.ctrlKey || e.metaKey) && !/^(KeyR|KeyC|F5|F12)$/.test(e.code)))) e.preventDefault();
+  const f = writing(e.target); if (!f && (/^(Tab|Space|Slash|Quote|Backquote|F[136789]|F10|Alt.*|Backspace)$/.test(e.code) || ((e.ctrlKey || e.metaKey) && !/^(KeyR|KeyC|F5|F12)$/.test(e.code)))) e.preventDefault();
   if (e.code === "F5" && !!w && playing()) e.preventDefault(); if (e.code === "Escape" && screens.escape()) return; if (!playing() || e.repeat) return; const c = home(e.code); if (!c) return; if (c !== e.code) e.preventDefault(); keys.add(c); down(c);
 });
 addEventListener("keyup", (e) => { const c = home(e.code); keys.delete(c); if (w && playing()) up(c); }); addEventListener("blur", () => { if (w && playing() && !TEST) { letGo(); if (free) screens.pause(w.mission); } });
-addEventListener("contextmenu", (e) => e.preventDefault()); addEventListener("resize", () => stage.resize());
+addEventListener("contextmenu", (e) => { if (!writing(e.target)) e.preventDefault(); }); addEventListener("resize", () => stage.resize());
 addEventListener("mousedown", (e) => { if (!playing()) return; if (e.button > 2) { e.preventDefault(); const c = home(`Mouse${e.button}`); if (!c.startsWith("Mouse")) (keys.add(c), down(c)); return; } if (e.button === 1) { e.preventDefault(); down("KeyT"); } if (e.button === 0) { if (vending("Mouse0")) return; if (carry) return sip(); if (slot === 3) throwBang(); else inp.fire = true; } if (e.button === 2) inp.ads = settings.adsHold ? true : !inp.ads; });
 addEventListener("mouseup", (e) => { if (e.button > 2) { const c = home(`Mouse${e.button}`); keys.delete(c); if (w && playing()) up(c); return; } if (e.button === 0) inp.fire = false; if (e.button === 2 && settings.adsHold) inp.ads = false; if (e.button === 1 && w && playing()) up("KeyT"); }); addEventListener("wheel", (e) => { const q = hud.wheel; if (q?.tabs) { if (Math.abs(e.deltaY) > 3) { q.tab = ((q.tab ?? 0) + (e.deltaY > 0 ? 1 : q.tabs.length - 1)) % q.tabs.length; q.items = q.tabs[q.tab].items; q.x = q.y = 0; q.pick = -1; snd.small("ui"); } return; } if (playing() && Math.abs(e.deltaY) > 3) { if (!tied()) swapTo((slot + (e.deltaY > 0 ? 1 : 4)) % 5); } }, { passive: true });
 addEventListener("mousemove", (e) => {
