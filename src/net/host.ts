@@ -5,6 +5,7 @@ import { readClue } from "../sim/clues";
 import { readBook, takeProof } from "../sim/deal";
 import { lay, lift } from "../sim/haul";
 import { command, type Cmd } from "../sim/squad";
+import { zapAgain } from "../sim/shock";
 import { blow, force, plant, takeBot, throwBot } from "../sim/tools";
 import type { Level } from "../sim/habits";
 import type { Actor, Ev, World } from "../sim/world";
@@ -19,7 +20,7 @@ type A = unknown[]; const n = (v: unknown) => (typeof v === "number" && Number.i
 const DO: Record<string, (w: World, a: Actor, q: A) => void> = {
   door: (w, a, [i, how]) => void w.openDoor(w.sp.doors[n(i)], a, how as "open"), push: (w, a, [i, s]) => { const d = w.sp.doors[n(i)]; d.to = Math.sign(n(s)); d.speed = 1.7; w.noise({ x: d.def.x, y: d.def.y + 1, z: d.def.z }, 2.4, a); },
   shoot: (w, a, [d, o]) => { const g = w.gunOf(a); if (!g) return; g.load++; w.shoot(a, p3(d), p3(o)); }, blow: (w, a, [k, yaw, pitch]) => { a.yaw = n(yaw); a.pitch = n(pitch); w.land(a, k as "butt"); },
-  glass: (w, a, [i, p, d, h]) => w.hitGlass(n(i), p3(p), p3(d), n(h), a), noise: (w, a, [p, r]) => w.noise(p3(p), Math.min(60, n(r)), a), stun: (w, _a, [i, s]) => { const b = w.actors[n(i)]; if (b) w.stun(b, Math.min(8, n(s))); }, say: (w, a, [k]) => w.say(a, k as "yes", true),
+  glass: (w, a, [i, p, d, h]) => w.hitGlass(n(i), p3(p), p3(d), n(h), a), noise: (w, a, [p, r]) => w.noise(p3(p), Math.min(60, n(r)), a), stun: (w, _a, [i, s]) => { const b = w.actors[n(i)]; if (b) w.stun(b, Math.min(8, n(s))); }, zap: (w, a, [i]) => { const b = w.actors[n(i)]; if (b) zapAgain(w, a, b); }, say: (w, a, [k]) => w.say(a, k as "yes", true),
   cuff: (w, a, [i]) => { const b = w.actors[n(i)]; if (b && w.canCuff(b)) w.cuff(b, a); }, shout: (w, a) => void w.shout(a), power: (w, _a, [on]) => w.setPower(!!on), bandage: (w) => w.bandage(),
   toss: (w, a, [d, s, k]) => { const t = k as "bang"; if (!(w.left[t] > 0)) return; w.left[t]--; w.toss(a, p3(d), Math.min(12, n(s)), t); }, command: (w, _a, [c, pick]) => { w.squad.pick = n(pick); command(w, c as Cmd); },
   force: (w, a, [i, how]) => void force(w, w.sp.doors[n(i)], a, how as "pick"), plant: (w, a, [i]) => void plant(w, w.sp.doors[n(i)], a), detonate: (w, a, [i]) => { const c = w.charges.find((q) => q.door === n(i) && q.by === a.id); if (c) blow(w, c); }, robot: (w, a, [d, s]) => throwBot(w, a, p3(d), Math.min(9, n(s))), takeBot: (w) => takeBot(w),

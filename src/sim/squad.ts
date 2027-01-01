@@ -4,6 +4,7 @@ import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from
 import type { Door } from "./space";
 import { blow, force, NEEDS, plant, risk, standoff, workAt, WORK, type Force } from "./tools";
 import { disarm, spot, stepChore, type Chore, type Task } from "./duty";
+import { refused, type Cry } from "./friend";
 import { sendDrop, walkDrop, type Drop } from "./rope";
 import { DT, type Actor, type World } from "./world";
 
@@ -11,16 +12,17 @@ export type Method = "open" | "ram" | "bang" | "cs" | Force;
 export type Order =
   | { k: "follow" } | { k: "idle"; yaw: number } | { k: "hold"; p: V3; yaw: number; /** 이 자리를 겨눈 채 지킨다 */ mark?: V3 } | { k: "stack"; p: V3; yaw: number; g: Breach } | { k: "enter"; pts: V3[]; i: number; yaw: number; wait: number; g: Breach; t: number } | { k: "cuff"; id: number; back: Order; t: number } | { k: "snipe"; id: number; back: Order; t: number; w: number; p: V3 | null } | { k: "mend"; back: Order; t: number } | { k: "rope"; g: Drop; lat: number } | Chore;
 export interface Breach { door: Door; side: number; ids: number[]; how: Method; hold: boolean; stage: "stack" | "ready" | "act" | "bang" | "gas" | "enter" | "done"; t: number; room: number; tries: number; /** 함정을 살핀 횟수, 푸는 시간 */ looked?: number; fix?: number; /** 문을 맡은 사람, 물러설 자리, 폭약을 붙였는가 */ worker?: number; back?: V3; set?: boolean; warn?: number; /** 안 보이는 데를 확인하러 간 횟수 */ sweeps?: number }
-export interface Squad { /** 누가 마지막으로 외친 때 */ cryT?: number; /** 스스로 할 일을 살피는 때와, 명령을 받고 잠시 미루는 때 */ tendT: number; restT: number; /** 우리가 들어가 본 방 */ seen: Set<number>; /** 적이 버티고 있어 아직 확보하지 못한 방 */ hot: Set<number>; /** 아직이라고 알려 준 문 */ told: Set<number>; pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number; /** 비켜 앉을 자리와 고른 때 */ cov?: V3 | null; covT?: number; /** 대신 지켜볼 쪽 */ watch?: number; watchT?: number; /** 옆으로 비켜 사선을 여는 때 */ slipT?: number; /** 맡은 문이나 모퉁이 */ sector?: number; secT?: number }> }
+export interface Squad { /** 누가 마지막으로 외친 때 */ cryT?: number; /** 스스로 할 일을 살피는 때와, 명령을 받고 잠시 미루는 때 */ tendT: number; restT: number; /** 우리가 들어가 본 방 */ seen: Set<number>; /** 적이 버티고 있어 아직 확보하지 못한 방 */ hot: Set<number>; /** 아직이라고 알려 준 문 */ told: Set<number>; pick: 0 | 1 | 2 | number; groups: Breach[]; mem: Map<number, { target: number; react: number; shout: number; burst: number; next: number; think: number; quiet: number; /** 비켜 앉을 자리와 고른 때 */ cov?: V3 | null; covT?: number; /** 대신 지켜볼 쪽 */ watch?: number; watchT?: number; /** 옆으로 비켜 사선을 여는 때 */ slipT?: number; /** 맡은 문이나 모퉁이 */ sector?: number; secT?: number }>; /** 오인사격 뒤에 총을 내리는 때와 쏜 사람 */ cease: number; at: number; /** 사람마다 잘못 쏜 수 */ strikes: Map<number, number>; /** 총구가 동료를 향한 시간 */ muzzle: Map<number, number>; /** 미뤄 둔 말 */ cries: Cry[]; look?: number }
 export type Cmd = { k: "follow" } | { k: "move"; p: V3; yaw: number } | { k: "door"; door: number; how: Method; hold: boolean } | { k: "stack"; door: number } | { k: "cuff"; id: number } | { k: "snipe"; id: number } | { k: "go" } | { k: "wait" } | { k: "rope"; anchor: number; hole: number; how: Drop["how"] } | { k: "task"; what: Task; door?: number; room?: number; p?: V3 } | { k: "cover"; p: V3 };
 
-export const makeSquad = (w: World): Squad => { for (const a of w.actors) if (a.side === "cop" && !a.man) a.order = { k: "follow" }; return { pick: 0, groups: [], mem: new Map(), tendT: 0, restT: 0, seen: new Set(), hot: new Set(), told: new Set() }; };
+export const makeSquad = (w: World): Squad => { for (const a of w.actors) if (a.side === "cop" && !a.man) a.order = { k: "follow" }; return { pick: 0, groups: [], mem: new Map(), tendT: 0, restT: 0, seen: new Set(), hot: new Set(), told: new Set(), cease: -9, at: -1, strikes: new Map(), muzzle: new Map(), cries: [] }; };
 /** 지금 고른 팀원. pick: 0 전체, 1 A조, 2 B조, 10+번호는 한 명. */
 export const picked = (w: World): Actor[] => w.actors.filter((a) => a.side === "cop" && !a.man && a.hp > 0 && (w.squad.pick === 0 || a.team === w.squad.pick || w.squad.pick === 10 + a.id) && !a.rope);
 const leave = (w: World, l: Actor[]) => { for (const g of w.drops) g.ids = g.ids.filter((i) => !l.some((a) => a.id === i)); for (const g of w.squad.groups) g.ids = g.ids.filter((i) => !l.some((a) => a.id === i)); w.squad.groups = w.squad.groups.filter((g) => g.ids.length); };
 
 export function command(w: World, c: Cmd): boolean {
   if (w.link) { w.link("command", [c, w.squad.pick]); return c.k === "go" ? w.squad.groups.some((q) => q.hold) || w.drops.some((q) => q.hold) : picked(w).length > 0; }
+  if (refused(w, w.me.id)) { const a = picked(w)[0]; if (a && w.t - a.talkT > 1.5) w.say(a, "refuse", true); return false; }
   if (w.crew) for (const a of picked(w)) a.boss = w.me.id;
   if (c.k === "go") { const g = w.squad.groups.filter((q) => q.stage === "ready" || (q.stage === "stack" && q.hold)), r = w.drops.filter((q) => q.hold); if (!g.length && !r.length) return false; /* 아직 내려가는 조는 자리에 닿는 대로 들어간다 */ for (const q of [...g, ...r]) q.hold = false; w.say(w.actors[(g[0] ?? r[0]).ids[0]], "enter", true); return true; }
   const l = picked(w); if (!l.length) return false;
@@ -196,6 +198,7 @@ export function stepOfficer(w: World, a: Actor): void {
     for (const b of w.actors) { if (b.side !== "sus" || b.hp <= 0 || b.safe || b.pose !== "stand" || !w.gunOf(b)) continue; if (afar(w, a, b)) continue; const d = dist3(a, b) - (b.grab >= 0 ? -6 : w.t - b.threat < 1 ? 4 : 0) + (w.actors.some((o) => o !== a && o.side === "cop" && o.hp > 0 && w.squad.mem.get(o.id)?.target === b.id) ? 3.5 : 0); /* 적이 여럿이면 나눠 맡는다 */ if (d < bs && w.sees(a, b, 1.5, 18)) (bs = d), (best = b); }
     if (best) { if (m.target !== best.id) { m.react = w.rng.range(0.36, 0.6); if (m.target < 0) w.say(a, "contact"); m.target = best.id; } m.quiet = 0; } else if (m.target >= 0 && (m.quiet += 0.1) > 0.8) { const t = w.actors[m.target]; if (t.hp <= 0) w.say(a, "down"); m.target = -1; }
   }
+  if (w.t < w.squad.cease && m.target < 0 && (o.k === "follow" || o.k === "hold")) { const q = w.actors[w.squad.at]; w.halt(a); a.aiming = false; if (q) { a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, q.x, q.z), DT * 5); a.pitch = damp(a.pitch, -0.1, 5, DT); } return; } // 동료가 맞았다: 총을 내리고 쏜 사람을 본다
   const T = m.target >= 0 ? w.actors[m.target] : null, mv = o.k === "enter";
   a.aiming = true; let busy = false;
   // 인질을 붙잡고 있으면 머리를 겨눈 채 쏘지 않는다. 쏘라는 명령이 있을 때만 틈을 찾는다

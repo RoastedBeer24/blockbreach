@@ -1,4 +1,5 @@
 // 진입 도구: 방탄 방패가 막는 자리, 문을 여는 네 가지 방법, 정찰 로봇.
+import { slip } from "./friend";
 import { clamp, damp, dist2, dist3, fwd, near, v3, wrap, yawTo, type V3 } from "./math";
 import { CELL_U, type Door } from "./space";
 import { hearSuspect } from "./suspects";
@@ -67,7 +68,7 @@ export function blow(w: World, c: Charge): void {
     if (a.hp <= 0 || Math.abs(a.y - d.def.y) > 1.4) continue; const D = dist2(a, d.def); if (D > 5.5) continue; const far = w.sp.side(d, a.x, a.z) !== c.side, lat = Math.abs(ax ? a.x - d.def.x : a.z - d.def.z), n = (far ? -1 : 1) * c.side * 0.3, o = ax ? v3(p.x, p.y + 0.3, p.z + n) : v3(p.x - n, p.y + 0.3, p.z); if (!w.sp.clear(o, w.chest(a))) continue;
     const s = far ? clamp((6 - D) / 4, 0.2, 1) : lat < 0.62 ? clamp((2.8 - D) / 1.8) : 0; if (s <= 0) { a.blind = Math.max(a.blind, 0.25); continue; }
     const held = a.guard > 0.5 && w.inFov(a, d.def.x, d.def.z, 0.7) ? 0.35 : 1, hurt = (far ? clamp((1.9 - D) / 1.2) * 55 : s * 40) * held; a.blind = Math.max(a.blind, 1.6 * s * held);
-    if (hurt > 1 && !(a.man && w.god)) { a.hp = Math.max(6, a.hp - hurt); a.hit = 1; const l = D || 1, u = v3((a.x - d.def.x) / l, 0, (a.z - d.def.z) / l); w.ev.push({ t: "body", id: a.id, p: w.chest(a), d: u, armor: true, zone: "chest", front: true, dmg: 0 }); if (a.man) w.ev.push({ t: "hurt", dir: wrap(Math.atan2(u.x, u.z) - a.yaw), dmg: hurt, armor: false, only: a.id }); if (a.side === "civ") { w.stats.civHurt++; w.ev.push({ t: "ui", k: "note", text: "민간인이 폭발에 다쳤다" }); } }
+    if (hurt > 1 && !(a.man && w.god)) { a.hp = Math.max(6, a.hp - hurt); a.hit = 1; const l = D || 1, u = v3((a.x - d.def.x) / l, 0, (a.z - d.def.z) / l); w.ev.push({ t: "body", id: a.id, p: w.chest(a), d: u, armor: true, zone: "chest", front: true, dmg: 0 }); if (a.man) w.ev.push({ t: "hurt", dir: wrap(Math.atan2(u.x, u.z) - a.yaw), dmg: hurt, armor: false, only: a.id }); if (a.side !== "sus" && by) slip(w, by, a, "문 폭약", true); }
     if (a.side !== "cop") { w.stun(a, 6 * s); a.brain && (a.brain.press += 0.5 * s); } else if (!far) w.stun(a, 1.2 * s);
   }
 }

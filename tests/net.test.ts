@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GUNS, KIT } from "../src/sim/arms";
 import { fwd } from "../src/sim/math";
+import { zapOn } from "../src/sim/shock";
 import { hook } from "../src/sim/rope";
 import { command } from "../src/sim/squad";
 import { IDLE, World, type Actor, type Input } from "../src/sim/world";
@@ -36,6 +37,12 @@ describe("함께하기", () => {
   it("섬광탄, 메기, 단서가 손님의 것으로 셈해진다", () => {
     const { w, sides, run } = party("house", 1, 6, 0), q = sides[0], me = q.w.me; calm(w); run(0.3); const n = w.left.bang; q.w.toss(me, fwd(me.yaw), 6, "bang"); run(0.2); expect(w.left.bang).toBe(n); expect(q.w.left.bang).toBe(1); expect(q.w.bangs.length).toBe(1); run(3); expect(q.w.bangs.length).toBe(0);
     const b = w.actors.find((a) => a.pose === "cuffed")!; w.as(w.actors[me.id], () => { Object.assign(b, { x: me.x + 0.5, y: me.y, z: me.z }); w.haul = null; }); w.as(w.actors[me.id], () => { w.haul = null; }); void b; q.w.link!("lift", [b.id]); run(1.6); expect(q.w.haul?.id).toBe(b.id); expect(w.haul).toBeNull(); expect(w.hauled(b.id)).toBe(true); q.w.link!("lay", []); run(1.6); expect(q.w.haul).toBeNull(); q.w.link!("clue", [0]); run(0.2); expect(q.w.clues[0].read).toBe(true); expect(w.clues[0].read).toBe(true);
+  });
+  it("감전과 오인사격이 서로에게 같게 보인다", () => {
+    const { w, sides, run } = party("house", 1, 4, 0), q = sides[0], me = q.w.me, P = w.actors[me.id], H = w.me; calm(w); run(0.3); for (const a of w.actors) if (a.side === "civ") a.safe = false; const X = 15.2, Z = 9.6; Object.assign(me, { x: X, z: Z, px: X, pz: Z, slot: 2, swap: 0 }); Object.assign(H, { x: X - 2, z: Z - 1.2, slot: 1, vest: "none" }); run(0.5);
+    const aim = () => { const T = q.w.actors[H.id], e = q.w.eye(me), c = q.w.chest(T); q.i = { ...q.i, yaw: Math.atan2(-(c.x - e.x), -(c.z - e.z)), pitch: Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)) }; }; for (let i = 0; i < 3 && !H.zap; i++) { me.slot = 2; me.swap = 0; aim(); run(0.2); aim(); q.i.fire = true; run(0.05); q.i.fire = false; run(0.3); }
+    expect(H.zap?.by).toBe(me.id); expect(q.w.actors[H.id].zap?.by).toBe(me.id); expect(w.stats.log[0].by).toBe(me.id); expect(q.w.stats.log.length).toBe(1); const len = H.zap!.len; run(0.4); aim(); q.i.fire = true; run(0.05); q.i.fire = false; run(0.2); expect(H.zap!.len).toBeGreaterThan(len); run(6); expect(H.zap).toBeUndefined(); expect(q.w.actors[H.id].zap).toBeUndefined();
+    zapOn(w, H, P); H.slot = 2; run(0.3); expect(me.zap).toBeTruthy(); const x = me.x, z = me.z; q.i.mz = -1; run(1); expect(Math.hypot(me.x - x, me.z - z)).toBeLessThan(0.3); run(4); expect(me.zap).toBeUndefined(); run(0.5); expect(Math.hypot(me.vx, me.vz)).toBeGreaterThan(1);
   });
   it("손님이 줄을 타고 창으로 들어가고, 방장에게도 보인다", () => { const { w, sides, run } = party("motel", 1, 4, 0, "roof"), q = sides[0], me = q.w.me, P = w.actors[me.id]; calm(w); run(0.3); const A = q.w.anchors[0]; Object.assign(me, { x: A.x + 0.7, z: A.wall - A.out * 0.95, y: A.top }); run(0.1); hook(q.w, me, A); run(1); expect(P.rope?.a.i).toBe(0); q.i = { ...q.i, yaw: A.out > 0 ? 0 : Math.PI, mz: 1 }; run(3.4); q.i.mz = 0; for (let i = 0; i < 200 && me.y > A.holes[0].y + 0.4; i++) { q.i.mz = 1; run(1 / 60); } q.i.mz = 0; run(0.5); q.i.jump = true; run(0.5); q.i.jump = false; run(2); expect(me.rope).toBeUndefined(); expect(P.rope).toBeUndefined(); expect(w.roomOf(P)).toBeGreaterThanOrEqual(0); expect(w.sp.glass[A.holes[0].pane].broken).toBe(true); expect(q.w.sp.glass[A.holes[0].pane].broken).toBe(true); });
   it("나간 손님의 몸은 팀원이 이어받는다", () => { const { w, h, sides, run } = party("house", 1, 7, 1), P = w.actors[sides[0].w.me.id]; calm(w); run(0.3); h.peers[0].wire.gone?.(); expect(P.man).toBe(false); run(5); expect(P.order).toBeTruthy(); expect(w.seats.length).toBe(0); });

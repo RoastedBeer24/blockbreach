@@ -30,7 +30,7 @@ export function hearSuspect(w: World, a: Actor, p: V3, radius: number, by: Actor
 }
 /** 외침을 들었을 때 무기를 버리는가. */
 export function complySuspect(w: World, a: Actor, by: Actor): void {
-  const b = a.brain!; if (a.pose !== "stand") return;
+  const b = a.brain!; if (a.pose !== "stand") return; if (a.zap) { a.zap.give = a.zap.give || w.rng.chance(0.5); return; }
   if (a.grab >= 0) return parley(w, a, by);
   const lit = by.laser === "vis" && w.inFov(by, a.x, a.z, 0.09) ? 0.14 : 0, surprised = b.mode === "calm" || b.react > 0.3, aimed = w.cops().filter((c) => w.inFov(c, a.x, a.z, 0.25) && w.sees(c, a, 0.4)).length;
   // 외칠 때마다 새로 정하지 않는다. 저마다 견디는 선이 있고, 처지가 그 선을 넘어야 손을 든다

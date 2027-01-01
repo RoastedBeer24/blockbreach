@@ -28,6 +28,7 @@ export function wrist(h: Pick<Hold, "at" | "f" | "p">): THREE.Matrix4 {
 }
 export const mixCurl = (a: Curl, b: Curl, k: number): Curl => { const o = {} as Curl; for (const f of Object.keys(a) as Finger[]) o[f] = a[f].map((v, i) => v + (b[f][i] - v) * k); return o; };
 const at = new Map(HAND_BONES.map((b, i) => [b.name, { i, p: b.pivot }]));
+const FORE = 0.36, UPPER = 0.35;
 const E = new THREE.Euler(), T = new THREE.Matrix4(), R = new THREE.Matrix4();
 /** 손 하나의 뼈를 놓는다. elbow는 팔꿈치의 자리(미터). */
 export function layHand(out: THREE.Matrix4[], side: "R" | "L", palm: THREE.Matrix4, c: Curl, elbow: THREE.Vector3): void {
@@ -37,6 +38,8 @@ export function layHand(out: THREE.Matrix4[], side: "R" | "L", palm: THREE.Matri
     if (f === "thumb") J.multiply(R.makeRotationFromEuler(E.set(-k[1] * RAD, k[0] * m * RAD, -k[2] * m * RAD, "YXZ"))); else J.multiply(R.makeRotationFromEuler(E.set(-k[1] * RAD, k[0] * m * RAD, 0, "YXZ")));
     for (let i = 0; i < 3; i++) { if (i) J.multiply(T.makeTranslation(0, 0, -q.len[i - 1] * 0.01)).multiply(R.makeRotationX(-k[(f === "thumb" ? 2 : 1) + i] * RAD)); const b = at.get(`${f}${i + 1}${side}`)!; out[b.i].copy(J).multiply(T.makeTranslation(-b.p[0] * 0.01, -b.p[1] * 0.01, -b.p[2] * 0.01)); }
   }
-  // 팔뚝은 손목에서 팔꿈치로. 손등의 방향을 반쯤 따라 비틀린다
-  const w = V().setFromMatrixPosition(palm), Z = elbow.clone().sub(w).normalize(), up = V(0, 1, 0).transformDirection(palm); up.y += 0.35; const X = V().crossVectors(up, Z).normalize(), Y = V().crossVectors(Z, X); out[at.get(`fore${side}`)!.i].makeBasis(X, Y, Z.multiplyScalar(Math.max(1, (elbow.distanceTo(w) - 0.02) / 0.37))).setPosition(w); // 멀리 뻗으면 소매가 따라 늘어난다
+  // 팔뚝과 위팔: elbow는 어깨 쪽의 먼 자리다. 팔이 그보다 길게 늘어나지 않게 팔꿈치를 아래로 굽혀 두 마디로 잇는다
+  const w = V().setFromMatrixPosition(palm), far = elbow.clone().sub(w), d = Math.max(0.01, far.length()), dir = far.divideScalar(d), k = Math.max(1, d / (FORE + UPPER - 0.004)), F = FORE * k, U = UPPER * k, up = V(0, 1, 0).transformDirection(palm); up.y += 0.35;
+  const bend = d > FORE * 1.04 ? Math.acos(Math.max(-1, Math.min(1, (F * F + d * d - U * U) / (2 * F * d)))) : 0, pole = V(m * 0.75, -1, 0.15); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); const Z = dir.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend)).normalize(), joint = w.clone().addScaledVector(Z, F);
+  const lay = (name: string, at0: THREE.Vector3, z: THREE.Vector3, s: number) => { const X = V().crossVectors(up, z).normalize(), Y = V().crossVectors(z, X); out[at.get(name)!.i].makeBasis(X, Y, z.clone().multiplyScalar(s)).setPosition(at0); }; lay(`fore${side}`, w, Z, F / 0.37); lay(`upper${side}`, joint, bend > 0.001 ? elbow.clone().sub(joint).normalize() : dir, k);
 }

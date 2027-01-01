@@ -63,7 +63,7 @@ const boot = tool("boot", [], (b) => { const { add, strip } = b, pant = mat(G.sl
 /** 손가락의 뿌리(x, z)와 마디 길이, 반폭. 자세를 셈하는 쪽(render/hands.ts)과 함께 읽는다. */
 export const FINGERS = { index: { x: -2.95, z: -8.9, len: [4.4, 2.8, 2.3], r: 0.95 }, middle: { x: -0.95, z: -9.3, len: [4.8, 3.1, 2.4], r: 0.97 }, ring: { x: 1.02, z: -8.9, len: [4.5, 2.9, 2.3], r: 0.93 }, pinky: { x: 2.88, z: -8, len: [3.5, 2.2, 2], r: 0.82 }, thumb: { x: -2.9, z: -2.4, len: [4.6, 3.3, 2.9], r: 1.12 } } as const;
 export type Finger = keyof typeof FINGERS;
-export const HAND_BONES: BoneDef[] = (["R", "L"] as const).flatMap((s) => { const m = s === "R" ? 1 : -1; return [{ name: `palm${s}`, pivot: [0, 0, 0] as [number, number, number] }, { name: `fore${s}`, pivot: [0, 0, 0] as [number, number, number] }, ...(Object.keys(FINGERS) as Finger[]).flatMap((f) => { const q = FINGERS[f]; let z = q.z; return q.len.map((l, i) => { const p: [number, number, number] = [q.x * m, f === "thumb" ? -0.5 : 0, z]; z -= l; return { name: `${f}${i + 1}${s}`, pivot: p }; }); })]; });
+export const HAND_BONES: BoneDef[] = [...(["R", "L"] as const).flatMap((s) => { const m = s === "R" ? 1 : -1; return [{ name: `palm${s}`, pivot: [0, 0, 0] as [number, number, number] }, { name: `fore${s}`, pivot: [0, 0, 0] as [number, number, number] }, ...(Object.keys(FINGERS) as Finger[]).flatMap((f) => { const q = FINGERS[f]; let z = q.z; return q.len.map((l, i) => { const p: [number, number, number] = [q.x * m, f === "thumb" ? -0.5 : 0, z]; z -= l; return { name: `${f}${i + 1}${s}`, pivot: p }; }); })]; }), { name: "upperR", pivot: [0, 0, 0] }, { name: "upperL", pivot: [0, 0, 0] }];
 const hands: ModelDef = (() => {
   const d = tool("hands", [], (b) => {
     const { add } = b, cl = mat(G.glove, { v: 0.52, g: 0.1, w: 0.08, n: 0.16 }, (_t, p) => ((Math.floor(p.u * 5) + Math.floor(p.v * 5)) & 1 ? 0.05 : -0.05)), soft = mat(G.glove, { v: 0.36, g: 0.08, w: 0.06, n: 0.12 }), pad = mat(G.glove, { v: 0.74, g: 0.14, w: 0.1, n: 0.12 }), hard = mat(G.poly, { v: 0.62, g: 0.42, w: 0.26, n: 0.04 }), seam = mat(G.glove, { v: 0.32, g: 0.06 });
@@ -80,6 +80,7 @@ const hands: ModelDef = (() => {
       }
       // 팔뚝과 소매
       put("fore", -2.85, -2.2, 0.4, 2.85, 2.2, 5.5, cl); put("fore", -3.35, -2.75, 4.2, 3.35, 2.75, 6.2, slv); put("fore", -3.1, -2.5, 4.6, 3.1, 2.5, 5.2, seam); put("fore", -3.9, -3.3, 5.8, 3.9, 3.3, 16.5, slv); put("fore", -4.35, -2.7, 7, 4.35, 2.7, 16.4, slv); put("fore", -4.5, -3.9, 16, 4.5, 3.9, 38, slv); put("fore", -5, -3.2, 16.6, 5, 3.2, 38, slv); put("fore", -4.1, 2.6, 21, 4.1, 4.5, 30, hard);
+      put("upper", -5, -4.6, -3.4, 5, 4.6, 36, slv); put("upper", -5.4, -3.8, -1, 5.4, 3.8, 34, slv); put("upper", -4.6, 3.4, -3.2, 4.6, 5.5, 5.4, hard); /* 위팔과 팔꿈치 보호대 */
       if (s === "L") { put("fore", -2.7, 2.1, 1.4, 2.7, 2.75, 3.6, M.rubber); add("foreL", [-1.7, 2.6, 0.9], [1.7, 3.35, 4.1], M.poly); add("foreL", [-1.35, 3.3, 1.2], [1.35, 3.42, 3.8], mat(G.steel, { v: 0.15, g: 1, n: 0 }, (_t, p) => (p.v > 1 && p.v < 1.6 && Math.floor(p.u * 4) % 3 !== 2 && p.u > 0.4 && p.u < 2.3 ? [140, 200, 160, 254] : 0))); }
     }
   }, 6);
