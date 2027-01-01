@@ -9,7 +9,7 @@ export interface Clue { m: "clue_photo" | "clue_note" | "clue_phone" | "clue_cas
 const long = (w: World) => w.actors.filter((a) => a.side === "sus" && a.guns[0] && !GUNS[a.guns[0].id].pistol && GUNS[a.guns[0].id].auto);
 
 export function castClues(w: World): void {
-  const R = new Rng(w.seed ^ 0x51ed), S = w.map.def, l: Clue[] = (w.clues = []), put = (m: Clue["m"], x: number, y: number, z: number, turn: number, title: string, body: string, fact = "", more: Partial<Clue> = {}) => { const g = w.sp.ground(x, y, z, 0.03), Y = g > -5 ? g : y; l.push({ m, title, body, fact, x, y: Y, z, turn, room: w.sp.room(x, Y + 0.2, z), read: false, ...more }); };
+  const R = new Rng(w.seed ^ 0x51ed), S = w.map.def, l: Clue[] = (w.clues = []), put = (m: Clue["m"], x: number, y: number, z: number, turn: number, title: string, body: string, fact = "", more: Partial<Clue> = {}) => { const g = w.sp.ground(x, y, z, 0.03), Y = (g > -5 ? g : y) + (m === "clue_cash" ? 0.032 : m === "clue_kit" ? 0.025 : 0); /* 세면대의 테두리 위에 얹힌다 */ l.push({ m, title, body, fact, x, y: Y, z, turn, room: w.sp.room(x, Y + 0.2, z), read: false, ...more }); };
   const sus = w.actors.filter((a) => a.side === "sus"), civ = w.actors.filter((a) => a.side === "civ"), arms = long(w);
   if (S.id === "house") {
     const up = sus.filter((a) => a.y > 1.5).length, hid = R.pick(civ), n = civ.length;
@@ -22,7 +22,7 @@ export function castClues(w: World): void {
   }
   const D = w.deal; if (!D) return; const gang = D.stays.filter((s) => s.who === "gang").map((s) => s.g), guests = D.stays.filter((s) => s.who === "guest").map((s) => s.g), G = R.shuffle([...gang]), on = (g: (typeof GUESTS)[0], u: number, v: number, m: Clue["m"], title: string, body: string, fact = "", more: Partial<Clue> = {}) => { const [x, z] = g.at(u, v); put(m, x, g.y + 1.25, z, 1, title, body, fact, more); };
   put("clue_note", 8.25, 0.9, 9.72, 1, "야간 직원의 쪽지", `“${G[0].no}호 손님이 밤마다 긴 상자를 나른다. 청소도 못 하게 한다. 사장님께 말할 것.” 날짜는 어제다.`, `${G[0].no}호가 수상하다`, { no: G[0].no });
-  const at = w.actors.find((a) => a.brain?.rover); if (at) put("clue_radio", 11.35, 1.5, 9.35, 1, "주파수가 맞춰진 무전기", `지직거리는 소리 사이로 “${w.roomName(w.roomOf(at), at.y)} 이상 없음”이라는 말이 되풀이된다.`, `망보는 자: ${w.roomName(w.roomOf(at), at.y)}에서 시작`);
+  const at = w.actors.find((a) => a.brain?.rover); if (at) put("clue_radio", 11.56, 1.5, 9.3, 1, "주파수가 맞춰진 무전기", `지직거리는 소리 사이로 “${w.roomName(w.roomOf(at), at.y)} 이상 없음”이라는 말이 되풀이된다.`, `망보는 자: ${w.roomName(w.roomOf(at), at.y)}에서 시작`);
   const far = G.find((g) => g !== G[0] && guests.some((q) => q.y === g.y)) ?? G[1], g0 = guests.find((q) => q.y === far.y) ?? guests[0]; on(g0, 4.55, 1.4, "clue_note", "투숙객의 불평", `“${far.no}호가 너무 시끄러워요. 쇠가 부딪치는 소리가 나고, 문을 두드려도 대답이 없어요.” 접수대에 내지 못한 쪽지다.`, `${far.no}호가 수상하다`, { no: far.no });
   const T = w.sp.doors.filter((d) => d.trap), names = T.map((d) => (d.def.name ?? "").replace(" 문", "")).join(", "); if (T.length) on(G[0], 0.62, 2.5, "clue_kit", "함정을 만들고 남은 것", `경보기 상자, 낚싯줄, 가위. 상자에 ${names}라고 갈겨써 놓았다.`, `함정이 걸린 문: ${names}`, { traps: true });
   on(G[1], 0.62, 2.5, "clue_cash", "고무줄로 묶은 돈", "같은 액수로 일곱 묶음. 사 갈 사람이 먼저 보낸 선금이다. 거래는 오늘 밤에 끝날 예정이었다.");

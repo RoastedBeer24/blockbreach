@@ -1,6 +1,6 @@
 // 길 찾기. 설 수 있는 자리를 0.2미터 간격으로 뽑아 잇는다. 계단과 두 층이 저절로 이어진다.
 import type { V3 } from "./math";
-import type { Leap, Space } from "./space";
+import { LOW, type Leap, type Space } from "./space";
 
 const S = 0.2, R = 0.21;
 export interface Step { x: number; y: number; z: number; door: number; /** 창을 넘어서 닿는 자리면 그 번호 */ hop?: number }
@@ -9,18 +9,18 @@ export class Nav {
   readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly door: Int8Array; readonly room: Int8Array;
   private edge: Float32Array; private links: Int32Array; private cells = new Map<number, number[]>();
   private g: Float32Array; private from: Int32Array; private seen: Uint32Array; private shut: Uint32Array; private run = 0;
-  private zone: Int32Array; private gates: { z: number; /** 그 덩어리가 문의 어느 쪽인가 */ s: number }[][] = []; readonly hops: Hop[] = []; private hopAt = new Map<number, number[]>(); private via: Int16Array; private bar: Uint32Array; private leaves = new Map<number, number[]>();
+  private zone: Int32Array; /** 아무 데로도 이어지지 않는 작은 틈 (옷장 뒤 같은). 가까운 설 자리로 뽑지 않는다 */ private nook: Uint8Array; private gates: { z: number; /** 그 덩어리가 문의 어느 쪽인가 */ s: number }[][] = []; readonly hops: Hop[] = []; private hopAt = new Map<number, number[]>(); private via: Int16Array; private bar: Uint32Array; private leaves = new Map<number, number[]>();
   constructor(private sp: Space) {
     const b = sp.map.def.bounds, TOP = Math.max(...(sp.map.def.floors ?? [0, 3])) + 0.3, X: number[] = [], Y: number[] = [], Z: number[] = [];
     for (let i = Math.ceil((b.x0 + 0.6) / S); i * S < b.x1 - 0.6; i++) for (let k = Math.ceil((b.z0 + 0.6) / S); k * S < b.z1 - 0.6; k++) {
-      const x = i * S + 0.1, z = k * S + 0.1, tops: number[] = [], boxes: [number, number][] = [], mid: [number, number][] = [];
+      const x = i * S + 0.1, z = k * S + 0.1, tops: number[] = [], boxes: [number, number, number][] = [], mid: [number, number][] = [];
       sp.around(x - R, z - R, x + R, z + R, (s) => {
         if (s.x1 <= x - R || s.x0 >= x + R || s.z1 <= z - R || s.z0 >= z + R) return;
-        boxes.push([s.y0, s.y1]);
+        boxes.push([s.y0, s.y1, s.prop === undefined ? 0.41 : LOW]);
         if (s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z) mid.push([s.y0, s.y1]);
         if (s.walk && s.x1 > x && s.x0 <= x && s.z1 > z && s.z0 <= z && s.y1 > -0.05 && s.y1 < TOP) tops.push(s.y1);
       });
-      for (const h of new Set(tops)) if (!mid.some(([lo, hi]) => lo <= h + 0.01 && hi > h + 0.001) && !boxes.some(([lo, hi]) => hi > h + 0.41 && lo < h + 1.75)) { const n = X.length, key = this.key(i, k); X.push(x); Y.push(h); Z.push(z); const l = this.cells.get(key); if (l) l.push(n); else this.cells.set(key, [n]); }
+      for (const h of new Set(tops)) if (!mid.some(([lo, hi]) => lo <= h + 0.01 && hi > h + 0.001) && !boxes.some(([lo, hi, up]) => hi > h + up && lo < h + 1.75)) { const n = X.length, key = this.key(i, k); X.push(x); Y.push(h); Z.push(z); const l = this.cells.get(key); if (l) l.push(n); else this.cells.set(key, [n]); }
     }
     const n = X.length;
     this.x = Float32Array.from(X); this.y = Float32Array.from(Y); this.z = Float32Array.from(Z); this.door = new Int8Array(n).fill(-1); this.room = new Int8Array(n); this.edge = new Float32Array(n);
@@ -44,6 +44,8 @@ export class Nav {
     this.zone = new Int32Array(n).map((_, i) => (this.door[i] >= 0 ? -1 : find(i)));
     this.gates = sp.doors.map(() => []);
     for (let a = 0; a < n; a++) if (this.door[a] >= 0) for (let q = 0; q < 8; q++) { const k = this.links[a * 8 + q], g = this.gates[this.door[a]]; if (k >= 0 && this.zone[k] >= 0 && !g.some((o) => o.z === this.zone[k])) g.push({ z: this.zone[k], s: sp.side(sp.doors[this.door[a]], X[k], Z[k]) }); }
+    const size = new Map<number, number>(); for (const z of this.zone) if (z >= 0) size.set(z, (size.get(z) ?? 0) + 1);
+    const open = new Set(this.gates.flat().map((g) => g.z)); this.nook = Uint8Array.from(this.zone, (z) => (z >= 0 && !open.has(z) && size.get(z)! < 60 ? 1 : 0));
     // 1층의 창: 양쪽에 설 수 있고 넘을 수 있으면 잇는다. 유리가 깨진 뒤에만 쓴다
     sp.glass.forEach(({ b }, pane) => {
       if (b.y0 > 1.6) return; const ax = b.x1 - b.x0 > b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
@@ -62,7 +64,7 @@ export class Nav {
     const i = Math.round((x - 0.1) / S), k = Math.round((z - 0.1) / S);
     let best = -1, bd = 1e9;
     for (let r = 0; r <= reach; r++) {
-      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; for (const n of this.cells.get(this.key(i + a, k + b)) ?? []) { const d = Math.hypot(this.x[n] - x, this.z[n] - z) + Math.abs(this.y[n] - y) * 3; if (Math.abs(this.y[n] - y) < 1.2 && d < bd) (bd = d), (best = n); } }
+      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; for (const n of this.cells.get(this.key(i + a, k + b)) ?? []) { if (this.nook[n]) continue; const d = Math.hypot(this.x[n] - x, this.z[n] - z) + Math.abs(this.y[n] - y) * 3; if (Math.abs(this.y[n] - y) < 1.2 && d < bd) (bd = d), (best = n); } }
       if (best >= 0 && r > 0) break;
     }
     return best;

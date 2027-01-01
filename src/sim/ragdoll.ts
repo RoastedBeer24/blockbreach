@@ -42,7 +42,7 @@ function push(sp: Space, o: V3, rad: number, was: V3 | null): boolean {
     const inX = o.x > b.x0 && o.x < b.x1, inY = o.y > b.y0 && o.y < b.y1, inZ = o.z > b.z0 && o.z < b.z1;
     if (inX && inY && inZ) { // 속에 들어갔다: 들어오기 전 자리의 쪽으로, 모르면 가장 얕은 쪽으로
       const e = [[o.x - b.x0 + rad, 0], [b.x1 - o.x + rad, 1], [o.z - b.z0 + rad, 2], [b.z1 - o.z + rad, 3], [b.y1 - o.y + rad, 4], [o.y - b.y0 + rad + 0.3, 5]]; if (was) { if (was.x <= b.x0) e[0][0] -= 9; if (was.x >= b.x1) e[1][0] -= 9; if (was.z <= b.z0) e[2][0] -= 9; if (was.z >= b.z1) e[3][0] -= 9; if (was.y >= b.y1) e[4][0] -= 9; }
-      const m = e.reduce((x, y) => (y[0] < x[0] ? y : x))[1]; if (m === 0) o.x = b.x0 - rad; else if (m === 1) o.x = b.x1 + rad; else if (m === 2) o.z = b.z0 - rad; else if (m === 3) o.z = b.z1 + rad; else if (m === 4) o.y = b.y1 + rad; else o.y = b.y0 - rad; hit = true; return;
+      const best = e.reduce((x, y) => (y[0] < x[0] ? y : x)), m = best[1]; if (was && best[0] + (best[0] < 0 ? 9 : 0) > 0.45) { o.x = was.x; o.y = was.y; o.z = was.z; hit = true; return; } /* 깊이 들어갔으면 반대편으로 내보내지 않고 앞 자리로 되돌린다 */ if (m === 0) o.x = b.x0 - rad; else if (m === 1) o.x = b.x1 + rad; else if (m === 2) o.z = b.z0 - rad; else if (m === 3) o.z = b.z1 + rad; else if (m === 4) o.y = b.y1 + rad; else o.y = b.y0 - rad; hit = true; return;
     }
     const x = clamp(o.x, b.x0, b.x1), y = clamp(o.y, b.y0, b.y1), z = clamp(o.z, b.z0, b.z1), dx = o.x - x, dy = o.y - y, dz = o.z - z, l = Math.hypot(dx, dy, dz); if (l >= rad || l < 1e-6) return; const k = (rad - l) / l; o.x += dx * k; o.y += dy * k; o.z += dz * k; hit = true;
   });

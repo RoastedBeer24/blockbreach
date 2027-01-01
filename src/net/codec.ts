@@ -19,7 +19,7 @@ const rope = (a: Actor): J => { const r = a.rope; return r ? { ...(plain({ ...r,
 
 const actor = (a: Actor, w: World): O => {
   const o: O = {}, q = a as unknown as O; for (const k of OWN) o[k] = typeof q[k] === "number" ? (COARSE.has(k) ? r2(q[k] as number) : r3(q[k] as number)) : q[k] ?? null; for (const k of HOST) o[k] = typeof q[k] === "number" ? (COARSE.has(k) ? (k === "hands" || (q[k] as number) > 1 ? Math.round((q[k] as number) * 4) / 4 : r2(q[k] as number)) : r2(q[k] as number)) : q[k] ?? null;
-  o.guns = plain(a.guns); o.climb = a.climb ? plain({ ...a.climb, t: r2(Math.min(0, a.climb.t)) }) : null; o.rope = rope(a); o.nest = plain(a.nest && { ...a.nest, t: 0 }); o.dents = plain(a.dents); o.order = order(a); o.fight = (w.squad.mem.get(a.id)?.target ?? -1) >= 0; o.rag = a.rag ? { p: Array.from(a.rag.p, r2), tied: !!a.rag.tied, size: a.rag.size, asleep: a.rag.asleep } : null; o.brain = a.brain ? { grip: r2(a.brain.grip), trust: r2(a.brain.trust), nerve: r2(a.brain.nerve), more: a.brain.more ?? 0, since: r2(a.brain.since) } : null; return o;
+  o.guns = plain(a.guns); o.climb = a.climb ? plain({ ...a.climb, t: r2(Math.min(0, a.climb.t)) }) : null; o.rope = rope(a); o.seat = plain(a.seat); o.nest = plain(a.nest && { ...a.nest, t: 0 }); o.dents = plain(a.dents); o.order = order(a); o.fight = (w.squad.mem.get(a.id)?.target ?? -1) >= 0; o.rag = a.rag ? { p: Array.from(a.rag.p, r2), tied: !!a.rag.tied, size: a.rag.size, asleep: a.rag.asleep } : null; o.brain = a.brain ? { grip: r2(a.brain.grip), trust: r2(a.brain.trust), nerve: r2(a.brain.nerve), more: a.brain.more ?? 0, since: r2(a.brain.since) } : null; return o;
 };
 /** 온 세계. slow는 자주 보내지 않아도 되는 것까지 담는다. */
 export function state(w: World, slow: boolean, was: O | null): O {
@@ -61,7 +61,7 @@ export function apply(w: World, s: O, d: O): void {
 }
 function body(w: World, a: Actor, s: O, c: O, mine: boolean): void {
   const q = a as unknown as O; for (const k of HOST) if (k in c) q[k] = c[k] === null ? (undefined as unknown as J) : c[k];
-  if ("nest" in c) a.nest = (c.nest as unknown as Actor["nest"]) ?? undefined; if ("dents" in c) a.dents = c.dents as unknown as Actor["dents"]; if ("brain" in c && a.brain && s.brain) Object.assign(a.brain, s.brain);
+  if ("seat" in c && !mine) a.seat = (structuredClone(s.seat) as unknown as Actor["seat"]) ?? null; if ("nest" in c) a.nest = (c.nest as unknown as Actor["nest"]) ?? undefined; if ("dents" in c) a.dents = c.dents as unknown as Actor["dents"]; if ("brain" in c && a.brain && s.brain) Object.assign(a.brain, s.brain);
   if ("rag" in c) { const r = s.rag as O | null; if (!r) { a.rag = null; if (a.far) a.far.rag = undefined; } else { const p = r.p as number[]; if (!a.rag) a.rag = { p: Float64Array.from(p), q: Float64Array.from(p), size: r.size as number, still: 0, t: 3, asleep: r.asleep as boolean, dx: 0, dz: 0 }; a.rag.tied = r.tied as boolean; a.rag.asleep = r.asleep as boolean; (a.far ??= { x: a.x, y: a.y, z: a.z, yaw: a.yaw, pitch: 0 }).rag = p; } }
   if (mine) { if ("guns" in c && a.guns.every((g) => !g) !== (s.guns as J[]).every((g) => !g)) a.guns = structuredClone(s.guns) as unknown as Actor["guns"]; return; }
   a.far = { x: s.x as number, y: s.y as number, z: s.z as number, yaw: s.yaw as number, pitch: s.pitch as number, rag: a.far?.rag };

@@ -9,7 +9,7 @@ import { blow, force, plant, takeBot, throwBot } from "../sim/tools";
 import type { Level } from "../sim/habits";
 import type { Actor, Ev, World } from "../sim/world";
 import { diff, patch, purse, state, wear } from "./codec";
-import { joiner, type Wire } from "./wire";
+import { BUILD, joiner, type Wire } from "./wire";
 
 export interface Start { k: "start"; id: string; from: "front" | "roof"; level: Level; seed: number; host: { name: string; kit: Kit }; guests: { name: string; kit: Kit }[]; you: number }
 interface Peer { wire: Wire; name: string; kit: Kit | null; id: number; ready: boolean; last: ReturnType<typeof state> | null; purse: ReturnType<typeof purse> | null; ev: Ev[]; /** 손님이 알려 온 제 몸 */ self: Parameters<typeof wear>[2] }
@@ -31,12 +31,12 @@ export class Host {
   constructor(private me: () => { name: string; kit: Kit }, /** 받은 장비를 쓸 수 있는 것으로 고친다 */ private fix: (k: Kit) => Kit = (k) => k) {}
   add(wire: Wire): void {
     const p: Peer = { wire, name: "손님", kit: null, id: -1, ready: false, last: null, purse: null, ev: [], self: {} }; if (this.peers.length >= MAX) return wire.close(); this.peers.push(p);
-    wire.hear = joiner((t) => { try { this.hear(p, JSON.parse(t) as Record<string, unknown>); } catch (e) { console.warn("알 수 없는 글", e); } }); wire.gone = () => this.leave(p); wire.send(JSON.stringify({ k: "hi", name: this.me().name })); this.onList?.();
+    wire.hear = joiner((t) => { try { this.hear(p, JSON.parse(t) as Record<string, unknown>); } catch (e) { console.warn("알 수 없는 글", e); } }); wire.gone = () => this.leave(p); wire.send(JSON.stringify({ k: "hi", name: this.me().name, v: BUILD })); this.onList?.();
   }
   private leave(p: Peer): void { if (!this.peers.includes(p)) return; this.peers = this.peers.filter((q) => q !== p); if (this.w && p.id >= 0) this.w.vacate(this.w.actors[p.id]); this.onNote?.(`${p.name} 나감`); this.onList?.(); }
   private hear(p: Peer, m: Record<string, unknown>): void {
     const w = this.w, a = w && p.id >= 0 ? w.actors[p.id] : null;
-    if (m.k === "hello") { const was = p.kit; p.name = String(m.name ?? "손님").slice(0, 10) || "손님"; p.kit = this.fix(m.kit as Kit); if (!was) this.onNote?.(`${p.name} 들어옴`); this.onList?.(); } else if (m.k === "ready") { p.ready = true; p.last = null; p.purse = null; p.ev = []; p.self = {}; } else if (m.k === "bye") { if (w && p.id >= 0) w.vacate(w.actors[p.id]); p.id = -1; p.ready = false; }
+    if (m.k === "hello" && m.v !== BUILD) { this.onNote?.("게임의 판이 서로 달라 이을 수 없다. 둘 다 새로 켜세요"); this.peers = this.peers.filter((q) => q !== p); setTimeout(() => p.wire.close(), 500); this.onList?.(); } else if (m.k === "hello") { const was = p.kit; p.name = String(m.name ?? "손님").slice(0, 10) || "손님"; p.kit = this.fix(m.kit as Kit); if (!was) this.onNote?.(`${p.name} 들어옴`); this.onList?.(); } else if (m.k === "ready") { p.ready = true; p.last = null; p.purse = null; p.ev = []; p.self = {}; } else if (m.k === "bye") { if (w && p.id >= 0) w.vacate(w.actors[p.id]); p.id = -1; p.ready = false; }
     else if (!w || !a) return; else if (m.k === "u") { p.self = patch(p.self, m.d as never) as typeof p.self; wear(w, a, p.self, m.d as never); }
     else if (m.k === "c") { const f = DO[m.n as string]; if (f && (a.hp > 0 || m.n === "say") && w.phase === "play") try { w.as(a, () => f(w, a, (m.a as A) ?? [])); } catch (e) { console.warn("하지 못한 일", m.n, e); } }
     else if (m.k === "e") for (const e of m.e as Ev[]) if (/^(step|climb|land|rope|mask|drip|blow)$/.test(e.t)) w.ev.push({ ...e, but: a.id });

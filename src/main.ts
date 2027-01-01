@@ -2,6 +2,7 @@
 import "./ui/style.css";
 import * as THREE from "three";
 import { loadFx } from "./render/fx";
+import { app, startApp } from "./ui/app";
 import { Party } from "./ui/party";
 import type { Start } from "./net/host";
 import { Pace } from "./render/pace";
@@ -51,6 +52,7 @@ function pace(dt: number): void { frames++; ft += dt; if (ft < 0.5) return; cons
 /** 처음 켤 때 한 번, 이 컴퓨터를 재어 자동의 첫 단계를 고른다. 본부는 임무보다 가벼우므로 더해서 본다. */
 function gauge(): void { auto.rung = settings.rung = rate(stage.measure(w) * 1.5); keep(); quality(); }
 
+app.on(() => { if (screens.open === "title") screens.title(); }); startApp();
 /** 함께하기. 방장이면 세계를 돌려 알리고, 손님이면 받아 그린다. */
 const party = new Party(screens, { start: (s) => void start(s.id, s.from, s), hq: () => void start("hq"), note: (t) => hud.note(t, 3) }); screens.party = party;
 /** 이어지는 동안에 새로 시작하라는 말이 오면 마친 뒤에 한다. */ let queued: (() => void) | null = null;

@@ -1,4 +1,5 @@
 // 창: 처음 화면, 브리핑, 장비, 결과, 멈춤. 마우스로 누른다.
+import { app } from "./app";
 import { type Look, NAMES, PARTS, RUNGS } from "../render/grade";
 import { MAPS } from "../maps";
 import { MISSIONS, missionOf } from "../maps/missions";
@@ -19,7 +20,7 @@ export class Screens {
   escape(): boolean { if (!this.open) return false; if (this.back) { this.back(); return true; } return false; }
   loading(text: string): (k: number) => void { this.show("load", `<div id="load"><p>${text}</p><div class="meter"><b style="width:0"></b></div></div>`, () => {}); this.el.style.background = "#05070c"; const b = this.el.querySelector<HTMLElement>(".meter b")!; return (k) => void (b.style.width = `${Math.round(k * 100)}%`); }
   title(): void {
-    this.el.style.background = ""; this.show("title", `<div class="title"><h1>blockbreach</h1><p>문 하나를 여는 긴장. 팀과 함께 그 너머를 확보하세요.</p><div class="row"><button class="go" id="go">본부로 들어가기</button><button id="pt">함께하기</button><button id="keys">조작</button><button id="set">설정</button></div></div>`, (q) => { q("#go").onclick = () => this.api.resume(); q("#pt").onclick = () => this.party?.open(() => this.title()); q("#keys").onclick = () => this.keys(() => this.title()); q("#set").onclick = () => this.setup(() => this.title()); });
+    this.el.style.background = ""; this.show("title", `<div class="title"><h1>blockbreach</h1><p>문 하나를 여는 긴장. 팀과 함께 그 너머를 확보하세요.</p><div class="row"><button class="go" id="go">본부로 들어가기</button><button id="pt">함께하기</button><button id="keys">조작</button><button id="set">설정</button>${app.can ? `<button id="inst">앱으로 설치</button>` : ""}</div>${app.fresh ? `<p class="fresh">새 판을 받아 두었습니다. <button id="swap">새 판으로 바꾸기</button></p>` : ""}</div>`, (q) => { if (q("#inst")) q("#inst").onclick = () => void app.install(); if (q("#swap")) q("#swap").onclick = () => app.swap(); q("#go").onclick = () => this.api.resume(); q("#pt").onclick = () => this.party?.open(() => this.title()); q("#keys").onclick = () => this.keys(() => this.title()); q("#set").onclick = () => this.setup(() => this.title()); });
   }
   /** 마우스를 잡지 못했을 때: 한 번 누르면 이어진다. */
   tap(): void { this.el.style.background = ""; this.show("tap", `<div class="title"><button class="go" id="go" style="font-size:1.4rem;padding:1rem 2.4rem">눌러서 시작</button></div>`, (q) => (q("#go").onclick = () => this.api.resume())); }

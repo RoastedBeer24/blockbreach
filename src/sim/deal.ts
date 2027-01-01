@@ -15,7 +15,7 @@ export interface Deal { stays: Stay[]; /** 숙박부를 보았다 */ known: bool
 export interface Job { k: "burn" | "run" | "join"; to: V3; t: number; stage: number; wait: number }
 
 /** 방의 침대 위. */
-const onBed = (g: Guest): { x: number; z: number; turn: number } => { const [x, z] = g.at(4.85, g.twin ? 3.06 : 1.76); return { x, z, turn: g.out > 0 ? 0 : 2 }; };
+const onBed = (g: Guest): { x: number; z: number; turn: number } => { const [x, z] = g.at(g.twin ? 4.82 : 4.85, g.twin ? 2.83 : 1.76); return { x, z, turn: g.out > 0 ? 0 : 2 }; };
 
 /** 사람과 증거를 놓는다. */
 export function castDeal(w: World): void {
@@ -41,7 +41,7 @@ export function castDeal(w: World): void {
   // 투숙객인 척 웅크린 일당: 등을 돌리면 권총을 꺼낸다
   if (R.chance(0.15 + (1 - w.ease) * 0.4)) { const l = w.actors.filter((a) => a.brain && !a.brain.taker && a.vest === "none" && GUNS[a.guns[0]!.id].pistol), c = stay.map((g) => D.civ.find((s) => s.room === `r${g.no}` && !w.actors.some((o) => dist3(o, s) < 0.8))).find(Boolean); if (l.length > 3 && c) { const a = l[l.length - 1], y = w.sp.ground(c.x, c.y, c.z, 0.2); Object.assign(a, { x: c.x, y: y > -5 ? y : c.y, z: c.z, px: c.x, py: c.y, pz: c.z, pose: "cower", guise: true, name: "투숙객", model: R.pick(["civ_man", "civ_man_b", "civ_woman_b"]) }); a.guns = [null, null, null]; a.brain!.fakeT = R.range(2.5, 6); a.brain!.home = v3(c.x, c.y, c.z); } }
   // 증거: 총기 상자 둘과 장부. 저마다 다른 방의 침대 위에 있다
-  R.shuffle([...gang]).slice(0, 3).forEach((g, i) => { const p = onBed(g), y = w.sp.ground(p.x, g.y + 0.5, p.z, 0.05); deal.proofs.push({ k: i < 2 ? "crate" : "ledger", ...p, y: y > g.y ? y : g.y + 0.55, room: g.room, state: "there", by: -1 }); });
+  R.shuffle([...gang]).slice(0, 3).forEach((g, i) => { const p = onBed(g), y = w.sp.ground(p.x, g.y + 0.5, p.z, 0.05); deal.proofs.push({ k: i < 2 ? "crate" : "ledger", ...p, y: (y > g.y ? y : g.y + 0.55) + (i < 2 ? 0.037 : 0), room: g.room, state: "there", by: -1 }); });
 }
 /** 그 방의 일당인가. 장부를 맡은 이는 장부가 있는 방의 첫 사람이다. */
 const keeper = (w: World, a: Actor): boolean => { const p = w.deal!.proofs.find((q) => q.k === "ledger"); return !!p && p.state === "there" && w.sp.room(a.x, a.y, a.z) === p.room && !w.actors.some((o) => o.brain?.job?.k === "burn" && w.able(o)); };

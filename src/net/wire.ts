@@ -1,4 +1,7 @@
 // 통로: 두 컴퓨터가 글을 주고받는 줄. 차례대로, 빠짐없이 간다. 서버 없이 초대 코드로 잇는다 (WebRTC).
+declare const __BUILD__: string;
+/** 이 판의 이름. 판이 다르면 세계가 어긋나므로 잇지 않는다. */
+export const BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "시험";
 export interface Wire { send(text: string): void; /** 밀려 있는 글의 크기 */ readonly behind: number; hear: ((text: string) => void) | null; gone: (() => void) | null; close(): void }
 
 /** 한 번에 보내는 크기. 넘으면 나누어 보낸다. */
