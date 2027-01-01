@@ -26,6 +26,7 @@ export const EN: Record<Line, string[]> = {
   groan: ["Uhhh...", "It hurts... it hurts...", "Help me...", "I can't... I can't breathe...", "Hhhh...", "Somebody...", "I'm cold..."],
   civ: ["Please, help me...", "Don't shoot!", "Please, please don't shoot.", "I live here!", "I didn't do anything!", "I'll do whatever you say..."],
   cuffed: ["Cuffs on. He's secure.", "Suspect in custody.", "One under arrest.", "He's tied up. Stay down.", "That's one. Next."],
+  gear: ["Mags are full. I'm good.", "Chamber checked. Ready.", "Radio's good. Let's stay close in there.", "Thirty seconds out. Nice and steady."],
   secured: ["Civilian secured.", "You're safe here. Stay put.", "Civilian's okay.", "One civilian secured. They're safe.", "I checked this one. All good."],
   talk: ["Easy. My gun's down. Let's talk.", "Let's end this with nobody hurt.", "What do you want? I'm listening.", "Let them go. You can still walk out of this."],
   demand: ["Back off! I'll kill them!", "Don't come any closer!", "Lower the guns! Lower them!", "Everybody out! Now!", "Get me a car or I shoot!"],
@@ -120,6 +121,10 @@ export const EN: Record<Line, string[]> = {
   foundNo: ["Search done. Nothing else here."],
 };
 export const EN_RADIO: Record<Call, string[]> = {
+  rideUp: ["Movement on the upper floors. Watch above you."],
+  rideDown: ["They all look to be on the ground floor, for now."],
+  rideLong: ["We have a confirmed long gun inside. Check your plates."],
+  rideNear: ["You're almost there. Good luck."],
   startHouse: ["Control to all units. Patrol has the perimeter. There are people trapped inside that house. Protect them first."],
   startMotel: ["Control to all units. Sol's crew is inside, mixed in with the guests. Check faces before you shoot."],
   startCold: ["Control to all units. The night crew is still inside, and the gang's wearing the same vests. Watch their hands, not their clothes."],

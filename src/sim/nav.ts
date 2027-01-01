@@ -67,6 +67,8 @@ export class Nav {
     return false;
   }
   private key(i: number, k: number) { return (i + 400) * 2048 + k + 400; }
+  /** 바로 이웃한 자리들. */
+  beside(a: number, f: (b: number) => void): void { for (let q = 0; q < 8; q++) { const b = this.links[a * 8 + q]; if (b >= 0) f(b); } }
   /** 가장 가까운 설 자리. */
   near(x: number, y: number, z: number, reach = 6): number {
     const i = Math.round((x - 0.1) / S), k = Math.round((z - 0.1) / S);

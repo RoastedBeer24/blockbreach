@@ -69,11 +69,11 @@ put("desk", 28.9, 17.2, 0, F2); put("office_chair", 28.9, 17.95, 2, F2); put("fi
 // ---- 옥상
 for (const [x, s] of [[23.3, 1], [29.1, 1], [23.3, -1], [28.9, -1]] as const) put("anchor", x, s > 0 ? 19.1 : 0.9, s > 0 ? 0 : 2, 6); put("roof_ac", 25.6, 6.2, 0, 6); put("roof_ac", 22.4, 12.6, 1, 6); put("water_tank", 27, 13, 0, 6); put("roof_ac", 26.2, 16.6, 0, 6); for (const [x, z] of [[21.4, 4], [30.6, 4.4], [24.9, 10.6], [21.3, 17], [30.9, 17.2]]) put("roof_vent", x, z, 0, 6); put("lamp_wall", 30.4, 10.12, 2, 8.3); lamps.push({ x: 30.4, y: 8.2, z: 9.85, power: 0.9, ch: 1 });
 // ---- 바깥: 앞은 트럭이 돌아 나가는 마당, 뒤는 좁은 길
-put("reefer", 16, 24.1, 2); put("reefer", 5, 24.1, 2); put("van", 25.6, 29.4, 1); put("car", 30.8, 25.4, 0); put("car", 34.6, 25.2, 2); put("sign_cold", 9.9, 20.04, 0, 4.6);
+put("reefer", 16, 24.1, 2); put("reefer", 5, 24.1, 2); put("van", 40.4, 31, 0); put("patrol", 27.6, 33.4, 1); put("ambulance", 19, 33.6, 3); put("patrol", -5.6, 24.6, 0); for (const z of [21, 23, 25, 27]) put("tape", -7.4, z, 1); put("street_lamp", 38.4, 34.6, 2); put("tree", 43.4, 22, 0, -0.02); put("tree", 42.4, 14, 1, -0.02); put("car", 30.8, 25.4, 0); put("car", 34.6, 25.2, 2); put("sign_cold", 9.9, 20.04, 0, 4.6);
 const line = (x0: number, z0: number, x1: number, z1: number) => extras.push({ b: box(x0, -0.02, z0, x1, 0.012, z1), mat: "stripe", stuff: "stone", walk: true }); for (const x of GATE) for (const s of [-1, 1]) line(x + s * 2.1 - 0.06, 21, x + s * 2.1 + 0.06, 28);
-for (const [x, z, t] of [[-2, 22, 1], [13, 32.6, 2], [34, 20.6, 3], [-2, 4, 1], [34.4, 6, 3]]) put("street_lamp", x, z, t); lamps.push({ x: -0.9, y: 4.7, z: 22, power: 3, ch: 1 }, { x: 13, y: 4.7, z: 31.4, power: 3.2, ch: 1 }, { x: 32.8, y: 4.7, z: 20.6, power: 2.8, ch: 1 }, { x: -0.9, y: 4.7, z: 4, power: 2.6, ch: 1 }, { x: 33.2, y: 4.7, z: 6, power: 2.6, ch: 1 });
+for (const [x, z, t] of [[-2, 22, 1], [13, 32.6, 2], [34, 20.6, 3], [-2, 4, 1], [34.4, 6, 3]]) put("street_lamp", x, z, t); lamps.push({ x: -0.9, y: 4.7, z: 22, power: 3, ch: 1 }, { x: 13, y: 4.7, z: 31.4, power: 3.2, ch: 1 }, { x: 38.4, y: 4.7, z: 33.4, power: 2.6, ch: 1 }, { x: 32.8, y: 4.7, z: 20.6, power: 2.8, ch: 1 }, { x: -0.9, y: 4.7, z: 4, power: 2.6, ch: 1 }, { x: 33.2, y: 4.7, z: 6, power: 2.6, ch: 1 });
 for (const [x, z, t] of [[1.7, 20.08, 0], [13.2, 20.08, 0], [23, 20.08, 0], [9.9, -0.08, 2], [26, -0.08, 2]]) { put("lamp_wall", x, z, t, t ? 2.6 : x === 23 ? 2.55 : 3.4); lamps.push({ x, y: t ? 2.5 : 3.2, z: z + (t ? -0.35 : 0.35), power: 0.9, ch: 1 }); } put("lamp_wall", 32.08, 9.2, 1, 2.5); lamps.push({ x: 32.4, y: 2.4, z: 9.2, power: 0.7, ch: 1 });
-put("dumpster", 20, -1.5, 0); put("pallet", 5.4, -1.2, 1); put("pallet", 5.4, -1.2, 1, 0.15); put("load_card", 13.4, -1.3); put("load_wrap", 28.4, 22, 1); put("pallet", 21.2, 21, 0); put("dumpster", 35, 13, 3); for (const [x, z] of [[-4.6, 12], [-4.4, 30], [37.4, 31]]) put("tree", x, z, 1, -0.02); put("hedge", 26, 20.45, 0);
+put("dumpster", 20, -1.5, 0); put("pallet", 5.4, -1.2, 1); put("pallet", 5.4, -1.2, 1, 0.15); put("load_card", 13.4, -1.3); put("load_wrap", 28.4, 22, 1); put("pallet", 21.2, 21, 0); put("dumpster", 35, 13, 3); for (const [x, z] of [[-4.6, 12], [-4.4, 30], [36.2, 31.6]]) put("tree", x, z, 1, -0.02); put("hedge", 26, 20.45, 0);
 for (let x = -7; x <= 39; x += 2) put("fence", x, -5.95); for (let z = -5; z <= 19; z += 2) { put("fence", -7.95, z, 1); put("fence", 39.95, z, 3); }
 
 // ---- 사람이 있을 자리
@@ -84,14 +84,14 @@ S(civ, "hall", [7.6, 12.6], [15.9, 2.6]); S(civ, "dock", [1.4, 18.7], [19.2, 17]
 
 export const coldMap: MapDef = {
   id: "cold", floors: [0, F2, 6], name: "냉동 창고 점거",
-  ground: [{ b: box(-8, -0.4, -7, 40, 0, 36), mat: "asphalt" }, { b: box(-8, -0.4, -7, -2.6, 0, 19), mat: "grass" }, { b: box(35.6, -0.4, -7, 40, 0, 19), mat: "grass" }, { b: box(-8, -0.4, 27, -2.8, 0, 36), mat: "grass" }, { b: box(36, -0.4, 28, 40, 0, 36), mat: "grass" }],
+  ground: [{ b: box(-8, -0.4, -7, 47, 0, 36), mat: "asphalt" }, { b: box(40, -0.4, -7, 47, 0, 25), mat: "grass" }, { b: box(-8, -0.4, -7, -2.6, 0, 19), mat: "grass" }, { b: box(35.6, -0.4, -7, 40, 0, 19), mat: "grass" }, { b: box(-8, -0.4, 27, -2.8, 0, 36), mat: "grass" }, { b: box(34.4, -0.4, 30, 38, 0, 33.4), mat: "grass" }],
   mass: [{ b: box(E, 0, 0, W, 6.9, D), mat: "siding_ware", stuff: "metal" }, { b: box(0, 0, 0, 20.2, 7.8, D), mat: "siding_ware", stuff: "metal" }, { b: box(0, -0.4, 0, W, 0, D), mat: "stone", stuff: "stone" }, { b: box(28.8, 6.9, 10.2, W, 8.7, 15.2), mat: "stucco", stuff: "stone" }],
   rooms, extras, doors, windows, props: P, lamps,
   carve: [{ b: box(4, 0, 13.8, 7, 3.4, 14), mat: "steel_y", sill: "floor_ware" }, { b: box(13, 0, 13.8, 16, 3.4, 14), mat: "steel_y", sill: "floor_ware" }, ...GATE.map((x) => ({ b: box(x - 1.5, 0, 19.7, x + 1.5, 3, D), mat: "steel_y", sill: "floor_ware" })), { b: box(20.45, 6, 0.25, 31.75, 6.9, 10.2), mat: "stucco", sill: "gravel" }, { b: box(20.45, 6, 10.1, 28.8, 6.9, 15.2), mat: "stucco", sill: "gravel" }, { b: box(20.45, 6, 15.2, 31.75, 6.9, 19.75), mat: "stucco", sill: "gravel" }],
-  bounds: box(-8, -0.4, -7, 40, 12, 36),
-  spawn: [{ x: 21.4, y: 0, z: 30.4, yaw: 0.35 }, { x: 20.4, y: 0, z: 30.8, yaw: 0.35 }, { x: 22.4, y: 0, z: 30.6, yaw: 0.35 }, { x: 21, y: 0, z: 31.8, yaw: 0.35 }, { x: 22, y: 0, z: 31.9, yaw: 0.35 }],
+  bounds: box(-8, -0.4, -7, 47, 12, 36),
+  spawn: [{ x: 42.7, y: 0, z: 31.4, yaw: 0.5 }, { x: 43.9, y: 0, z: 31.9, yaw: 0.5 }, { x: 42.6, y: 0, z: 32.8, yaw: 0.5 }, { x: 44.4, y: 0, z: 30.6, yaw: 0.5 }, { x: 43.9, y: 0, z: 33.3, yaw: 0.5 }],
   roof: [{ x: 24, y: 6, z: 9.2, yaw: Math.PI }, { x: 23, y: 6, z: 9.8, yaw: Math.PI }, { x: 24.6, y: 6, z: 8.4, yaw: Math.PI }, { x: 22.6, y: 6, z: 8.4, yaw: Math.PI }, { x: 23.6, y: 6, z: 7.6, yaw: Math.PI }],
   sus, civ, sky: 0.3,
   tune: { sus: [6, 8], heavy: 1, vest: 0.65, hostage: 0.65, ease: 0.5 },
-  uses: [{ k: "power", label: "차단기", x: 31.68, y: 1.5, z: 17.55, r: 0.55 }, { k: "van", label: "본부로 복귀", x: 25.6, y: 1.2, z: 29.4, r: 2.9 }],
+  uses: [{ k: "power", label: "차단기", x: 31.68, y: 1.5, z: 17.55, r: 0.55 }, { k: "van", label: "본부로 복귀", x: 40.4, y: 1.2, z: 31, r: 2.9 }],
 };

@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { PEAK, type VolDef } from "./lightmap";
 
-export const SPOTS = 6, FLASHES = 7, /** 그 가운데 번쩍임이 쓰는 수. 나머지는 야광봉의 것이다 */ BURSTS = 4;
+export const SPOTS = 6, FLASHES = 8, /** 그 가운데 번쩍임이 쓰는 수. 나머지는 야광봉의 것이고, 마지막 하나는 경광등이다 (outside.ts) */ BURSTS = 4;
 export const shared = {
   uWarm: { value: new THREE.Color(1.0, 0.8, 0.56) }, uCool: { value: new THREE.Color(0.82, 0.93, 1.0) }, uSky: { value: new THREE.Color(0.34, 0.47, 0.78) }, uPower: { value: 1 }, uExpo: { value: 1.25 },
   uSpotP: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, -99, 0, 0)) }, uSpotD: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, -1, 0, 0.9)) }, uSpotC: { value: Array.from({ length: SPOTS }, () => new THREE.Color(0, 0, 0)) },
@@ -11,7 +11,7 @@ export const shared = {
   /** 그 빛이 미치는 방 (x0, z0, x1, z1)과 높이. 벽 너머로 새지 않게 한다 */ uFlashB: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4(-1e4, -1e4, 1e4, 1e4)) }, uFlashY: { value: Array.from({ length: FLASHES }, () => new THREE.Vector2(-1e4, 1e4)) },
   /** 손전등의 그림자 (shade.ts) */ tShade: { value: null as THREE.DepthTexture | null }, uShN: { value: 0 }, uShS: { value: new THREE.Vector2(1, 1) }, uShM: { value: Array.from({ length: SPOTS }, () => new THREE.Matrix4()) },
   tVol: { value: null as THREE.Data3DTexture | null }, uVolO: { value: new THREE.Vector3() }, uVolS: { value: new THREE.Vector3(1, 1, 1) }, uFog: { value: new THREE.Vector4(0.02, 0.032, 0.06, 0.012) },
-  /** 불을 끈 곳 (x0, z0, x1, z1)과 어두운 정도 */ uDim: { value: new THREE.Vector4(0, 0, 0, 0) }, uDimK: { value: 0 }, /** 야간투시경: 켜짐, 증폭, 잡티의 때 */ uNv: { value: new THREE.Vector3(0, 1, 0) },
+  /** 불을 끈 곳 (x0, z0, x1, z1)과 어두운 정도 */ uDim: { value: new THREE.Vector4(0, 0, 0, 0) }, uDimK: { value: 0 }, /** 야간투시경: 켜짐, 증폭, 잡티의 때 */ uNv: { value: new THREE.Vector3(0, 1, 0) }, /** 비에 젖은 정도 */ uWet: { value: 0 },
 };
 let vol: { v: VolDef; d: Uint8Array } | null = null;
 /** 그 자리의 밝기 (야간투시경의 자동 증폭과, 어두운 곳인지 알아보는 데 쓴다). */
@@ -25,7 +25,7 @@ export function setVolume(v: VolDef, data: Uint8Array): void {
   const t = new THREE.Data3DTexture(data as unknown as Uint8Array<ArrayBuffer>, v.nx, v.nz, v.ny); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   shared.tVol.value = t; shared.uVolO.value.set(v.x - v.s / 2, v.y - v.s / 2, v.z - v.s / 2); shared.uVolS.value.set(1 / (v.nx * v.s), 1 / (v.ny * v.s), 1 / (v.nz * v.s));
 }
-const LIGHT = /* glsl */ `
+export const LIGHT = /* glsl */ `
   uniform vec3 uWarm, uCool, uSky, uVolO, uVolS; uniform float uPower, uExpo; uniform vec4 uFog, uDim; uniform float uDimK; uniform vec3 uNv;
   float lamps(vec3 p) { return 1.0 - 0.985 * uDimK * step(uDim.x, p.x) * step(p.x, uDim.z) * step(uDim.y, p.z) * step(p.z, uDim.w); }
   uniform vec4 uSpotP[${SPOTS}], uSpotD[${SPOTS}], uFlashP[${FLASHES}], uFlashB[${FLASHES}]; uniform vec2 uFlashY[${FLASHES}]; uniform vec3 uSpotC[${SPOTS}], uFlashC[${FLASHES}];
@@ -70,12 +70,14 @@ export const shellMaterial = (arr: THREE.DataArrayTexture, light: THREE.Texture)
   uniforms: { ...shared, tMap: { value: arr }, tLight: { value: light } },
   vertexShader: /* glsl */ `attribute float layer; attribute vec2 lm; varying vec2 vUv, vLm; varying vec3 vP, vN; varying float vD; flat varying float vLayer;
     void main() { vUv = uv; vLm = lm; vLayer = layer; vN = normal; vP = position; vec4 m = viewMatrix * vec4(position, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }`,
-  fragmentShader: /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray tMap; uniform sampler2D tLight; varying vec2 vUv, vLm; varying vec3 vP, vN; varying float vD; flat varying float vLayer;
+  fragmentShader: /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray tMap; uniform sampler2D tLight; uniform float uWet; varying vec2 vUv, vLm; varying vec3 vP, vN; varying float vD; flat varying float vLayer;
     ${LIGHT}
+    float ph(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4758.5); } float puddle(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ph(i), ph(i + vec2(1.0, 0.0)), f.x), mix(ph(i + vec2(0.0, 1.0)), ph(i + vec2(1.0, 1.0)), f.x), f.y); }
     void main() { vec4 tx = texture(tMap, vec3(vUv, vLayer)); vec3 a = lin(tx.rgb), n = vN; float gl = clamp((1.0 - tx.a) * 4.636, 0.0, 1.0);
       // 줄눈과 결의 골을 빛이 타고 넘는다: 이웃한 점의 밝기 차이로 면을 살짝 기울인다
       float e = 1.0 / 256.0, h0 = dot(tx.rgb, vec3(0.33)), hu = dot(texture(tMap, vec3(vUv + vec2(e, 0.0), vLayer)).rgb, vec3(0.33)) - h0, hv = dot(texture(tMap, vec3(vUv + vec2(0.0, e), vLayer)).rgb, vec3(0.33)) - h0; vec3 U = abs(vN.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), W = abs(vN.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); n = normalize(vN - (U * hu + W * hv) * 1.5 * smoothstep(9.0, 2.0, vD));
-      vec3 l = baked(texture2D(tLight, vLm).rgb) * lamps(vP) * (vN.y < -0.5 ? 1.25 : 1.0) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n), c = a * (l + dyn);
+      vec3 lmap = texture2D(tLight, vLm).rgb; if (uWet > 0.0 && vN.y > 0.5) { float q = uWet * smoothstep(0.1, 0.26, lmap.b), pool = smoothstep(0.52, 0.66, puddle(vP.xz * 0.55) * 0.65 + puddle(vP.xz * 1.7 + 9.0) * 0.35); a *= 1.0 - q * (0.3 + 0.25 * pool); gl = max(gl, q * (0.45 + 0.5 * pool)); n = normalize(mix(n, vN, q * pool)); } // 젖은 바닥: 어두워지고 되비춘다
+      vec3 l = baked(lmap) * lamps(vP) * (vN.y < -0.5 ? 1.25 : 1.0) + vec3(0.012, 0.014, 0.02); vec3 dyn = live(vP, n), c = a * (l + dyn);
       if (gl > 0.02 && vD < 14.0) { vec3 V = normalize(cameraPosition - vP), R = reflect(-V, n); float F = 0.04 + 0.7 * pow(1.0 - max(dot(V, n), 0.0), 4.0); vec3 env = volume(vP + vN * 0.25 + R * 0.9); c += env * F * gl * (0.5 + 0.9 * smoothstep(0.1, 0.9, abs(R.y))); for (int i = 0; i < ${SPOTS}; i++) { if (i >= uSpotN) break; vec3 L = uSpotP[i].xyz - vP; float q = length(L); if (q > uSpotP[i].w) continue; L /= q; if (-dot(L, uSpotD[i].xyz) <= uSpotD[i].w) continue; c += uSpotC[i] * smoothstep(uSpotD[i].w, 1.0, -dot(L, uSpotD[i].xyz)) * pow(max(dot(R, L), 0.0), 40.0) * gl * 0.35 / (1.0 + q * 0.25); } }
       gl_FragColor = vec4(uNv.x > 1.5 ? cold(a, vN, vD) : finish(c, vD), 1.0); }`,
 }));

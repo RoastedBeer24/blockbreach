@@ -1,6 +1,7 @@
 // 화면 위의 정보. 필요한 것만, 가장자리에.
 import { facts } from "../sim/clues";
 import { caps } from "./keys";
+import { gist } from "./gist";
 import { missionOf } from "../maps/missions";
 import { left, savable } from "../sim/medic";
 import { AMMO, THROWS, VESTS, TOOLS } from "../sim/arms";
@@ -20,6 +21,11 @@ export class Hud {
     for (const e of this.el.querySelectorAll<HTMLElement>("[id]")) this.$[e.id] = e;
   }
   private eyeOf = false;
+  /** 글자를 줄여 보이기: 바뀐 것만 잠깐 떴다가 사라진다 */ calm = true; private seen: Record<string, { k: string; t: number }> = {};
+  /** 모두 잠깐 다시 보인다. */
+  wake(ids = ["ammo", "body", "team", "goal"], t = 4): void { for (const id of ids) { const q = (this.seen[id] ??= { k: "", t: 0 }); q.t = Math.max(q.t, t); } }
+  /** 내용이 바뀌면 t초 보이고, stay면 늘 보인다. */
+  private hush(id: string, k: string, t: number, dt: number, stay = false): void { const q = (this.seen[id] ??= { k: "", t: 0 }); if (q.k !== k) { q.k = k; q.t = Math.max(q.t, t); } q.t -= dt; this.$[id].classList.toggle("dim", this.calm && !stay && q.t <= 0); }
   private put(id: string, h: string): void { if (id === "prompt" || id === "goal") h = caps(h); if (this.last[id] !== h) { this.last[id] = h; this.$[id].innerHTML = h; } }
   say(name: string, color: string, text: string): void { this.subs.push({ h: `<span><b style="color:${color}">${esc(name)}</b>${esc(text)}</span>`, t: 2.2 + text.length * 0.07 }); if (this.subs.length > 3) this.subs.shift(); }
   note(text: string, t = 2.6): void { if (this.notes.some((n) => n.h === text)) return; this.notes.push({ h: text, t }); if (this.notes.length > 3) this.notes.shift(); }
@@ -34,22 +40,24 @@ export class Hud {
     this.put("prompt", scope || this.wheel ? "" : o.prompt); $.bar.hidden = !w.hold.k; if (w.hold.k) ($.bar.firstElementChild as HTMLElement).style.width = `${clamp(w.hold.t / w.hold.need) * 100}%`;
     // ---- 탄약
     if (g) {
-      const G = stat(g), left = G.single ? g.mags[0] : g.mags.filter((m) => m > 0).length, bang = o.slot === 3;
+      const G = stat(g), left = G.single ? g.mags[0] : g.mags.filter((m) => m > 0).length, bang = o.slot === 3, boxed = G.mag > 10 && !G.single;
       if (o.slot === 3 && o.gadget) this.put("ammo", `<div class="g">${o.gadget === "robot" ? "Throwbot 2" : "기폭기"}</div><div class="n">${o.gadget === "robot" ? a.gearN : w.charges.filter((c) => c.by === a.id).length}<small>${o.gadget === "robot" ? "대" : "개 붙임"}</small></div><div class="m">왼쪽 단추로 ${o.gadget === "robot" ? "던지기 · 오른쪽 단추를 누르면 살살" : "터뜨리기"}</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === 3 ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`); else if (o.slot === 4) this.put("ammo", `<div class="g">${G.name}</div><div class="m">왼쪽 단추나 V로 공격</div><div id="slots">${SLOT.map((s, i) => `<span class="${i === 4 ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`); else
-      this.put("ammo", `<div class="g">${bang ? `${THROWS[w.pick].name} ${THROWS[w.pick].kind}` : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.left[w.pick] : g.id === "spray" ? Math.ceil(g.load / 8) : g.load}<small>${bang ? "개" : g.id === "spray" ? "초" : G.single ? `/ ${left}발${g.side ? ` · 옆 ${g.side}` : ""}` : `/ ${g.id === "bola" ? "카세트" : "탄창"} ${left}`}</small></div><div class="m">${bang ? `왼쪽 단추로 던지기${w.loose > w.left[w.pick] ? " · 4 길게: 고르기" : ""}` : `${AMMO[g.ammo].name}${g.id === "spray" ? " · 누르고 있기" : G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div>${bang ? "" : this.gadgets(w, o.point)}<div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`);
+      this.put("ammo", `<div class="g">${bang ? `${THROWS[w.pick].name} ${THROWS[w.pick].kind}` : G.name}</div><div class="n ${!bang && g.load <= G.mag * 0.25 ? "low" : ""}">${bang ? w.left[w.pick] : g.id === "spray" ? Math.ceil(g.load / 8) : this.calm && boxed ? `<em>${gist(g.load, G.mag)}</em>` : g.load}<small>${bang ? "개" : g.id === "spray" ? "초" : G.single ? `/ ${left}발${g.side ? ` · 옆 ${g.side}` : ""}` : `/ ${g.id === "bola" ? "카세트" : "탄창"} ${left}`}</small></div><div class="m">${bang ? `왼쪽 단추로 던지기${w.loose > w.left[w.pick] ? " · 4 길게: 고르기" : ""}` : `${AMMO[g.ammo].name}${g.id === "spray" ? " · 누르고 있기" : G.auto ? ` · ${o.semi ? "단발" : "연발"}` : ""}${a.reload > 0 ? " · 재장전 중" : ""}`}</div>${bang ? "" : this.gadgets(w, o.point)}<div id="slots">${SLOT.map((s, i) => `<span class="${i === o.slot ? "on" : ""}">${i + 1} ${s}${i === 3 ? ` ${w.thrown}` : ""}</span>`).join("")}</div>`);
     }
+    if (g) this.hush("ammo", `${g.id}|${g.ammo}|${o.slot}|${w.pick}|${w.loose}|${o.semi}|${o.point}|${g.mags.length}|${a.reload > 0}|${o.gadget}|${o.slot === 2 ? g.load : 0}|${w.lit(a)}|${a.laser}`, 3, dt, a.reload > 0);
     // ---- 가스와 방독면
     const G0 = Math.min(1, a.gas), smoke = a.hp > 0 ? st.smoke.inside : 0; $.gas.style.opacity = (Math.max(G0 * 0.95, smoke * 0.35)).toFixed(2); $.gas.style.setProperty("--b", `${(G0 * 0.34).toFixed(2)}rem`); $.gas.hidden = G0 < 0.02 && smoke < 0.02; $.mask.hidden = !a.masked; $.visor.hidden = a.visor <= 0 || a.hp <= 0 || w.heat || st.third; { const n = a.visor >= 100 ? 0 : a.visor > 50 ? 1 : 2; if ($.visor.dataset.n !== `${n}`) { $.visor.dataset.n = `${n}`; $.visor.querySelector("svg")!.innerHTML = [[112, 30], [44, 58]].slice(0, n).map(([x, y], k) => Array.from({ length: 11 }, (_, i) => { const t = i * 0.571 + k, L = 7 + ((i * 5 + k * 3) % 9) * 1.7; return `<path d="M${x} ${y}L${(x + Math.cos(t) * L * 0.5 + Math.sin(i * 3) * 0.8).toFixed(1)} ${(y + Math.sin(t) * L * 0.5).toFixed(1)}L${(x + Math.cos(t + 0.12) * L).toFixed(1)} ${(y + Math.sin(t + 0.12) * L).toFixed(1)}"/>`; }).join("") + `<circle cx="${x}" cy="${y}" r="1.1"/>`).join(""); } }
     this.put("air", w.mission && a.mask && !a.masked && (a.gas > 0.1 || smoke > 0.08) ? "<kbd>N</kbd>길게: 방독면 쓰기" : a.masked && !w.gas.any ? "<kbd>N</kbd>길게: 방독면 벗기" : a.gas > 0.35 && !a.mask ? "가스 때문에 앞이 잘 안 보인다. 밖으로 나가세요" : "");
     // ---- 몸
     const v = a.vest; this.put("body", `${a.bleed > 0.1 ? `<div class="bleed">피가 난다 <kbd>H</kbd>붕대 ${w.kits}</div>` : ""}<div class="t"><span>체력</span><b>${Math.max(0, Math.ceil(a.hp))}</b></div><div class="meter"><b style="width:${clamp(a.hp / 100) * 100}%;${a.hp < 35 ? "background:var(--red)" : ""}"></b></div><div class="t"><span>${VESTS[v].name}</span><b>${v === "plate" ? Math.max(0, Math.round(a.plate)) : v === "soft" ? "정상" : ""}</b></div>${v === "plate" ? `<div class="meter v"><b style="width:${clamp(a.plate / 100) * 100}%"></b></div>` : ""}${a.gear !== "none" ? `<div class="t gear"><span>${TOOLS[a.gear].kind}</span><b>${a.gear === "shield" ? (a.guard > 0.5 ? "들었음" : "등에 멤") : TOOLS[a.gear].n ? (w.bot && a.gear === "robot" ? "나가 있음" : a.gearN) : ""}</b></div>` : ""}`);
+    this.hush("body", `${Math.ceil(a.hp)}|${Math.round(a.plate)}|${a.vest}|${a.gear}|${a.gearN}`, 4, dt, a.hp < 35 || a.bleed > 0.1);
     // ---- 팀
     if (w.mission) {
       const p = w.squad.pick, name = p === 0 ? "전체" : p === 1 ? "A조" : p === 2 ? "B조" : w.actors[p - 10]?.name ?? "";
       const st2 = (b: (typeof w.actors)[0]) => { if (b.hp <= 0) return savable(w, b) ? `위급 ${left(w, b)}초` : "쓰러짐"; if (b.zap?.up) return "일어나는 중"; if (b.zap) return "감전"; if (w.stats.revolt.includes(w.me.id) && !b.man) return "명령 거부"; if (b.man) return `체력 ${Math.ceil(b.hp)}`; if ((w.squad.mem.get(b.id)?.target ?? -1) >= 0) return "교전 중"; const q = b.order; if (!q) return ""; if (q.k === "stack") return q.g.set ? "폭파 대기" : q.g.stage === "act" && q.g.worker === b.id ? "문 여는 중" : q.g.stage === "ready" && q.g.hold ? "돌입 대기" : "문으로 이동"; if (q.k === "rope" && q.g.stage === "ready") return "돌입 대기"; return { follow: "따라오는 중", hold: "경계", enter: "진입", cuff: "제압", treat: "응급 처치", rope: "레펠", snipe: "틈을 노리는 중", mend: "붕대 감는 중", chore: q.k === "chore" ? { peek: "문틈 확인", wedge: "문 막는 중", search: "수색", bang: "투척", disarm: "함정 푸는 중" }[q.what] : "", idle: "" }[q.k]; };
       const l = w.actors.filter((b) => b.side === "cop" && b !== a); this.put("team", l.length ? `<p><kbd>Tab</kbd>명령 받을 사람 <b>${name}</b></p>` + l.map((b) => `<div class="${b.hp <= 0 ? "x" : p === 0 || p === b.team || p === 10 + b.id ? "on" : ""}" style="--c:${TEAM[b.team]}"><b>${b.name}</b><span>${st2(b)}</span></div>`).join("") : "");
     } else this.put("team", "");
-    this.put("goal", o.goal); if (this.card && (this.card.t -= dt) <= 0) this.card = null; { const c = this.card; this.put("card", c && !this.wheel && !this.map ? `<h3>${esc(c.title)}</h3><p>${esc(c.body)}</p>${c.fact ? `<p class="f">${esc(c.fact)}</p>` : ""}` : ""); }
+    this.put("goal", o.goal); this.hush("goal", o.goal, 14, dt, w.phase !== "play" || !w.mission); this.hush("team", this.last.team ?? "", 5, dt, w.cops().some((b) => b !== a && b.hp <= 0 && savable(w, b))); if (this.map) this.wake(undefined, 2); if (this.card && (this.card.t -= dt) <= 0) this.card = null; { const c = this.card; this.put("card", c && !this.wheel && !this.map ? `<h3>${esc(c.title)}</h3><p>${esc(c.body)}</p>${c.fact ? `<p class="f">${esc(c.fact)}</p>` : ""}` : ""); }
     // ---- 말과 알림
     for (const s of this.subs) s.t -= dt; this.subs = this.subs.filter((s) => s.t > 0); this.put("subs", this.subs.map((s) => s.h).join("<br>")); for (const s of this.notes) s.t -= dt; this.notes = this.notes.filter((s) => s.t > 0); this.put("note", this.notes.map((s) => `<div>${esc(s.h)}</div>`).join(""));
     // ---- 이름표와 명령 표시

@@ -8,6 +8,7 @@ import { hollowNear, stepNest, stepTraps, type Nest } from "./duty";
 import { castClues, clueNear, type Clue } from "./clues";
 import { castDeal, proofNear, proofsLeft, stepDeal, type Deal } from "./deal";
 import { stepCiv } from "./civs";
+import { settle, sway } from "./nerve";
 import { clamp, damp, dist2, dist3, fwd, lerp, near, Rng, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import { inSights, slain, slip, stepFriend, type Slip } from "./friend";
 import { lain, live, stepZap, wired, zapAgain, zapFail, zapOn, type Zap } from "./shock";
@@ -199,6 +200,8 @@ export class World {
   cops(): Actor[] { return this.actors.filter((a) => a.side === "cop" && a.hp > 0 && a.pose === "stand"); }
 
   // ---- 말과 소리
+  /** 오는 길에 이미 들은 상황실의 말. */
+  told(k: Call): void { this.dispatch.heard(k); }
   say(a: Actor, k: Line, force = false): void {
     if (this.link) { if (a === this.me && !this.mute) this.link("say", [k]); return; }
     if (a.hp <= 0 || (!force && this.t - a.talkT < 2.2)) return;
@@ -599,7 +602,7 @@ export class World {
     for (const q of this.sp.doors) { const w = v3(q.def.x, q.def.y + 1.1, q.def.z), L = dist3(e, w); if (L > 2.3 || q.broken) continue; const l = Math.hypot(w.x - e.x, w.z - e.z) || 1, dot = ((w.x - e.x) * d.x + (w.z - e.z) * d.z) / (l * Math.max(0.2, Math.hypot(d.x, d.z))); if (dot > 0.62 && L < bs) (bs = L), (best = { k: "door", id: q.i, label: Math.abs(q.to) > 0.5 ? "문 닫기" : q.wedged && this.sp.side(q, m.x, m.z) === q.wedge ? "쐐기 빼기" : q.locked && this.sp.side(q, m.x, m.z) === q.inner ? "잠금 풀고 문 열기" : (q.locked || q.wedged) && q.tried ? q.locked ? "잠긴 문" : "막힌 문" : "문 열기" }); }
     if (best.k === "none" && this.mission && !m.rope) { const i = hollowNear(this); if (i >= 0) best = { k: "nook", id: i, label: /bed/.test(this.map.def.props[i].m) ? "침대 밑 보기" : "옷장 열어 보기" }; }
     if (m.seat) return best; let top = 0;
-    this.map.def.uses.forEach((u, i) => { if ((u.k === "bin" && !this.carrying) || (u.k === "book" && this.deal?.known)) return; const w = v3(u.x, u.y, u.z), L = dist3(e, w); if (L > u.r + 1.3) return; const dot = ((w.x - e.x) * d.x + (w.y - e.y) * d.y + (w.z - e.z) * d.z) / L; const q = dot - (u.r > 1 ? 0.12 : 0); if (dot < (u.r > 1 ? 0.55 : 0.8) || q <= top || L > bs + 0.2) return; top = q; // 넓은 자리(탁자, 차)는 또렷이 보는 작은 것에 양보한다
+    this.map.def.uses.forEach((u, i) => { if (u.k === "van" && this.mission && this.phase === "play") return; /* 일하는 중에 잘못 눌러 떠나지 않게. 그만두기는 멈춤 창에 있다 */ if ((u.k === "bin" && !this.carrying) || (u.k === "book" && this.deal?.known)) return; const w = v3(u.x, u.y, u.z), L = dist3(e, w); if (L > u.r + 1.3) return; const dot = ((w.x - e.x) * d.x + (w.y - e.y) * d.y + (w.z - e.z) * d.z) / L; const q = dot - (u.r > 1 ? 0.12 : 0); if (dot < (u.r > 1 ? 0.55 : 0.8) || q <= top || L > bs + 0.2) return; top = q; // 넓은 자리(탁자, 차)는 또렷이 보는 작은 것에 양보한다
       best = { k: "use", id: i, label: u.k === "light" ? (this.dark ? "불 켜기" : "불 끄기") : u.k === "power" ? (this.power ? "전기 내리기" : "전기 올리기") : u.label }; });
     return best;
   }
@@ -632,7 +635,8 @@ export class World {
       }
     }
     const back = a === this.me ? 7 : 5;
-    a.kickP = damp(a.kickP, 0, back, DT); a.kickY = damp(a.kickY, 0, back, DT); a.bloom = damp(a.bloom, 0, 6, DT);
+    if (a === this.me) { a.kickP -= this.swP; a.kickY -= this.swY; }
+    a.kickP = damp(a.kickP, 0, back, DT); a.kickY = damp(a.kickY, 0, back, DT); if (a === this.me) { settle(this, DT); [this.swP, this.swY] = sway(this, g?.pw ?? 1); a.kickP += this.swP; a.kickY += this.swY; } a.bloom = damp(a.bloom, 0, 6, DT);
   }
 
   // ---- 한 틱
@@ -666,7 +670,7 @@ export class World {
     for (const q of this.targets) { q.hit = Math.max(0, q.hit - DT); if (!q.hit) q.up = near(q.up, 1, DT * 2.4); }
     if (this.mission && this.phase === "play" && !proofsLeft(this) && !this.actors.some((a) => (a.side === "sus" && !a.safe) || (a.side === "civ" && a.hp > 0 && !a.safe))) {
       if (this.actors.some((a) => a.side === "civ") && !this.actors.some((a) => a.side === "civ" && a.hp > 0)) { this.phase = "fail"; this.failT = this.t; this.failWhy = "구할 사람이 모두 숨졌다"; this.ev.push({ t: "ui", k: "note", text: this.failWhy }, { t: "ui", k: "fail" }); return; }
-      this.phase = "clear"; this.ev.push({ t: "ui", k: "clear" }); const c = this.actors.find((a) => a.side === "cop" && a !== this.me && a.hp > 0); if (c) this.say(c, "clearAll", true); }
+      this.phase = "clear"; this.ev.push({ t: "ui", k: "clear" }); if (!this.power) this.setPower(true); /* 상황이 끝나면 불을 켠다 */ const c = this.actors.find((a) => a.side === "cop" && a !== this.me && a.hp > 0); if (c) this.say(c, "clearAll", true); }
   }
   /** 다른 컴퓨터가 알려 온 자리로 매끄럽게 흘러간다. */
   private flow(a: Actor): void { const f = a.far!, k = 1 - Math.exp(-DT * 20); f.x += a.vx * DT; f.z += a.vz * DT; if (dist3(a, f) > 1.6) { a.x = a.px = f.x; a.y = a.py = f.y; a.z = a.pz = f.z; } else { a.x += (f.x - a.x) * k; a.y += (f.y - a.y) * k; a.z += (f.z - a.z) * k; } a.yaw = wrap(a.yaw + wrap(f.yaw - a.yaw) * k); a.pitch += (f.pitch - a.pitch) * k; }
@@ -743,6 +747,7 @@ export class World {
   }
   private wasLit = true; private wasVis = false;
   /** 사격장의 불. */
+  /** 긴장 (0~1). nerve.ts */ tense = 0; /** 오래 달려 찬 숨 */ puffed = 0; private swP = 0; private swY = 0;
   dark = false;
   /** 총을 내려야 하는 곳인가. 본부에서는 사격장의 사로에서 표적 쪽을 볼 때만 쏠 수 있다. */
   get safe(): boolean {

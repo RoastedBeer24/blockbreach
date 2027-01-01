@@ -9,6 +9,8 @@ export class Dispatch {
   /** 한 번만 하는 말을 줄에 세운다. 팀의 무전이 비어야 나가고, 늦으면 버린다. */
   private ask(w: World, k: Call, after = 1.2, hold = 9): void { if (this.done.has(k)) return; this.done.add(k); this.wait.push({ k, at: w.t + after, by: w.t + after + hold }); }
   private emit(w: World, k: Call, p?: V3): number { const l = RADIO[k] as readonly string[], i = Math.floor(this.rng.next() * l.length); w.ev.push({ t: "radio", k, i, ...(p ? { p } : {}) }); return lasts(l[i], `${k}.${i}`, true) + 0.2; }
+  /** 오는 차 안에서 이미 들은 말은 다시 하지 않는다. */
+  heard(k: Call): void { this.done.add(k); }
   step(w: World): void { w.mission ? this.field(w) : this.station(w); }
   private field(w: World): void {
     const S = w.stats, cops = w.actors.filter((a) => a.side === "cop"), D = w.deal; if (w.t > 1.4 && !this.done.has("startHouse") && !this.done.has("startMotel") && !this.done.has("startRoof") && !this.done.has("startCold")) this.ask(w, w.map.def.id === "house" ? "startHouse" : w.map.def.id === "cold" ? "startCold" : w.from === "roof" ? "startRoof" : "startMotel", 0.4, 30);

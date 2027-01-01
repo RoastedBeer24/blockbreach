@@ -98,25 +98,25 @@ put("roof_ac", 7.6, 6.2, 0, 9); put("roof_ac", 12.4, 5.4, 1, 9); put("water_tank
 const line = (x0: number, z0: number, x1: number, z1: number) => extras.push({ b: box(x0, -0.02, z0, x1, 0.012, z1), mat: "stripe", stuff: "stone", walk: true });
 for (let x = 1.2; x < 22; x += 3) if (Math.abs(x - 10.2) > 1) line(x, 14.6, x + 0.12, 19.2);
 extras.push({ b: box(-0.4, -0.02, 12, W + 0.4, 0.03, 13.5), mat: "path", stuff: "stone", walk: true });
-put("car", 2.75, 16.9, 0); put("car", 17.8, 16.7, 2); put("car", 20.8, 17, 0); put("van", 9.9, 21.2, 1); put("motel_sign", 25, 18.4, 0); put("office_sign", 9.65, 12, 0, 2.62);
+put("car", 2.75, 16.9, 0); put("car", 17.8, 16.7, 2); put("car", 20.8, 17, 0); put("van", 33, 19.9, 0); put("patrol", 26.6, 23.3, 1); put("ambulance", 6.4, 23.3, 3); put("patrol", -4.9, 22, 0); for (const z of [19, 21, 23]) put("tape", -6.4, z, 1); put("street_lamp", 31, 24.2, 2); put("tree", 34.4, 9, 0, -0.02); put("tree", 37.4, 12.6, 1, -0.02); put("motel_sign", 25, 18.4, 0); put("office_sign", 9.65, 12, 0, 2.62);
 put("street_lamp", -2, 13, 1); put("street_lamp", 14, 23.4, 2); put("street_lamp", 24, 13.2, 3); put("lamp_wall", -0.08, 7.4, 3, 2.5); put("lamp_wall", W + 0.08, 7.4, 1, 2.5); put("lamp_wall", 19.6, -0.08, 2, 2.5); put("lamp_wall", 8, -0.08, 2, 2.5); put("lamp_wall", 8.95, 12.08, 0, 2.3); put("lamp_wall", 10.35, 12.08, 0, 2.3);
-put("dumpster", 15.4, -1.4, 0); put("pallet", 3.0, -1.1, 1); put("boxes", 17.6, -0.7); put("trash_can", 11.2, 12.4, 0, 0.03); put("trash_can", 12, 12.4, 0, 0.03); put("bench", 6.6, 12.3, 0, 0.03); put("ice_machine", 13.4, 12.42, 0, 0.03); for (const x of [-1.6, 23.7]) put("hedge", x, 9.4, 1); for (const x of [1.0, 18.6]) put("hedge", x, 12.42, 0, 0.03); put("cone", 13.8, 15); put("cone", 13.8, 19); put("tree", -4.4, 2, 1, -0.02); put("tree", 27, 3.4, 0, -0.02); put("tree", -4.4, 20, 2, -0.02);
-for (let x = -6; x <= 29; x += 2) put("fence", x, -5.95); for (let z = -5; z <= 11; z += 2) { put("fence", -6.95, z, 1); put("fence", 29.95, z, 3); }
-lamps.push({ x: -0.9, y: 4.7, z: 13, power: 3, ch: 1 }, { x: 14, y: 4.7, z: 22.2, power: 3.2, ch: 1 }, { x: 22.8, y: 4.7, z: 13.2, power: 3, ch: 1 }, { x: 25, y: 3.6, z: 18.7, power: 2.2, ch: 1 }, { x: 25, y: 3.6, z: 18.1, power: 1.6, ch: 1 }, { x: 9.65, y: 2.5, z: 12.5, power: 0.9, ch: 1 }, { x: -0.4, y: 2.4, z: 7.4, power: 0.7, ch: 1 }, { x: W + 0.4, y: 2.4, z: 7.4, power: 0.7, ch: 1 }, { x: 19.6, y: 2.4, z: -0.4, power: 0.8, ch: 1 }, { x: 8, y: 2.4, z: -0.4, power: 0.8, ch: 1 });
+put("dumpster", 15.4, -1.4, 0); put("pallet", 3.0, -1.1, 1); put("boxes", 17.6, -0.7); put("trash_can", 11.2, 12.4, 0, 0.03); put("trash_can", 12, 12.4, 0, 0.03); put("bench", 6.6, 12.3, 0, 0.03); put("ice_machine", 13.4, 12.42, 0, 0.03); for (const x of [-1.6, 23.7]) put("hedge", x, 9.4, 1); for (const x of [1.0, 18.6]) put("hedge", x, 12.42, 0, 0.03); put("cone", 13.8, 15); put("cone", 13.8, 19); put("tree", -4.4, 2, 1, -0.02); put("tree", 27, 3.4, 0, -0.02); put("tree", -4.4, 17.4, 2, -0.02);
+for (let x = -6; x <= 38; x += 2) put("fence", x, -5.95); for (let z = -5; z <= 11; z += 2) { put("fence", -6.95, z, 1); put("fence", 29.95, z, 3); }
+lamps.push({ x: -0.9, y: 4.7, z: 13, power: 3, ch: 1 }, { x: 14, y: 4.7, z: 22.2, power: 3.2, ch: 1 }, { x: 31, y: 4.7, z: 23, power: 2.6, ch: 1 }, { x: 22.8, y: 4.7, z: 13.2, power: 3, ch: 1 }, { x: 25, y: 3.6, z: 18.7, power: 2.2, ch: 1 }, { x: 25, y: 3.6, z: 18.1, power: 1.6, ch: 1 }, { x: 9.65, y: 2.5, z: 12.5, power: 0.9, ch: 1 }, { x: -0.4, y: 2.4, z: 7.4, power: 0.7, ch: 1 }, { x: W + 0.4, y: 2.4, z: 7.4, power: 0.7, ch: 1 }, { x: 19.6, y: 2.4, z: -0.4, power: 0.8, ch: 1 }, { x: 8, y: 2.4, z: -0.4, power: 0.8, ch: 1 });
 // 복도와 로비를 어슬렁거리는 자리
 sus.push({ x: 8, z: 6, y: 3, room: "hall2" }, { x: 14, z: 6.2, y: 6, room: "hall3" }, { x: 9.8, z: 8.4, y: 0, room: "lobby" }, { x: 14.6, z: 9.4, y: 0, room: "office" }, { x: 20, z: 2.6, y: 0, room: "plant" }); civ.push({ x: 12.3, z: 9.2, y: 0, room: "lobby" }, { x: 17.2, z: 8.6, y: 0, room: "office" }, { x: 13.6, z: 3.6, y: 0, room: "laundry" });
 
 /** 증거물을 놓을 자리: 방 안의 바닥 (상자), 탁자나 침대 옆 (장부). */
 export const motelMap: MapDef = {
   id: "motel", floors: F, name: "모텔 총기 거래",
-  ground: [{ b: box(-7, -0.4, -7, 30, 0, 25), mat: "asphalt" }, { b: box(-7, -0.4, -7, -1.2, 0, 11.5), mat: "grass" }, { b: box(23.3, -0.4, -7, 30, 0, 11.5), mat: "grass" }, { b: box(-7, -0.4, 18, -2.6, 0, 25), mat: "grass" }, { b: box(23, -0.4, 16.4, 27, 0, 20.4), mat: "grass" }],
+  ground: [{ b: box(-7, -0.4, -7, 39, 0, 25), mat: "asphalt" }, { b: box(30, -0.4, -7, 39, 0, 15), mat: "grass" }, { b: box(-7, -0.4, -7, -1.2, 0, 11.5), mat: "grass" }, { b: box(23.3, -0.4, -7, 30, 0, 11.5), mat: "grass" }, { b: box(-7, -0.4, 18, -2.6, 0, 25), mat: "grass" }, { b: box(23, -0.4, 16.4, 27, 0, 20.4), mat: "grass" }],
   mass: [{ b: box(0, 0, 0, W, 3, D), mat: "stucco_low", stuff: "stone" }, { b: box(0, 3, 0, W, TOP, D), mat: "stucco", stuff: "stone" }, { b: box(0, -0.4, 0, W, 0, D), mat: "stone", stuff: "stone" }, { b: box(0, TOP, 0, 3.1, 11.7, 5), mat: "stucco", stuff: "stone" }],
   rooms, extras, doors, windows, props: P, lamps,
   carve: [{ b: box(8.4, 0, 7, 11.4, 2.35, 7.2), mat: "trim" }, { b: box(3.1, 9, 0.25, W - 0.25, TOP, D - 0.25), mat: "stucco", sill: "gravel" }, { b: box(0.25, 9, 5, 3.1, TOP, D - 0.25), mat: "stucco", sill: "gravel" }],
-  bounds: box(-7, -0.4, -7, 30, 14, 25),
-  spawn: [{ x: 11.6, y: 0, z: 19, yaw: 0.3 }, { x: 10.6, y: 0, z: 19, yaw: 0.2 }, { x: 12.6, y: 0, z: 18.6, yaw: 0.2 }, { x: 11.2, y: 0, z: 18, yaw: 0.2 }, { x: 12.4, y: 0, z: 17.6, yaw: 0.2 }],
+  bounds: box(-7, -0.4, -7, 39, 14, 25),
+  spawn: [{ x: 35.9, y: 0, z: 20.7, yaw: 0.5 }, { x: 37.1, y: 0, z: 21.4, yaw: 0.5 }, { x: 35.6, y: 0, z: 22.1, yaw: 0.5 }, { x: 37.5, y: 0, z: 20, yaw: 0.5 }, { x: 36.9, y: 0, z: 22.7, yaw: 0.5 }],
   roof: [{ x: 4.6, y: 9, z: 6.2, yaw: Math.PI }, { x: 3.9, y: 9, z: 7.4, yaw: Math.PI }, { x: 5.2, y: 9, z: 7.2, yaw: Math.PI }, { x: 3.7, y: 9, z: 5.6, yaw: Math.PI }, { x: 4.4, y: 9, z: 8.2, yaw: Math.PI }],
   sus, civ, sky: 0.3,
   tune: { sus: [6, 8], heavy: 1, vest: 0.8, hostage: 0.4, ease: 0.35 },
-  uses: [{ k: "book", label: "숙박부 보기", x: 16.45, y: 0.85, z: 11.3, r: 0.6 }, { k: "power", label: "차단기", x: 21.7, y: 1.5, z: 3.3, r: 0.55 }, { k: "van", label: "본부로 복귀", x: 9.9, y: 1.2, z: 21.2, r: 2.9 }],
+  uses: [{ k: "book", label: "숙박부 보기", x: 16.45, y: 0.85, z: 11.3, r: 0.6 }, { k: "power", label: "차단기", x: 21.7, y: 1.5, z: 3.3, r: 0.55 }, { k: "van", label: "본부로 복귀", x: 33, y: 1.2, z: 19.9, r: 2.9 }],
 };

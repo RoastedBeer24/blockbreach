@@ -61,7 +61,7 @@ for (const [x, z] of [[13.5, 9], [11.6, 3.2], [16, 3.2], [8.4, 5.4], [3.2, 2.8],
 // ---- 바깥
 for (let x = -7; x <= 25; x += 2) { put("fence", x, -6.95); }
 for (let z = -6; z <= 14; z += 2) { put("fence", -7.95, z, 1); put("fence", 25.95, z, 3); }
-put("hedge", 11.4, 12.7); put("hedge", 15.6, 12.7); put("tree", 21.8, 9, 1, -0.02); put("tree", -4.6, 1, 0, -0.02); put("tree", 21.6, -3.6, 2, -0.02); put("mailbox", 13.2, 15.8); put("street_lamp", 12.4, 20.4, 2); put("street_lamp", 0.4, 20.4, 2); put("van", 6.6, 18.6, 1); put("trash_can", -0.6, 9.2); put("trash_can", -0.6, 8.5); put("lamp_wall", 6.7, 12.08, 0, 2.1); put("lamp_wall", 11.2, -0.08, 2, 2.2); put("pallet", -1.6, 3.2, 1); put("dining_table", 15.5, -2.8); put("chair", 14.8, -3.75); put("chair", 16.2, -1.85, 2); put("cone", 4, 16.8); put("cone", 9.4, 16.9);
+put("hedge", 11.4, 12.7); put("hedge", 15.6, 12.7); put("tree", 21.8, 9, 1, -0.02); put("tree", -4.6, 1, 0, -0.02); put("tree", 21.6, -3.6, 2, -0.02); put("mailbox", 13.2, 15.8); put("street_lamp", 12.4, 20.4, 2); put("street_lamp", 0.4, 20.4, 2); put("street_lamp", 25.4, 20.2, 2); put("van", 26.2, 22.8, 1); put("ambulance", 16.5, 26, 3); put("patrol", 7.4, 25.8, 1); put("patrol", -10, 20.4, 0); for (const z of [17.6, 19.6, 21.6, 23.6, 25.6]) put("tape", -12.6, z, 1); put("trash_can", -0.6, 9.2); put("trash_can", -0.6, 8.5); put("lamp_wall", 6.7, 12.08, 0, 2.1); put("lamp_wall", 11.2, -0.08, 2, 2.2); put("pallet", -1.6, 3.2, 1); put("dining_table", 15.5, -2.8); put("chair", 14.8, -3.75); put("chair", 16.2, -1.85, 2); put("cone", 4, 16.8); put("cone", 9.4, 16.9);
 
 const win = (x: number, z: number, axis: "x" | "z", w: number, y = 0, h = 1.25, sill = 0.95) => ({ x, z, y, axis, w, h, sill });
 export const houseMap: MapDef = {
@@ -112,10 +112,10 @@ export const houseMap: MapDef = {
   lamps: [
     { x: 13.5, y: 2.55, z: 9, power: 1.25, ch: 0 }, { x: 17.25, y: 1.5, z: 6.65, power: 0.4, ch: 0 }, { x: 13.5, y: 2.55, z: 3.4, power: 0.95, ch: 0 }, { x: 11, y: 2.55, z: 3.4, power: 0.7, ch: 0 }, { x: 8.4, y: 2.55, z: 10.2, power: 0.8, ch: 0 }, { x: 8.4, y: 2.55, z: 3.3, power: 0.7, ch: 0 }, { x: 3, y: 2.55, z: 2.8, power: 0.9, ch: 0 }, { x: 3, y: 2.55, z: 8.6, power: 0.75, ch: 0 }, { x: 6.85, y: 2.55, z: 1.1, power: 0.35, ch: 0 },
     { x: 13.5, y: 5.55, z: 9, power: 1.0, ch: 0 }, { x: 11.6, y: 5.55, z: 3.2, power: 0.85, ch: 0 }, { x: 16, y: 5.55, z: 3.2, power: 0.8, ch: 0 }, { x: 8.4, y: 5.55, z: 5.4, power: 0.8, ch: 0 }, { x: 3.2, y: 5.55, z: 2.8, power: 0.85, ch: 0 }, { x: 3.2, y: 5.55, z: 8.8, power: 0.9, ch: 0 }, { x: 7.8, y: 5.55, z: 10.7, power: 0.35, ch: 0 },
-    { x: 12.4, y: 4.7, z: 19.3, power: 3.2, ch: 1 }, { x: 0.4, y: 4.7, z: 19.3, power: 3.2, ch: 1 }, { x: 6.7, y: 2.0, z: 12.35, power: 0.7, ch: 1 }, { x: 11.2, y: 2.1, z: -0.4, power: 0.7, ch: 1 },
+    { x: 12.4, y: 4.7, z: 19.3, power: 3.2, ch: 1 }, { x: 0.4, y: 4.7, z: 19.3, power: 3.2, ch: 1 }, { x: 6.7, y: 2.0, z: 12.35, power: 0.7, ch: 1 }, { x: 11.2, y: 2.1, z: -0.4, power: 0.7, ch: 1 }, { x: 25.4, y: 4.7, z: 19, power: 2.6, ch: 1 },
   ],
   bounds: box(-14, -0.4, -12, 32, 12, 28),
-  spawn: [{ x: 10.9, y: 0, z: 17.6, yaw: 0.35 }, { x: 10, y: 0, z: 18.6, yaw: 0.2 }, { x: 11.9, y: 0, z: 18.4, yaw: 0.2 }, { x: 10.7, y: 0, z: 19.6, yaw: 0.2 }, { x: 11.7, y: 0, z: 19.4, yaw: 0.2 }],
+  spawn: [{ x: 28.9, y: 0, z: 25.1, yaw: 1.35 }, { x: 27.8, y: 0, z: 25.5, yaw: 1.35 }, { x: 30.2, y: 0, z: 24.8, yaw: 1.35 }, { x: 28.4, y: 0, z: 26.6, yaw: 1.35 }, { x: 29.8, y: 0, z: 26.4, yaw: 1.35 }],
   sus: [
     { x: 11.6, z: 8.2, y: 0, room: "living" }, { x: 16.6, z: 10.3, y: 0, room: "living" }, { x: 11.2, z: 4.6, y: 0, room: "kitchen" }, { x: 16.6, z: 3.0, y: 0, room: "kitchen" }, { x: 8.4, z: 6, y: 0, room: "hall" }, { x: 3.4, z: 4.2, y: 0, room: "study" }, { x: 4.9, z: 9.6, y: 0, room: "garage" },
     { x: 8.3, z: 6, y: F2, room: "hall2" }, { x: 11, z: 9.2, y: F2, room: "master" }, { x: 16.45, z: 9.5, y: F2, room: "master" }, { x: 11.2, z: 4.4, y: F2, room: "bed2" }, { x: 3.8, z: 4.2, y: F2, room: "kid" }, { x: 3.4, z: 7.4, y: F2, room: "play" }, { x: 4.8, z: 9.6, y: F2, room: "play" },
@@ -126,5 +126,5 @@ export const houseMap: MapDef = {
   sky: 0.32,
   // 첫 임무이자 튜토리얼이다. 적이 적고 굼뜨다
   tune: { sus: [3, 5], heavy: 0.4, vest: 0.5, hostage: 0.35, ease: 1 },
-  uses: [{ k: "power", label: "차단기", x: 5.9, y: 1.5, z: 8.9, r: 0.55 }, { k: "van", label: "본부로 복귀", x: 6.6, y: 1.2, z: 18.6, r: 2.9 }],
+  uses: [{ k: "power", label: "차단기", x: 5.9, y: 1.5, z: 8.9, r: 0.55 }, { k: "van", label: "본부로 복귀", x: 26.2, y: 1.2, z: 22.8, r: 2.9 }],
 };
