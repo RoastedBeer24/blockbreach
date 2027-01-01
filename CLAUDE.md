@@ -30,7 +30,7 @@ npm run sound          # 소리의 크기를 잰다. 소리를 고친 뒤 -- fit
 npm run e2e            # 빌드한 게임을 진짜로 눌러 본다. 소리 크기의 차례와 아래의 stress도 본다
 npm run lan            # 두 창을 진짜로 이어 함께하기를 눌러 본다 (빌드한 뒤, 1분)
 node tools/photos.mjs  # 브리핑의 현장 사진과 얼굴을 다시 찍는다 (빌드한 뒤. 맵이나 사람 모델을 크게 고쳤을 때)
-npm run pages          # 빌드한 게임을 GitHub Pages에 올린다 (누구나 볼 수 있다. 사용자가 올리라고 할 때만). 설치 정보(tools/app/)는 여기서 붙는다. 올리지 않고 만들어만 보려면 bash tools/pages.sh 폴더
+npm run pages          # 빌드한 게임을 GitHub Pages에 올린다 (누구나 볼 수 있다. 사용자가 시킨 일을 마치고 시험을 통과하면 여기에 올린다. 아티팩트에는 더 올리지 않는다). 설치 정보(tools/app/)는 여기서 붙는다. 올리지 않고 만들어만 보려면 bash tools/pages.sh 폴더
 npx tsx tools/overlap.ts   # 놓인 소품끼리 파고든 곳. 소품을 옮기면 본다
 TOOL=raid npx tsx tools/audit.ts 2 200 front   # 봇이 노는 동안 튀는 뼈, 벽 속의 총구와 머리, 겹친 몸을 센다 (TOOL=play는 주택). 동작이나 충돌을 고치면 돌린다
 npm run stress         # 두 맵에서 아무 키나 눌러 보고, 장비 창을 마구 누르고, 문의 방법 창과 진입 도구와 깜박이는 면을 본다 (1분). 모텔은 `node tools/stress.mjs 3000 motel`
