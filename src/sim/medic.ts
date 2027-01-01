@@ -13,12 +13,12 @@ export const hasKit = (a: Actor): boolean => a.gear === "medkit" && a.gearN > 0;
 /** 바라보고 있는, 살릴 수 있는 사람. */
 export function patient(w: World): number {
   const m = w.me; if (!hasKit(m)) return -1; const e = w.eye(m), d = fwd(m.yaw, m.pitch); let best = -1, bs = 0.82;
-  for (const b of w.actors) if (b !== m && savable(w, b)) for (const c of bodyAt(b)) { const L = dist3(e, c); if (L > 2.2) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L + (m.pitch < -0.45 && Math.hypot(c.x - m.x, c.z - m.z) < 1.1 ? 0.2 : 0); if (q > bs) (bs = q), (best = b.id); }
+  for (const b of w.actors) if (b !== m && savable(w, b)) for (const c of bodyAt(b)) { const L = dist3(e, c); if (L > 2.2) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L + (m.pitch < -0.45 && Math.hypot(c.x - m.x, c.z - m.z) < 1.1 ? 0.2 : 0); if (q > bs && !w.sp.walled(e, c)) (bs = q), (best = b.id); }
   return best;
 }
 export function treat(w: World, by: Actor, b: Actor): boolean {
   if (w.link) { w.link("treat", [b.id]); return hasKit(by); }
-  if (!hasKit(by) || !savable(w, b) || dist3(by, b) > 2.8) return false; by.gearN--; b.saved = true; w.stats.saved++;
+  if (!hasKit(by) || !savable(w, b) || dist3(by, b) > 2.8 || (!by.man && !w.handy(by, b))) return false; by.gearN--; b.saved = true; w.stats.saved++;
   if (b.side === "cop") { w.stats.mates--; stand(w, b); } else if (b.side === "civ") w.stats.civDead--;
   w.ev.push({ t: "ui", k: "order", text: `${b.side === "cop" ? b.name : b.side === "civ" ? "민간인" : "용의자"}의 숨을 붙잡았다` }); return true;
 }
@@ -42,7 +42,7 @@ function besides(w: World, a: Actor, b: Actor, c: V3): V3 {
 /** 팀원의 한 틱. 끝났거나 할 수 없으면 참. */
 export function stepTreat(w: World, a: Actor, o: { id: number; t: number }, danger: boolean): boolean {
   const b = w.actors[o.id]; if (!savable(w, b) || !hasKit(a) || danger) return true; const c: V3 = b.rag ? middle(b.rag) : b; a.aiming = false;
-  const near = dist2(a, c) < 0.95 && Math.abs(a.y - b.y) < 0.8; if (!near || o.t <= 0) { const p = besides(w, a, b, c), at = dist2(a, p) < 0.3; if (!at && !(near && a.nav.fail)) { o.t = 0; if (!w.go(a, p, near ? 1.6 : 3.1, 0.25)) { if (!a.nav.fail) return false; if (!near) return true; } } }
+  const near = dist2(a, c) < 0.95 && Math.abs(a.y - b.y) < 0.8 && w.handy(a, b); if (!near || o.t <= 0) { const p = besides(w, a, b, c), at = dist2(a, p) < 0.3; if (!at && !(near && a.nav.fail)) { o.t = 0; if (!w.go(a, p, near ? 1.6 : 3.1, 0.25)) { if (!a.nav.fail) return false; if (!near) return true; } } }
   w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, c.x, c.z), DT * 7); a.pitch = damp(a.pitch, -0.7, 5, DT); a.crouch = damp(a.crouch, 1, 7, DT); a.tend = b.id; o.t += DT; if (o.t < TREAT_AI) return false; treat(w, a, b); return true;
 }
 export const left = (w: World, b: Actor): number => Math.ceil(clamp((SAVE - (w.t - b.deadT)) / SAVE) * SAVE);

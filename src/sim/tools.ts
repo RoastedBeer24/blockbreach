@@ -104,7 +104,7 @@ export function stepBot(w: World, turn: number, go: number): void {
   if ((b.eye += DT) > 0.3) { b.eye = 0; if (w.t - b.heard > 4) for (const a of w.actors) if (a.brain && w.able(a) && dist3(a, b) < 5 && w.inFov(a, b.x, b.z, 0.9) && w.sp.clear(w.eye(a), v3(b.x, b.y + 0.1, b.z))) { b.heard = w.t; hearSuspect(w, a, v3(b.x, b.y + 1, b.z), 9, null); } }
 }
 /** 로봇을 주울 수 있는 자리에 있는가. */
-export function botNear(w: World): boolean { const b = w.bot, m = w.me; if (!b || b.fly || m.hp <= 0) return false; return dist2(m, b) < 1.5 && Math.abs(m.y - b.y) < 0.8 && Math.abs(wrap(yawTo(m.x, m.z, b.x, b.z) - m.yaw)) < 0.7 && m.pitch < -0.25; }
+export function botNear(w: World): boolean { const b = w.bot, m = w.me; if (!b || b.fly || m.hp <= 0) return false; return dist2(m, b) < 1.5 && Math.abs(m.y - b.y) < 0.8 && Math.abs(wrap(yawTo(m.x, m.z, b.x, b.z) - m.yaw)) < 0.7 && m.pitch < -0.25 && !w.sp.walled(w.eye(m), v3(b.x, b.y + 0.12, b.z)); }
 export function takeBot(w: World): void { if (w.link) { w.link("takeBot", []); w.bot = null; return; } if (!w.bot) return; w.bot = null; w.me.gearN++; }
 /** 쐐기를 박거나 뺀다. 문 밑에 괴는 것이라 박은 쪽에서만 뺄 수 있다. */
 export function setWedge(w: World, d: Door, by: Actor, on: boolean, but?: number): boolean {

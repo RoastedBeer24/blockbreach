@@ -115,7 +115,7 @@ type Aim = { k: "door"; door: number } | { k: "cuff"; id: number } | { k: "snipe
 function aimed(): Aim | null {
   if (!w.mission || !picked(w).length) return null; const a = w.me, e = w.eye(a), d = fwd(a.yaw + a.kickY, a.pitch + a.kickP), h = w.sp.ray(e, d, 22), lim = h ? h.t : 22;
   const cap = captor(); if (cap && w.inFov(a, cap.x, cap.z, 0.12)) return { k: "snipe", id: cap.id };
-  for (const b of w.actors) if (w.canCuff(b)) { const c = w.chest(b), L = dist3(e, c); if (L < 14 && L < lim + 1 && ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L > 0.985 - 0.02 / L) return { k: "cuff", id: b.id }; }
+  for (const b of w.actors) if (w.canCuff(b)) { const c = w.chest(b), L = dist3(e, c); if (L < 14 && !w.sp.walled(e, c) && ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L > 0.985 - 0.02 / L) return { k: "cuff", id: b.id }; }
   for (const q of w.anchors) { const p = v3(q.x, q.top + 0.4, q.z), L = dist3(e, p); if (L < 16 && L < lim + 0.6 && ((p.x - e.x) * d.x + (p.y - e.y) * d.y + (p.z - e.z) * d.z) / L > 0.985 - 0.03 / L) return { k: "anchor", i: q.i }; }
   let best: Aim | null = null, bt = lim + 0.35; for (const q of w.sp.doors) { const r = rayBox(e.x, e.y, e.z, d.x, d.y, d.z, q.area, 16); if (r && r[0] < bt) (bt = r[0]), (best = { k: "door", door: q.i }); } if (best) return best;
   if (!h) return null; const n = h.n, x = h.x + n.x * 0.4, z = h.z + n.z * 0.4, i = w.nav.near(x, h.n.y > 0.5 ? h.y : a.y, z, 3); return i < 0 ? null : { k: "move", p: { x: w.nav.x[i], y: w.nav.y[i], z: w.nav.z[i] } };

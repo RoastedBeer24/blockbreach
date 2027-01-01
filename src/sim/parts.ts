@@ -124,7 +124,7 @@ const fits = new Map<string, Fit>();
 /** 그리는 쪽과 빛이 쓰는 자리들. */
 export function fit(id: GunId, p?: Parts): Fit {
   const k = key(id, p); let f = fits.get(k); if (f) return f; const l = fitted(id, p), o = l.find((q) => q.sight), z = l.find((q) => q.laser);
-  f = { sight: o?.sight, eye: o?.eye, glass: o?.glass, round: !!o?.round, ring: !!o?.ring, long: l.reduce((n, q) => n + (q.long ?? 0), 0), lamp: l.find((q) => q.lamp)?.lamp, laser: z?.laser, ir: !!z?.ir, quiet: l.some((q) => q.near) || !!GUNS[id].near, grip: p?.grip ?? "", scope: o?.scope, box: p?.mag ?? "" }; fits.set(k, f); return f;
+  f = { sight: o?.sight, eye: o?.eye, glass: o?.glass, round: !!o?.round, ring: !!o?.ring, long: l.reduce((n, q) => n + (q.long ?? 0), 0), lamp: l.find((q) => q.lamp)?.lamp, laser: z?.laser, ir: !!z?.ir, quiet: l.some((q) => q.near) || !!GUNS[id]?.near, grip: p?.grip ?? "", scope: o?.scope, box: p?.mag ?? "" }; fits.set(k, f); return f;
 }
 /** 팀원에게 적힌 장비. 모르는 값은 처음 것으로 되돌린다. */
 export function crewOf(k: Kit, name: string, gun: GunId): Crew {

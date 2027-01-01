@@ -11,7 +11,7 @@ export const powerOf = (g: { id: string; parts?: Parts; pw?: number } | null): n
 export type Seat = Points & Omit<Fit, "sight" | "long">;
 const memo = new Map<Fit, Map<string, Seat>>();
 export function seatOf(id: string, p?: Parts): Seat {
-  const f = fit(id as GunId, p); let m = memo.get(f); if (!m) memo.set(f, (m = new Map())); let s = m.get(id); if (s) return s; const P = POINTS[id];
+  const f = fit(id as GunId, p); let m = memo.get(f); if (!m) memo.set(f, (m = new Map())); let s = m.get(id); if (s) return s; const P = POINTS[id] ?? ({ muzzle: [0, 0, 0], sight: [0, 0, 0] } as unknown as (typeof POINTS)[string]);
   s = { ...P, ...f, muzzle: [P.muzzle[0], P.muzzle[1], P.muzzle[2] - f.long], sight: f.sight ?? P.sight, light: f.lamp }; m.set(id, s); return s;
 }
 /** 개머리판 치기: k는 뒤로 당긴 정도, y는 총이 돌아간 정도. 점점 빨라져 닿는 순간이 가장 빠르고, 잠깐 버틴 뒤 돌아온다. 1인칭과 3인칭이 함께 쓴다. */

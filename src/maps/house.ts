@@ -115,7 +115,7 @@ export const houseMap: MapDef = {
     { x: 12.4, y: 4.7, z: 19.3, power: 3.2, ch: 1 }, { x: 0.4, y: 4.7, z: 19.3, power: 3.2, ch: 1 }, { x: 6.7, y: 2.0, z: 12.35, power: 0.7, ch: 1 }, { x: 11.2, y: 2.1, z: -0.4, power: 0.7, ch: 1 }, { x: 25.4, y: 4.7, z: 19, power: 2.6, ch: 1 },
   ],
   bounds: box(-14, -0.4, -12, 32, 12, 28),
-  spawn: [{ x: 28.9, y: 0, z: 25.1, yaw: 1.35 }, { x: 27.8, y: 0, z: 25.5, yaw: 1.35 }, { x: 30.2, y: 0, z: 24.8, yaw: 1.35 }, { x: 28.4, y: 0, z: 26.6, yaw: 1.35 }, { x: 29.8, y: 0, z: 26.4, yaw: 1.35 }],
+  spawn: [{ x: 28.9, y: 0, z: 25.1, yaw: 1.35 }, { x: 29.9, y: 0, z: 24.6, yaw: 1.35 }, { x: 29.6, y: 0, z: 26, yaw: 1.35 }, { x: 30.8, y: 0, z: 25.2, yaw: 1.35 }, { x: 30.6, y: 0, z: 26.4, yaw: 1.35 }],
   sus: [
     { x: 11.6, z: 8.2, y: 0, room: "living" }, { x: 16.6, z: 10.3, y: 0, room: "living" }, { x: 11.2, z: 4.6, y: 0, room: "kitchen" }, { x: 16.6, z: 3.0, y: 0, room: "kitchen" }, { x: 8.4, z: 6, y: 0, room: "hall" }, { x: 3.4, z: 4.2, y: 0, room: "study" }, { x: 4.9, z: 9.6, y: 0, room: "garage" },
     { x: 8.3, z: 6, y: F2, room: "hall2" }, { x: 11, z: 9.2, y: F2, room: "master" }, { x: 16.45, z: 9.5, y: F2, room: "master" }, { x: 11.2, z: 4.4, y: F2, room: "bed2" }, { x: 3.8, z: 4.2, y: F2, room: "kid" }, { x: 3.4, z: 7.4, y: F2, room: "play" }, { x: 4.8, z: 9.6, y: F2, room: "play" },

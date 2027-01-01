@@ -79,7 +79,7 @@ export function ownSide(w: World, d: Door, p: V3): number {
 /** 문 앞에 붙는 자리: 우리가 선 쪽의 같은 공간에서만, 문 앞에서 보이는 데로 고른다. 자리가 모자라면 모자란 채로 준다. */
 export function stackSlots(w: World, d: Door, side: number, n: number): V3[] {
   const o: V3[] = [], ax = d.def.axis === "x", here = beyond(w, d, -side), front = ax ? v3(d.def.x, d.def.y + 1, d.def.z + side * 0.45) : v3(d.def.x - side * 0.45, d.def.y + 1, d.def.z);
-  const ok = (p: V3, gap: number) => Math.abs(p.y - d.def.y) < 0.5 && w.sp.side(d, p.x, p.z) === side && w.sp.room(p.x, p.y, p.z) === here && o.every((q) => dist2(p, q) >= gap) && w.sp.clear(front, v3(p.x, p.y + 1, p.z));
+  const ok = (p: V3, gap: number) => Math.abs(p.y - d.def.y) < 0.5 && w.sp.side(d, p.x, p.z) === side && w.sp.room(p.x, p.y, p.z) === here && o.every((q) => dist2(p, q) >= gap) && !w.sp.doors.some((q) => !q.broken && Math.abs(q.to) > 0.5 && Math.abs(q.def.y - p.y) < 1 && w.sp.toLeaf(q, p.x, p.z).l < 0.32) && w.sp.clear(front, v3(p.x, p.y + 1, p.z));
   for (let i = 0; i < 12 && o.length < n; i++) {
     const s = i % 2 ? -1 : 1, along = s * (0.8 + Math.floor(i / 2) * 0.62), off = side * 0.5, [x, z] = ax ? [d.def.x + along, d.def.z + off] : [d.def.x - off, d.def.z + along];
     const k = w.nav.near(x, d.def.y, z, 1); if (k < 0) continue; const p = v3(w.nav.x[k], w.nav.y[k], w.nav.z[k]); if (dist2(p, { x, z }) <= 0.35 && ok(p, 0.5)) o.push(p);
@@ -259,7 +259,7 @@ export function stepOfficer(w: World, a: Actor): void {
     case "cuff": {
       const b = w.actors[o.id]; o.t += DT; a.crouch = 0;
       if (!w.canCuff(b) || o.t > 40) { a.order = o.back; a.cuffer = -1; return; }
-      if (dist2(a, b) > 0.95 || Math.abs(a.y - b.y) > 0.7) { w.go(a, b, 2.8, 0.8, !busy); a.cuffer = -1; if (a.nav.fail && o.t > 3) { w.say(a, "cant", true); a.order = o.back; } return; }
+      const by = w.handy(a, b); if (dist2(a, b) > 0.95 || Math.abs(a.y - b.y) > 0.7 || !by) { w.go(a, b, 2.8, by ? 0.8 : 0.3, !busy); a.cuffer = -1; if (a.nav.fail && o.t > 3) { w.say(a, "cant", true); a.order = o.back; } return; }
       w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, b.x, b.z), DT * 8); a.pitch = -0.4; a.aiming = false; a.crouch = damp(a.crouch, 0.8, 5, DT);
       a.busy = Math.max(a.busy, 0); if (a.cuffer !== b.id) { a.cuffer = b.id; a.hands = 0; } a.hands += DT; if (a.hands > 2) { w.cuff(b, a); a.cuffer = -1; a.order = o.back; }
       return;

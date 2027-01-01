@@ -96,7 +96,7 @@ export class World {
     this.map = builtMap(id); this.sp = new Space(this.map); this.nav = new Nav(this.sp); this.rng = new Rng(seed); this.lips = new Rng(seed ^ 0x2f6e1); this.banter = new Banter(new Rng(seed ^ 0x7b1d3)); this.dispatch = new Dispatch(new Rng(seed ^ 0x19c55)); this.anchors = anchorsOf(this.sp); this.perches = perchesOf(this.sp);
     this.mission = id !== "hq"; this.pouch(kit); this.speedK = stride(loadOf(kit));
     const S = (from === "roof" && this.map.def.roof) || this.map.def.spawn;
-    this.me = this.add({ side: "cop", model: "officer", name: host, ...S[0] }); this.me.man = true; this.crew = guests.length > 0;
+    this.me = this.add({ side: "cop", model: "officer", name: host, ...S[0] }); this.me.man = true; this.crew = guests.length > 0; if (this.mission) { const f = fwd(this.me.yaw); for (let k = 9; k >= 0; k--) { const p = v3(this.me.x - f.x * k * 0.36, this.me.y, this.me.z - f.z * k * 0.36); if (this.sp.fits(p.x, p.y, p.z, 0.2, 1.6) && this.sp.clear(v3(this.me.x, this.me.y + 1, this.me.z), v3(p.x, p.y + 1, p.z))) this.trail.push(p); else this.trail = []; } } /* 팀원은 처음부터 내 뒤에 줄지어 선다 */
     this.me.guns = load(kit);
     this.me.torch = this.mission; this.me.vest = kit.vest; this.me.plate = 100; this.me.helmet = kit.helmet ? 100 : 0; this.me.helm = kit.helmet; this.me.mask = !!kit.mask; this.me.visor = faced(kit) ? 100 : 0; this.issue(this.me, kit.tool);
     guests.forEach((g, i) => { const a = this.add({ side: "cop", model: ["officer_b", "officer_c", "officer", "officer_b"][i], name: g.name, ...S[1 + i] }), k = g.kit; a.man = true; a.guns = load(k); a.torch = true; a.vest = k.vest; a.plate = 100; a.helmet = k.helmet ? 100 : 0; a.helm = k.helmet; a.mask = !!k.mask; a.visor = faced(k) ? 100 : 0; this.issue(a, k.tool); this.seats.push({ me: a, kit: k, left: { bang: k.bangs, cs: k.cs ?? 0, sting: k.sting ?? 0, glow: GLOWS }, pick: "bang", hands: false, kits: 2, haul: null, trail: [], speedK: stride(loadOf(k)), hold: { k: "", id: -1, t: 0, need: 1 }, bot: null, stick: { turn: 0, go: 0 }, shoutT: -9, team: 0 }); });
@@ -586,10 +586,12 @@ export class World {
     const u = this.map.def.uses[i], a = this.me, yaw = u.yaw ?? 0, f = fwd(yaw); let fx = a.x, fz = a.z; for (const d of [0.52, 0.44, 0.36, 0.3]) if (this.sp.fits(u.x + f.x * d, a.y, u.z + f.z * d, 0.2, 1.7)) { fx = u.x + f.x * d; fz = u.z + f.z * d; break; }
     a.seat = { x: u.x, y: u.y, z: u.z, yaw, go: 0, k: 0, up: false, x0: a.x, y0: a.y, z0: a.z, fx, fz, len: Math.max(0.35, Math.hypot(fx - a.x, fz - a.z) / 1.5) }; a.reload = 0;
   }
+  /** 손이 닿게 트여 있는가: 벽이나 닫힌 문 너머의 사람에게는 아무 일도 할 수 없다. */
+  handy(a: Actor, b: Actor): boolean { const e = this.eye(a); return (b.rag ? bodyAt(b) : [this.chest(b), v3(b.x, b.y + 0.4, b.z), this.eye(b)]).some((p) => !this.sp.walled(e, p)); }
   /** 지금 바라보며 할 수 있는 일. */
   focus(): Focus {
     const m = this.me, e = this.eye(m), d = fwd(m.yaw, m.pitch); let best: Focus = { k: "none", id: -1, label: "" }, bs = 1e9;
-    for (const b of this.actors) if (b !== m && this.canCuff(b)) { const c = this.chest(b), L = dist3(e, c); if (L > 2.1) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L; if (q > 0.72 && L - q < bs) (bs = L - q), (best = { k: "cuff", id: b.id, label: b.side === "sus" && !b.guise ? "수갑 채우기" : "안심시키기" }); }
+    for (const b of this.actors) if (b !== m && this.canCuff(b)) { const c = this.chest(b), L = dist3(e, c); if (L > 2.1) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L; if (q > 0.72 && L - q < bs && this.handy(m, b)) (bs = L - q), (best = { k: "cuff", id: b.id, label: b.side === "sus" && !b.guise ? "수갑 채우기" : "안심시키기" }); }
     if (best.k !== "none") return best;
     { const i = patient(this); if (i >= 0) return { k: "treat", id: i, label: `응급 처치 (${m.gearN}번 남음)` }; }
     { const i = anchorNear(this); if (i >= 0) return { k: "rope", id: i, label: "줄 걸고 내려가기" }; }
@@ -597,12 +599,12 @@ export class World {
     { const i = this.mission && !m.rope ? clueNear(this) : -1; if (i >= 0) return { k: "clue", id: i, label: `${this.clues[i].title} 살펴보기` }; }
     { const i = proofNear(this); if (i >= 0) return { k: "proof", id: i, label: `${this.deal!.proofs[i].k === "crate" ? "총기 상자" : "장부"} 확보` }; }
     // 묶였거나 쓰러진 사람: 바로 쳐다볼 때만. 문 앞에 누워 있어도 문을 여닫을 수 있어야 한다
-    let hs = 0.9; for (const b of this.actors) if (canHaul(this, b)) for (const c of bodyAt(b)) { const L = dist3(e, c); if (L > 2.2) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L + (m.pitch < -0.45 && Math.hypot(c.x - m.x, c.z - m.z) < 1.1 ? 0.2 : 0); /* 발밑의 몸은 내려다보기만 해도 잡힌다 */ if (q > hs) (hs = q), (best = { k: "haul", id: b.id, label: "들어 옮기기" }); }
+    let hs = 0.9; for (const b of this.actors) if (canHaul(this, b)) for (const c of bodyAt(b)) { const L = dist3(e, c); if (L > 2.2) continue; const q = ((c.x - e.x) * d.x + (c.y - e.y) * d.y + (c.z - e.z) * d.z) / L + (m.pitch < -0.45 && Math.hypot(c.x - m.x, c.z - m.z) < 1.1 ? 0.2 : 0); /* 발밑의 몸은 내려다보기만 해도 잡힌다 */ if (q > hs && !this.sp.walled(e, c)) (hs = q), (best = { k: "haul", id: b.id, label: "들어 옮기기" }); }
     if (best.k !== "none") return best;
-    for (const q of this.sp.doors) { const w = v3(q.def.x, q.def.y + 1.1, q.def.z), L = dist3(e, w); if (L > 2.3 || q.broken) continue; const l = Math.hypot(w.x - e.x, w.z - e.z) || 1, dot = ((w.x - e.x) * d.x + (w.z - e.z) * d.z) / (l * Math.max(0.2, Math.hypot(d.x, d.z))); if (dot > 0.62 && L < bs) (bs = L), (best = { k: "door", id: q.i, label: Math.abs(q.to) > 0.5 ? "문 닫기" : q.wedged && this.sp.side(q, m.x, m.z) === q.wedge ? "쐐기 빼기" : q.locked && this.sp.side(q, m.x, m.z) === q.inner ? "잠금 풀고 문 열기" : (q.locked || q.wedged) && q.tried ? q.locked ? "잠긴 문" : "막힌 문" : "문 열기" }); }
+    for (const q of this.sp.doors) { const w = v3(q.def.x, q.def.y + 1.1, q.def.z), L = dist3(e, w); if (L > 2.3 || q.broken) continue; const l = Math.hypot(w.x - e.x, w.z - e.z) || 1, dot = ((w.x - e.x) * d.x + (w.z - e.z) * d.z) / (l * Math.max(0.2, Math.hypot(d.x, d.z))); if (dot > 0.62 && L < bs && !this.sp.walled(e, this.sp.before(q, e, w.y), q)) (bs = L), (best = { k: "door", id: q.i, label: Math.abs(q.to) > 0.5 ? "문 닫기" : q.wedged && this.sp.side(q, m.x, m.z) === q.wedge ? "쐐기 빼기" : q.locked && this.sp.side(q, m.x, m.z) === q.inner ? "잠금 풀고 문 열기" : (q.locked || q.wedged) && q.tried ? q.locked ? "잠긴 문" : "막힌 문" : "문 열기" }); }
     if (best.k === "none" && this.mission && !m.rope) { const i = hollowNear(this); if (i >= 0) best = { k: "nook", id: i, label: /bed/.test(this.map.def.props[i].m) ? "침대 밑 보기" : "옷장 열어 보기" }; }
     if (m.seat) return best; let top = 0;
-    this.map.def.uses.forEach((u, i) => { if (u.k === "van" && this.mission && this.phase === "play") return; /* 일하는 중에 잘못 눌러 떠나지 않게. 그만두기는 멈춤 창에 있다 */ if ((u.k === "bin" && !this.carrying) || (u.k === "book" && this.deal?.known)) return; const w = v3(u.x, u.y, u.z), L = dist3(e, w); if (L > u.r + 1.3) return; const dot = ((w.x - e.x) * d.x + (w.y - e.y) * d.y + (w.z - e.z) * d.z) / L; const q = dot - (u.r > 1 ? 0.12 : 0); if (dot < (u.r > 1 ? 0.55 : 0.8) || q <= top || L > bs + 0.2) return; top = q; // 넓은 자리(탁자, 차)는 또렷이 보는 작은 것에 양보한다
+    this.map.def.uses.forEach((u, i) => { if (u.k === "van" && this.mission && this.phase === "play") return; /* 일하는 중에 잘못 눌러 떠나지 않게. 그만두기는 멈춤 창에 있다 */ if ((u.k === "bin" && !this.carrying) || (u.k === "book" && this.deal?.known)) return; const w = v3(u.x, u.y, u.z), L = dist3(e, w); if (L > u.r + 1.3) return; const dot = ((w.x - e.x) * d.x + (w.y - e.y) * d.y + (w.z - e.z) * d.z) / L; const q = dot - (u.r > 1 ? 0.12 : 0); if (dot < (u.r > 1 ? 0.55 : 0.8) || q <= top || L > bs + 0.2 || (u.k !== "van" && this.sp.walled(e, w, undefined, 0.3))) return; top = q; // 넓은 자리(탁자, 차)는 또렷이 보는 작은 것에 양보한다
       best = { k: "use", id: i, label: u.k === "light" ? (this.dark ? "불 켜기" : "불 끄기") : u.k === "power" ? (this.power ? "전기 내리기" : "전기 올리기") : u.label }; });
     return best;
   }
@@ -644,7 +646,7 @@ export class World {
     this.t += DT; for (const a of this.actors) { a.px = a.x; a.py = a.y; a.pz = a.z; }
     if (this.phase === "play") this.stats.time = this.t;
     for (const d of this.sp.doors) if (!d.to && Math.abs(d.open) > 0.05 && Math.abs(d.open) < 0.8 && this.inFrame(d)) { d.to = Math.sign(d.open); d.speed = 2.4; } // 문짝이 몸에 걸리면 도로 열린다
-    this.sp.step(DT); this.shove(); const ev0 = this.ev.length; this.stepMe(this.haul ? { ...i, run: false, jump: false, ads: false, fire: false, lean: 0 } : i); if (this.crew) for (let n = ev0; n < this.ev.length; n++) if (this.ev[n].t === "ui") this.ev[n].only = this.me.id; stepHaul(this, DT); for (const s of [...this.seats]) this.as(s.me, () => { stepHaul(this, DT); stepBot(this, this.stick.turn, this.stick.go); }); if (this.mission) { stepSquad(this); stepFriend(this); if (this.drops.length) stepDrops(this); stepTraps(this); if (this.charges.length) shedCharges(this); stepBot(this, this.stick.turn, this.stick.go); this.gas.step(this); if (++this.gasN % 6 === 0) breathe(this); if (this.deal) stepDeal(this); stepMedic(this); }
+    for (const d of this.sp.doors) { const k = Math.abs(d.to) > 0.5 ? Math.sign(d.to) : 0; if (k !== d.was) { if (d.was !== undefined) d.turn = this.turnT = this.t; d.was = k; } } this.sp.step(DT); this.shove(); const ev0 = this.ev.length; this.stepMe(this.haul ? { ...i, run: false, jump: false, ads: false, fire: false, lean: 0 } : i); if (this.crew) for (let n = ev0; n < this.ev.length; n++) if (this.ev[n].t === "ui") this.ev[n].only = this.me.id; stepHaul(this, DT); for (const s of [...this.seats]) this.as(s.me, () => { stepHaul(this, DT); stepBot(this, this.stick.turn, this.stick.go); }); if (this.mission) { stepSquad(this); stepFriend(this); if (this.drops.length) stepDrops(this); stepTraps(this); if (this.charges.length) shedCharges(this); stepBot(this, this.stick.turn, this.stick.go); this.gas.step(this); if (++this.gasN % 6 === 0) breathe(this); if (this.deal) stepDeal(this); stepMedic(this); }
     for (const a of this.actors) {
       if (!a.man || a === this.me) { this.stepGun(a); if (a.gear === "shield") stepGuard(this, a); }
       a.hit = Math.max(0, a.hit - DT * 4); a.stun = Math.max(0, a.stun - DT); a.blind = Math.max(0, a.blind - DT); a.busy = Math.max(0, a.busy - DT); if (a.zap) stepZap(this, a); if (a.wrap > 0) stepWrap(this, a);
@@ -707,7 +709,7 @@ export class World {
     // 무게가 실린 걸음: 떼는 데보다 서는 데가 빠르고, 뛸 때와 짐이 무거울 때는 방향이 늦게 바뀐다. 공중에서는 거의 바꾸지 못한다
     let tx = (mx * c + mz * s) * sp, tz = (-mx * s + mz * c) * sp; if (this.t < this.pullT) { const q = this.sp.doors.reduce((x, y) => (dist2(a, y.def) + Math.abs(a.y - y.def.y) < dist2(a, x.def) + Math.abs(a.y - x.def.y) ? y : x)).def, l2 = dist2(a, q) || 1; tx = ((a.x - q.x) / l2) * 1.5; tz = ((a.z - q.z) / l2) * 1.5; } const go = Math.hypot(tx, tz) > 0.1, grip = a.air ? 0.8 : (go ? (a.run ? 6.5 : 10) : a.run || Math.hypot(a.vx, a.vz) > 3 ? 8 : 13) * (0.55 + this.speedK * 0.5); a.vx = damp(a.vx, tx, grip, DT); a.vz = damp(a.vz, tz, grip, DT);
     if (a.rope) a.vx = a.vz = 0; else this.move(a);
-    const last = this.trail[this.trail.length - 1]; if (!last || dist3(last, a) > 0.35) { this.trail.push(v3(a.x, a.y, a.z)); if (this.trail.length > 60) this.trail.shift(); }
+    let last: V3 | undefined = this.trail[this.trail.length - 1]; if (last && dist3(last, a) > 3) { this.trail = []; last = undefined; } if (!last || dist3(last, a) > 0.35) { this.trail.push(v3(a.x, a.y, a.z)); if (this.trail.length > 60) this.trail.shift(); }
     // 쏘기
     const edge = i.fire && !this.prevFire; this.prevFire = i.fire;
     if (safe && edge && g?.id !== "strongarm") this.refuse();
@@ -747,7 +749,7 @@ export class World {
   }
   private wasLit = true; private wasVis = false;
   /** 사격장의 불. */
-  /** 긴장 (0~1). nerve.ts */ tense = 0; /** 오래 달려 찬 숨 */ puffed = 0; private swP = 0; private swY = 0;
+  /** 어느 문이든 마지막으로 여닫힌 때 */ private turnT = -9; /** 긴장 (0~1). nerve.ts */ tense = 0; /** 오래 달려 찬 숨 */ puffed = 0; private swP = 0; private swY = 0;
   dark = false;
   /** 총을 내려야 하는 곳인가. 본부에서는 사격장의 사로에서 표적 쪽을 볼 때만 쏠 수 있다. */
   get safe(): boolean {
@@ -811,7 +813,9 @@ export class World {
       if (a.pose !== "cower" || a.hp <= 0 || a.man || a.nest || a.held >= 0 || this.hauled(a.id)) continue;
       const open = (yaw: number, l: number) => { const o = v3(a.x, a.y + 0.75, a.z); return [-0.3, 0, 0.3].every((q) => this.sp.clear(o, v3(a.x - Math.sin(yaw + q) * l, a.y + 0.75, a.z - Math.cos(yaw + q) * l))); };
       if (open(a.yaw, 0.78)) continue;
-      for (let i = 1; i <= 16; i++) { const t = a.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39; if (open(t, 0.8)) { a.yaw = turnTo(a.yaw, t, DT * 4); break; } }
+      for (let i = 1; i <= 16; i++) { const t = a.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39; if (open(t, 0.8)) { a.yaw = turnTo(a.yaw, t, DT * 4); break; } if (i === 16) { // 어디로 돌아도 머리가 박히는 자리면 트인 데로 조금씩 옮겨 앉는다
+        const o = v3(a.x, a.y, a.z); let to: V3 | null = null; for (const r of [0.2, 0.35, 0.5, 0.7]) for (let k = 0; k < 8 && !to; k++) { const p = v3(o.x + Math.cos(k * 0.785) * r, o.y, o.z + Math.sin(k * 0.785) * r); if (!this.sp.fits(p.x, p.y, p.z, 0.17, 1.2) || !this.sp.clear(v3(o.x, o.y + 0.6, o.z), v3(p.x, p.y + 0.6, p.z))) continue; a.x = p.x; a.z = p.z; for (let j = 0; j < 12 && !to; j++) if (open(j * 0.524, 0.8)) to = p; a.x = o.x; a.z = o.z; }
+        if (to) { const l = dist2(o, to) || 1; this.sp.walk(a, ((to.x - o.x) / l) * DT * 0.7, ((to.z - o.z) / l) * DT * 0.7, 0.15, 1.2, 0); } } }
     }
   }
   private crowd(): void {
@@ -826,16 +830,18 @@ export class World {
   }
   // ---- AI의 걸음과 겨누기
   /** 그 자리로 걸어간다. 닿으면 참. */
+  /** 길을 낸 뒤에 가까운 문이 여닫혔는가. 그러면 문짝을 피해 다시 찾는다. */
+  private turned(a: Actor): boolean { const n = a.nav; if (!n.path.length || this.turnT <= n.t) return false; return this.sp.doors.some((d) => (d.turn ?? -9) > n.t && Math.abs(d.def.y - a.y) < 1 && dist2(a, d.def) < 2.6); }
   go(a: Actor, to: V3, speed: number, reach = 0.25, face = true): boolean { if (a.stride) speed *= a.stride; if (a.gas > 0) speed *= 1 - Math.min(0.35, a.gas * 0.25);
     const n = a.nav, far = dist2(a, to), dy = Math.abs(a.y - to.y);
     if (far < reach && dy < 0.6) { a.vx = damp(a.vx, 0, 14, DT); a.vz = damp(a.vz, 0, 14, DT); n.stuck = 0; return true; }
-    if (Math.hypot(n.gx - to.x, n.gy - to.y, n.gz - to.z) > 0.45 || (this.t - n.t > 2.5 && !n.path.length) || n.stuck > 0.9) {
+    if (Math.hypot(n.gx - to.x, n.gy - to.y, n.gz - to.z) > 0.45 || (this.t - n.t > 2.5 && !n.path.length) || n.stuck > 0.9 || this.turned(a)) {
       // 한 틱에 길은 하나만 찾는다. 여럿이 한꺼번에 찾으면 화면이 멈칫한다
       if (this.t - n.t > (n.stuck > 0.9 ? 0.5 : 0.25) && this.pathT !== this.t) {
         this.pathT = this.t;
         const cop = a.side === "cop", own = a.side === "sus" ? this.deal?.keys : null;
         // 열린 문짝에 걸려 있으면 밀어 닫고, 다시 열고 지난다
-        if (n.stuck > 0.9) for (const D of this.sp.doors) if (!D.broken && !D.wedged && Math.abs(D.to) > 0.5 && Math.abs(D.def.y - a.y) < 1 && this.sp.toLeaf(D, a.x, a.z).l < 0.34 && !this.inFrame(D)) { D.to = 0; D.speed = 2.2; D.rest = this.t + 0.7; a.busy = 0.7; }
+        if (n.stuck > 0.9) for (const D of this.sp.doors) if (!D.broken && !D.wedged && Math.abs(D.to) > 0.5 && Math.abs(D.def.y - a.y) < 1 && this.sp.toLeaf(D, a.x, a.z).l < 0.34 && !this.inFrame(D)) { const q = this.sp.toLeaf(D, a.x, a.z), e = this.sp.leaf(D, D.open * 0.9); /* 닫히는 문짝이 나에게서 멀어질 때만. 나를 쓸고 가면 문틀로 밀려나 되풀이된다 */ if (Math.hypot(a.x - D.hx - (e.x - D.hx) * q.k, a.z - D.hz - (e.z - D.hz) * q.k) > q.l + 0.02) { D.to = 0; D.speed = 2.2; D.rest = this.t + 0.7; a.busy = 0.7; } else n.slip = this.t + 1; }
         const p = this.nav.path(a, to, (d, side) => { const q = this.sp.doors[d]; return Math.abs(q.to) > 0.5 || q.broken ? 0 : (q.wedged && side !== q.wedge) || (q.locked && side !== q.inner && !own?.has(d)) ? -1 : cop ? 5 : 1.5; }, undefined, cop);
         n.path = p ?? []; n.fail = !p; n.i = 0; n.gx = to.x; n.gy = to.y; n.gz = to.z; n.t = this.t;
         // 문짝을 닫지도 돌아가지도 못하고 거듭 걸리면 (문틀에 누가 쓰러져 있을 때) 잠깐 문짝을 비집고 지난다. 제자리에서 영영 걷지 않는다
@@ -850,6 +856,8 @@ export class World {
     for (let q = n.i; q < Math.min(n.path.length, n.i + 3); q++) { const w = n.path[q]; if (w.door >= 0 && dist2(a, w) < 1.0) { const D = this.sp.doors[w.door]; if (Math.abs(D.to) < 0.5 && !D.broken) { if (a.busy <= 0 && this.t > (D.rest ?? 0)) { if (D.locked && a.side === "sus" && this.deal?.keys.has(D.i)) D.locked = false; this.openDoor(D, a, "open"); a.busy = 0.5; if (D.locked || D.wedged) { n.path = []; n.t = this.t; } } a.vx *= 0.8; a.vz *= 0.8; return false; } } }
     const dx = s.x - a.x, dz = s.z - a.z, d = Math.hypot(dx, dz);
     if (d < (n.i === n.path.length - 1 ? 0.12 : 0.2)) { n.i++; if (n.i >= n.path.length) { n.path = []; n.t = this.t - 1; } return far < reach + 0.15; }
+    // 열린 문짝을 알고도 그리로 길이 났으면 비켜 갈 데가 없는 것이다. 멈추지 말고 문짝 끝을 스쳐 지난다
+    if (this.t > (n.slip ?? 0)) for (const D of this.sp.doors) { if (D.broken || Math.abs(D.to) < 0.5 || D.open !== D.to || Math.abs(D.def.y - a.y) > 1 || dist2(a, D.def) > 1.6 || this.sp.toLeaf(D, a.x, a.z).l > 0.3) continue; const L = Math.min(d, 0.5), E = this.sp.leaf(D), ex = (E.x - D.hx) * 1.12, ez = (E.z - D.hz) * 1.12, ux = (dx / d) * L, uz = (dz / d) * L, c = ux * ez - uz * ex; if (Math.abs(c) < 1e-6) continue; const px = D.hx - a.x, pz = D.hz - a.z, k = (px * ez - pz * ex) / c, q = (px * uz - pz * ux) / c; if (k >= 0 && k <= 1 && q > 0.12 && q <= 1) { n.slip = this.t + 0.55; break; } }
     const v = Math.min(speed * (1 - a.legs * 0.68), 0.6 + far * 4);
     a.vx = damp(a.vx, (dx / d) * v, 12, DT); a.vz = damp(a.vz, (dz / d) * v, 12, DT); a.run = speed > 3.2;
     if (this.t - n.at > 0.35) { n.stuck = this.t - n.at < 0.5 && Math.hypot(a.x - n.ax, a.z - n.az) < 0.06 ? n.stuck + 0.36 : 0; n.ax = a.x; n.az = a.z; n.at = this.t; }

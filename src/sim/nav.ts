@@ -82,7 +82,7 @@ export class Nav {
   /** 열린 문짝이 가로막은 자리들. 그 위로는 길을 내지 않는다. */
   private under(d: number, s: number): number[] {
     const k = d * 2 + (s > 0 ? 1 : 0); let l = this.leaves.get(k); if (l) return l; l = []; const D = this.sp.doors[d], e = this.sp.leaf(D, s), X = e.x - D.hx, Z = e.z - D.hz, L = X * X + Z * Z;
-    for (let i = 0; i < this.x.length; i++) { if (Math.abs(this.y[i] - D.def.y) > 1) continue; const x = this.x[i] - D.hx, z = this.z[i] - D.hz; if (x * x + z * z > 2.5) continue; const q = Math.max(0, Math.min(1, (x * X + z * Z) / L)); if (q >= 0.12 && Math.hypot(x - X * q, z - Z * q) < 0.21) l.push(i); }
+    for (let i = 0; i < this.x.length; i++) { if (Math.abs(this.y[i] - D.def.y) > 1) continue; const x = this.x[i] - D.hx, z = this.z[i] - D.hz; if (x * x + z * z > 2.5) continue; const q = Math.max(0, Math.min(1, (x * X + z * Z) / L)); if (q >= 0.12 && Math.hypot(x - X * q, z - Z * q) < 0.25) l.push(i); }
     this.leaves.set(k, l); return l;
   }
   /** doors: 문마다의 덤 (음수면 못 지난다). side는 문의 어느 쪽에서 다가가는가. */

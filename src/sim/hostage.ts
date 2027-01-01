@@ -54,5 +54,6 @@ export function carry(w: World, a: Actor): void {
   const c = w.actors[a.grab]; if (!c) return;
   if (c.hp <= 0) { a.grab = -1; c.held = -1; a.lean = 0; if (a.brain && a.hp > 0 && a.pose === "stand") { a.brain.mode = "fight"; a.brain.react = 0.4; } return; }
   if (a.hp <= 0 || a.pose !== "stand" || a.stun > 0 || a.brain!.mode !== "hostage") { a.grab = -1; a.lean = 0; free(w, c); if (a.brain!.mode === "hostage") a.brain!.mode = "fight"; return; }
-  const f = fwd(a.yaw); let d = 0.32; while (d > 0.13 && !w.sp.fits(a.x + f.x * d, a.y, a.z + f.z * d, 0.12, 1.5)) d -= 0.05; c.x = a.x + f.x * d; c.z = a.z + f.z * d; c.y = a.y; c.vx = a.vx; c.vz = a.vz; c.yaw = a.yaw; c.pitch = 0;
+  const f = fwd(a.yaw); let d = 0.32; while (d > 0.13 && !w.sp.fits(a.x + f.x * d, a.y, a.z + f.z * d, 0.12, 1.5)) d -= 0.05; const tx = a.x + f.x * d, tz = a.z + f.z * d, k = (w.t - a.brain!.since) / 0.5; c.y = a.y; c.vx = a.vx; c.vz = a.vz; c.pitch = 0;
+  if (k >= 0 && k < 1) { const q = 1 - Math.exp(-DT * (5 + 30 * k * k)); c.x += (tx - c.x) * q; c.z += (tz - c.z) * q; c.yaw = turnTo(c.yaw, a.yaw, DT * (6 + 20 * k)); } else { c.x = tx; c.z = tz; c.yaw = a.yaw; } // 끌어당기는 동안은 이어서 움직인다
 }

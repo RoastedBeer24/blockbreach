@@ -133,7 +133,7 @@ export function stepSuspect(w: World, a: Actor): void {
     case "flee": { a.aiming = false; if (!b.goal || w.go(a, b.goal, 3.9) || a.nav.fail || b.t <= 0) { b.mode = "alert"; b.t = 15; b.goal = null; b.press *= 0.6; } return; }
     case "take": {
       const c = w.actors[b.target]; a.aiming = up(w, a); if (!c || c.side !== "civ" || c.hp <= 0 || c.safe || c.held >= 0 || b.t <= 0 || a.nav.fail) { b.mode = "alert"; b.t = 12; b.taker = false; return; }
-      if (b.seen) a.threat = w.t; if (w.go(a, c, 3.4, 0.6)) seize(w, a, c); return;
+      if (b.seen) a.threat = w.t; if (w.go(a, c, 3.4, w.handy(a, c) ? 0.6 : 0.2)) seize(w, a, c); return;
     }
     case "fight": break;
   }
