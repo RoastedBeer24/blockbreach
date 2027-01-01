@@ -215,7 +215,7 @@ export function stepOfficer(w: World, a: Actor): void {
     if (wall && wall.side === "cop" && !mv && !m.cov && w.t > (m.slipT ?? 0)) { m.slipT = w.t + 0.8; m.cov = slip(w, a, T); }
     if (free && !wall) { if (m.burst <= 0) { m.burst = w.rng.int(2, 3); m.next = w.t + w.rng.range(0.12, 0.35); } if (w.t >= m.next && w.pull(a, mark, 0.017 + dist3(a, T) * 0.0009)) { m.burst--; if (like(a.guns[a.slot]?.id ?? "") === "r870") m.burst = 0; } }
     if (!mv) { // 서서 맞지 않는다: 가까운 엄폐물로 비키며 쏘고, 몸을 낮춰도 보이면 앉는다
-      if (o.k !== "cuff" && w.t > (m.covT ?? 0)) { m.covT = w.t + (hot ? 1.6 : 3); m.cov = hot || a.hp < 70 ? shelter(w, a, T) ?? (hot ? slip(w, a, T) : null) : null; } const e = v3(a.x, a.y + 1.02 * a.size, a.z), low = w.sp.clear(e, w.chest(T)); a.crouch = damp(a.crouch, (hot || a.reload > 0) && (low || a.reload > 0) ? 1 : 0, 6, DT);
+      if (o.k !== "cuff" && w.t > (m.covT ?? 0)) { m.covT = w.t + (hot ? 1.6 : 3); m.cov = hot || a.hp < 70 ? shelter(w, a, T) ?? (hot ? slip(w, a, T) : null) : null; } const e = v3(a.x, a.y + 1.27 * a.size, a.z), low = w.sp.clear(e, w.chest(T)); a.crouch = damp(a.crouch, (hot || a.reload > 0) && (low || a.reload > 0) ? 1 : 0, 6, DT);
       if (m.cov) { if (w.go(a, m.cov, 2.5, 0.2, false) || a.nav.fail) m.cov = null; } else w.halt(a); if (a.reload > 0) relieve(w, a, m.target); return; }
   }
   if (a.reload > 0 && w.actors.some((b) => b.side === "sus" && w.t - b.threat < 4 && b.hp > 0 && dist3(a, b) < 14)) relieve(w, a, m.target);

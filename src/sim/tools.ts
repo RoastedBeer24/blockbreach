@@ -7,6 +7,8 @@ import { DT, type Actor, type World } from "./world";
 
 // ---- 방패
 /** 방패의 크기 (미터). 그림의 크기(art/model/entry.ts)와 같다. */
+/** 방패를 세우고 앉으면 머리까지 들어가게 더 웅크린다 0..1. */
+export const tuck = (a: Actor): number => (a.gear === "shield" && a.hp > 0 ? a.guard : 0);
 export const PLATE = { half: 0.255, top: 0.13, tall: 0.86, z: -0.5, x: -0.055, back: 0.36 };
 export interface Rect { x0: number; x1: number; y0: number; y1: number; z: number }
 /** 든 방패나 등에 멘 방패가 가리는 네모 (몸의 좌표). 총알은 그림이 있는 데서만 막힌다. */

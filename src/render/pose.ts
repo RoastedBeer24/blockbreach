@@ -8,6 +8,7 @@ import { buttArc } from "./fit";
 import { COUNT, P as J } from "../sim/ragdoll";
 import { gripAt, inward, leapLen, overAt, overFoot, overQ, railAt } from "../sim/rope";
 import { live } from "../sim/shock";
+import { tuck } from "../sim/tools";
 import type { Actor } from "../sim/world";
 
 const U = 1 / 16, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), DOWN = V(0, -1, 0);
@@ -116,7 +117,7 @@ export class Rig {
     s.first = false; s.fall = dead ? Math.min(1, s.fall + dt / 0.86) : 0; const ez = (k: number) => k * k * (3 - 2 * k), g1 = ez(clamp(s.fall / 0.42)), f = clamp((s.fall - 0.24) / 0.6) ** 2 * (3 - 2 * clamp((s.fall - 0.24) / 0.6)), up = 1 - g1, slump = g1 * (1 - f);
     // 걸음: 디딘 발은 몸이 지나가는 만큼 그대로 뒤로 흐른다(미끄러지지 않는다). 뒤꿈치로 딛고 발끝으로 민다. 한 바퀴의 길이는 발소리의 간격(0.72, 1.05) 둘과 같다
     const went = a.dist - s.dist, cyc = lerp(1.44 * (0.62 + 0.38 * clamp(sp / 2.2)), 2.1, s.run) * (1 - 0.22 * Math.abs(s.dx)), st = lerp(0.62, 0.36, s.run), ph = (s.ph += went > 0 && went < 0.6 ? (went / cyc) * Math.PI * 2 : 0), amp = s.go * up * (1 - s.kneel), breath = Math.sin(t * 1.7 + a.id) * (0.005 + s.idle * 0.002), shift = Math.sin(t * 0.43 + a.id * 1.9), sway = s.idle * up * Math.sign(shift) * Math.abs(shift) ** 0.5;
-    s.dist = a.dist; const low = Math.max(s.crouch * 0.3, s.blade * 0.035, s.stoop * 0.34, s.load * 0.04), nom = (0.872 - low - s.run * 0.05 - amp * 0.018) * (1 - s.kneel) * (1 - g1) + 0.5 * s.kneel * (1 - g1) + 0.42 * g1 - s.cower * 0.05 - climb * 0.12 + (a.seat ? (a.seat.y + 0.09 - 0.872) * s.sit : 0);
+    s.dist = a.dist; const low = Math.max(s.crouch * (0.3 + 0.25 * tuck(a)), s.blade * 0.035, s.stoop * 0.34, s.load * 0.04), nom = (0.872 - low - s.run * 0.05 - amp * 0.018) * (1 - s.kneel) * (1 - g1) + 0.5 * s.kneel * (1 - g1) + 0.42 * g1 - s.cower * 0.05 - climb * 0.12 + (a.seat ? (a.seat.y + 0.09 - 0.872) * s.sit : 0);
     this.root.position.set(x, s.y, z); this.root.scale.setScalar(a.size); const limp = a.legs > 0.2 ? a.legs * s.amp : 0; this.root.rotation.set(0, by, 0, "YXZ"); const hipT = Math.sin(ph) * (0.12 + s.run * 0.05) * s.amp * up;
     const hip = b.hips, cb = Math.cos(by), sb = Math.sin(by), rest = s.sit > 0.01 || climb > 0 || g1 > 0 || !!a.rope, walking = sp > 0.3, F = ([1, -1] as const).map((g, i) => {
       const R = g > 0, p = ph + (R ? 0 : Math.PI); let raise = 0, toe = 0, slack = 0;

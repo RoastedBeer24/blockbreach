@@ -11,13 +11,13 @@ import { clamp, damp, dist2, dist3, fwd, lerp, near, Rng, turnTo, v3, wrap, yawT
 import { inSights, slain, slip, stepFriend, type Slip } from "./friend";
 import { lain, live, stepZap, wired, zapAgain, zapFail, zapOn, type Zap } from "./shock";
 import { clean, crewLoad, crewOf, fit, loadOf, STOCK, stride, tuned, type Parts, sideOf } from "./parts";
-import { anchorNear, anchorsOf, hangMate, inward, stepDrops, stepRope, type Anchor, type Drop, type Rope } from "./rope";
+import { anchorNear, anchorsOf, hangMate, inward, leapLen, stepDrops, stepRope, type Anchor, type Drop, type Rope } from "./rope";
 import { Nav, type Step } from "./nav";
 import { CELL_U, CELL_V, Space, type Door, type Leap } from "./space";
 import { BURN, breathe, Gas } from "./gas";
 import { makeSquad, relieve, stepOfficer, stepSquad, type Order, type Squad } from "./squad";
 import { carry } from "./hostage";
-import { onPlate, plateOf, stepBot, stepGuard, type Bot, type Charge } from "./tools";
+import { onPlate, plateOf, stepBot, stepGuard, tuck, type Bot, type Charge } from "./tools";
 import { hitRag, makeRag, middle, shoveRag, stepRag, type Rag } from "./ragdoll";
 import { LEVELS, rise, type Level } from "./habits";
 import { complySuspect, hearSuspect, stepSuspect, type Brain } from "./suspects";
@@ -162,7 +162,9 @@ export class World {
   }
   // ---- 자리
   eyeH(a: Actor): number { return (a === this.me ? 1 : a.size) * this.rawEye(a); }
-  private rawEye(a: Actor): number { if (a.seat) { const k = a.seat.k; return lerp(1.64, a.seat.y + 0.76, k * k * (3 - 2 * k)); } return a.pose === "dead" || a.pose === "down" || lain(a) ? 0.25 : a.pose === "kneel" || a.pose === "cuffed" ? 1.26 : a.pose === "cower" ? 1 : lerp(1.64, 1.06, a.crouch); }
+  private rawEye(a: Actor): number { if (a.seat) { const k = a.seat.k; return lerp(1.64, a.seat.y + 0.76, k * k * (3 - 2 * k)); } return a.pose === "dead" || a.pose === "down" || lain(a) ? 0.25 : a.pose === "kneel" || a.pose === "cuffed" ? 1.26 : a.pose === "cower" ? 1 : lerp(1.64, 1.31 - 0.25 * Math.max(this.duck(a), tuck(a)), a.crouch); }
+  /** 창을 넘거나 줄로 뛰어드는 동안은 머리를 더 숙인다 (창틀의 위가 낮다). */
+  private duck(a: Actor): number { const c = a.climb, r = a.rope; if (c) return clamp(Math.sin(clamp(c.t) * Math.PI) * 1.8); return r?.s === "in" ? clamp((1 - clamp(r.t / leapLen(r.pow))) * 4) : 0; }
   eye(a: Actor): V3 { const s = a.lean * 0.36; return v3(a.x + Math.cos(a.yaw) * s, a.y + this.eyeH(a) - Math.abs(a.lean) * 0.05, a.z - Math.sin(a.yaw) * s); }
   chest(a: Actor): V3 { return v3(a.x, a.y + this.eyeH(a) * 0.76, a.z); }
   gunOf(a: Actor): GunState | null { return a.guns[a.slot]; }
@@ -320,7 +322,9 @@ export class World {
       }
       if (who) {
         p = v3(from.x + d.x * T, from.y + d.y * T, from.z + d.z * T);
-        this.wound(who, a, ammo, zone, front, k, p, d); hit = true; skip.add(who.id);
+        // 팔을 지난 총알은 힘을 조금 잃고 몸통으로 들어간다
+        const in2 = zone === "arm" && A.pen > 5 && !(who as Actor).rag ? this.hitBody(who, from, d, lim, true, true) : null, deep = in2 && (in2.zone === "chest" || in2.zone === "belly") && in2.t > T ? in2 : null;
+        this.wound(who, a, ammo, zone, front, k * (deep ? 0.45 : 1), p, d); if (deep && (who as Actor).hp > 0) this.wound(who, a, ammo, deep.zone, deep.front, k * 0.8, v3(from.x + d.x * deep.t, from.y + d.y * deep.t, from.z + d.z * deep.t), d); hit = true; skip.add(who.id);
         pow -= 14; k *= 0.55; if (pow <= 0 || ammo === "taser") return { p, hit };
         from = p; left -= T; continue;
       }
@@ -374,7 +378,7 @@ export class World {
     if (b.pose === "kneel" || b.pose === "cuffed" || b.pose === "cower") { const c = b.pose === "cower" ? 1 : 0, z = -c * 0.33, y = -c * 0.13; if (c) add("head", -0.17, 0.74, -0.8, 0.17, 1.2, -0.3); else { const k = b.pose === "cuffed" ? -0.07 : 0; add("head", -0.17, 1.08, -0.2 + k, 0.17, 1.52, 0.18 + k); } add("chest", -0.23, 0.78 + y * 0.5, -0.15 + z * 0.62, 0.23, 1.05 + y, 0.16 + z * 0.62); add("belly", -0.21, 0.5, -0.14 + z * 0.2, 0.21, 0.78 + y * 0.5, 0.15 + z * 0.2); if (b.pose === "kneel") { add("arm", -0.36, 0.86, -0.12, -0.23, 1.3, 0.2); add("arm", 0.23, 0.86, -0.12, 0.36, 1.3, 0.2); } else if (!c) { add("arm", -0.34, 0.5, -0.08, -0.23, 1.02, 0.26); add("arm", 0.23, 0.5, -0.08, 0.34, 1.02, 0.26); } add("leg", -0.21, 0, -0.34, 0.21, 0.5, 0.42); return o; }
     // 서거나 앉은 몸. 앉으면 엉덩이가 내려가고 윗몸이 앞으로 기운다
     if (b.seat && b.seat.k > 0.5) { const H = b.seat.y + 0.09, u = H - 0.872; add("head", -0.16, 1.5 + u, -0.2, 0.16, 1.9 + u, 0.17); add("chest", -0.23, 1.17 + u, -0.17, 0.23, 1.5 + u, 0.19); add("belly", -0.21, H - 0.06, -0.15, 0.21, 1.17 + u, 0.16); for (const s of [-1, 1]) add("arm", s < 0 ? -0.35 : 0.23, 0.92 + u, -0.16, s < 0 ? -0.23 : 0.35, 1.46 + u, 0.14); add("leg", -0.24, H - 0.14, -0.52, 0.24, H + 0.1, 0.1); add("leg", -0.24, 0, -0.58, 0.24, H - 0.14, -0.28); return o; }
-    const c = b.crouch, dn = 0.3 * c, fw = -0.1 * c - (b.run ? 0.08 : 0); add("head", -0.16 + L, 1.5 - dn - 0.03 * c, -0.18 + fw * 1.9, 0.16 + L, 1.88 - dn - 0.03 * c, 0.17 + fw * 1.9); add("chest", -0.23 + L * 0.7, 1.17 - dn, -0.17 + fw, 0.23 + L * 0.7, 1.5 - dn, 0.17 + fw); add("belly", -0.21 + L * 0.35, 0.86 - dn, -0.15 + fw * 0.4, 0.21 + L * 0.35, 1.17 - dn, 0.16 + fw * 0.4);
+    const c = b.crouch, dn = (0.3 + 0.25 * tuck(b)) * c, fw = -0.1 * c - (b.run ? 0.08 : 0); add("head", -0.16 + L, 1.5 - dn - 0.03 * c, -0.18 + fw * 1.9, 0.16 + L, 1.88 - dn - 0.03 * c, 0.17 + fw * 1.9); add("chest", -0.23 + L * 0.7, 1.17 - dn, -0.17 + fw, 0.23 + L * 0.7, 1.5 - dn, 0.17 + fw); add("belly", -0.21 + L * 0.35, 0.86 - dn, -0.15 + fw * 0.4, 0.21 + L * 0.35, 1.17 - dn, 0.16 + fw * 0.4);
     const up = b.pose === "hands" ? 1 : 0, aim = b.aiming && !up ? 1 : 0; for (const s of [-1, 1]) { const x0 = s < 0 ? -0.35 : 0.23, x1 = s < 0 ? -0.23 : 0.35; if (up) add("arm", x0 - 0.02, 1.2 - dn, -0.16, x1 + 0.04, 2.02 - dn, 0.14); else add("arm", x0 + L * 0.7, (aim ? 1.12 : 0.92) - dn, -0.14 + fw - aim * 0.16, x1 + L * 0.7, 1.46 - dn, 0.14 + fw); }
     add("leg", -0.21, 0, -0.16 - 0.16 * c, 0.21, 0.86 - dn, 0.16 + 0.12 * c); return o;
   }
@@ -403,7 +407,7 @@ export class World {
     if (wall.glass !== undefined) this.hitGlass(wall.glass, p, d, k === "blade" ? 1 : 9, a); else if (wall.door && k === "butt" && this.mission) this.hitDoor(wall.door, p, "butt", a);
   }
   /** 몸에 맞는 자리. 몸은 앞을 보는 상자 몇 개로 본다. */
-  private hitBody(b: Actor, o: V3, d: V3, max: number, bare = false): { t: number; zone: Zone; front: boolean; plate?: { u: number; v: number } } | null {
+  private hitBody(b: Actor, o: V3, d: V3, max: number, bare = false, noArm = false): { t: number; zone: Zone; front: boolean; plate?: { u: number; v: number } } | null {
     if (b.rag) { const h = hitRag(b.rag, o, d, max); return h && { ...h, front: true }; }
     const by = b.rope && b.rope.s !== "over" && b.rope.s !== "back" ? inward(b.rope.a) : b.yaw, c = Math.cos(by), s = Math.sin(by), ox = o.x - b.x, oz = o.z - b.z;
     // 몸의 방향으로 돌린다: x 오른쪽, z 뒤쪽
@@ -414,10 +418,12 @@ export class World {
       for (const [q, v, lo, hi] of [[X, dx, x0, x1], [Y, d.y, y0, y1], [Z, dz, z0, z1]]) { if (Math.abs(v) < 1e-9) { if (q < lo || q > hi) return; continue; } let a = (lo - q) / v, e = (hi - q) / v; if (a > e) [a, e] = [e, a]; if (a > t0) t0 = a; if (e < t1) t1 = e; if (t0 > t1) return; }
       best = { t: t0, zone, front: Math.abs(dz) > Math.abs(dx) * 0.8 };
     };
-    for (const q of this.hitBoxes(b)) test(q.a[0], q.a[1], q.a[2], q.b[0], q.b[1], q.b[2], q.zone);
+    for (const q of this.hitBoxes(b)) if (!noArm || q.zone !== "arm") test(q.a[0], q.a[1], q.a[2], q.b[0], q.b[1], q.b[2], q.zone);
     if (at && at.t < max && (!best || at.t < (best as { t: number }).t)) best = { t: at.t, zone: "chest", front: true, plate: { u: at.u, v: at.v } };
     return best;
   }
+  /** 헬멧이 덮는 아래 끝의 높이. 앞은 이마 위, 옆은 귀 위, 뒤는 뒤통수까지. 자세가 바뀌어도 맞는 머리 상자를 따라간다. */
+  private brim(b: Actor, d: V3): number { const h = this.hitBoxes(b).find((q) => q.zone === "head")!, f = fwd(b.yaw), k = (d.x * f.x + d.z * f.z) / (Math.hypot(d.x, d.z) || 1); return b.y + lerp(h.a[1], h.b[1], k > 0.6 ? 0.38 : k > -0.5 ? 0.52 : 0.64); }
   wound(b: Actor, a: Actor, ammo: AmmoId, zone: Zone, front: boolean, k: number, p: V3, d: V3): void {
     if (this.link) return;
     if (b.hp <= 0 && b.pose === "dead") return;
@@ -436,7 +442,7 @@ export class World {
       if (b.vest === "plate" && zone === "chest" && front && b.plate > 0) { armor = true; dmg *= 0.1; b.plate -= A.rifle ? 26 : 9 / Math.sqrt(A.pellets); }
       else if (b.vest === "soft" || b.vest === "plate") { armor = !A.rifle; dmg *= A.soft; }
     }
-    if (zone === "head" && b.helmet > 0 && p.y > b.y + this.eyeH(b) + 0.02) { armor = !A.rifle; dmg *= A.rifle ? 0.8 : 0.22; b.helmet -= A.rifle ? 100 : 40; }
+    if (zone === "head" && b.helmet > 0 && p.y > this.brim(b, d)) { armor = !A.rifle; dmg *= A.rifle ? 0.8 : 0.22; b.helmet -= A.rifle ? 100 : 40; }
     if (b.side === "cop") dmg *= LEVELS[this.level].hurt;
     if (b.man && this.god) dmg = 0;
     if (blunt) dmg = Math.min(dmg, Math.max(0, b.hp - 5)); // 때려서 죽이지는 않는다
