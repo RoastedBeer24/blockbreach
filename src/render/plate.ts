@@ -36,6 +36,7 @@ export const BACK: Record<string, THREE.Matrix4> = {
   halligan: new THREE.Matrix4().makeTranslation(0.02, 1.2, 0.27).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2, 0, 0.5, "ZXY"))),
   charge: new THREE.Matrix4().makeTranslation(-0.13, 1.18, 0.25),
   ladder: new THREE.Matrix4().makeTranslation(0, 1.06, 0.235),
+  camera: new THREE.Matrix4().makeTranslation(-0.01, 1.05, 0.245),
   medkit: new THREE.Matrix4().makeTranslation(0, 1.0, 0.245),
   robot: new THREE.Matrix4().makeTranslation(0, 0.99, 0.25).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)),
 };

@@ -35,7 +35,7 @@ const hang = (m: string, x: number, butt: number) => show.push({ m, x, y: 0.37 +
 ["m4a1", "m4a1", "mp5a5", "mp5a5", "r870", "r870"].forEach((m, i) => show.push({ m, x: 20.9 + 0.78 - i * 0.32, y: 0.37 + (m === "m4a1" ? 0.285 : m === "mp5a5" ? 0.275 : 0.34), z: 10.0, rot: [90, -90, 0] }));
 /** 탁자에 눕힌다. */
 const lay = (m: string, x: number, z: number, yaw: number, h = 0.02) => show.push({ m, x, y: 0.822 + h, z, rot: [0, yaw, 90] });
-lay("glock17", 13.75, 4.25, 20); lay("glock17", 13.75, 3.85, 14); lay("taser7", 13.8, 3.45, 24); lay("scope", 11.75, 4.42, 70, 0.03); lay("cuffs", 12.3, 4.5, 40, 0.01); show.push({ m: "cat", x: 12.75, y: 0.85, z: 4.5, rot: [90, 20, 0] }); for (let i = 0; i < 4; i++) show.push({ m: "flashbang", x: 11.55 + i * 0.13, y: 0.822 + 0.057, z: 3.5, rot: [0, i * 40, 0] }); show.push({ m: "ram", x: 15.2, y: 0.16, z: 0.72, rot: [0, 90, 0] });
+lay("glock17", 13.75, 4.25, 20); lay("glock17", 13.75, 3.85, 14); lay("taser7", 13.8, 3.45, 24); lay("udcam", 11.75, 4.3, 70, 0.03); lay("cuffs", 12.3, 4.5, 40, 0.01); show.push({ m: "cat", x: 12.75, y: 0.85, z: 4.5, rot: [90, 20, 0] }); for (let i = 0; i < 4; i++) show.push({ m: "flashbang", x: 11.55 + i * 0.13, y: 0.822 + 0.057, z: 3.5, rot: [0, i * 40, 0] }); show.push({ m: "ram", x: 15.2, y: 0.16, z: 0.72, rot: [0, 90, 0] });
 
 export const RANGE = { lanes: [18.8, 21.1, 23.4], far: [-2, -6, -11] };
 export const hqMap: MapDef = {

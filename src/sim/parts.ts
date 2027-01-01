@@ -28,7 +28,7 @@ const FAR: Record<string, Part> = {
   razor: { name: "Vortex Razor 1-6x24", note: "겨눈 채 휠로 1배에서 6배까지 돌린다. 가장 멀리 보지만 무겁고 겨누기 느리다.", w: 0.81, bones: ["razor", "dial", "irDn"], sight: [0, 13.1, 6.95], eye: 8.2, time: 0.052, ads: 0.6, hip: 1.06, zoom: 0.3, scope: { min: 1, max: 6, r: 1.9, ret: "cross" } },
 };
 const ACRO = (y: number, z: number): Part => ({ name: "Aimpoint ACRO P-2", note: "앞뒤가 유리로 막혀 먼지와 비가 들지 않는다. 창이 작다.", w: 0.06, bones: ["acro"], sight: [0, y, z], eye: 45, glass: [2, 1.75, 2.36], ads: 0.8, time: 0.012 });
-const DRUM: SlotDef = { slot: "mag", name: "탄창", none: { name: "기본 30발", note: "", bones: ["mag", "s0", "s1", "s2", "s3", "s4"] }, list: { d60: { name: "Magpul D-60", note: "60발 드럼. 오래 쏘지만 무겁고 갈기 느리다. 셋만 가져간다.", w: 0.83, bones: ["drum"], mag: 60, mags: 2, slow: 1.22, time: 0.015, hip: 1.05 } } };
+const DRUM: SlotDef = { slot: "mag", name: "탄창", none: { name: "기본 30발", note: "", bones: ["mag"] }, list: { d60: { name: "Magpul D-60", note: "60발 드럼. 오래 쏘지만 무겁고 갈기 느리다. 셋만 가져간다.", w: 0.83, bones: ["drum"], mag: 60, mags: 2, slow: 1.22, time: 0.015, hip: 1.05 } } };
 const FOLD = "짧아져 문과 차에서 빨리 겨눈다. 어깨에 대지 못해 크게 튄다.";
 export const SLOTS: Partial<Record<GunId, SlotDef[]>> = {
   m4a1: [
@@ -129,7 +129,7 @@ export function fit(id: GunId, p?: Parts): Fit {
 /** 팀원에게 적힌 장비. 모르는 값은 처음 것으로 되돌린다. */
 export function crewOf(k: Kit, name: string, gun: GunId): Crew {
   const c = k.crew?.[name], main = c && CREWED.includes(c.main) ? c.main : gun, ammo = c && GUNS[main].ammo.includes(c.ammo) ? c.ammo : GUNS[main].ammo[0];
-  return { main, ammo, vest: c && c.vest in VESTS ? c.vest : "plate", helmet: c?.helmet !== false, mask: !!c?.mask, face: !!c?.face, tool: c?.tool && c.tool in TOOLS && fits870(c.tool, main) ? c.tool : "none", parts: Object.fromEntries(MAINS.map((g) => [g, clean(g, c?.parts?.[g] ?? STOCK[g])])) };
+  return { main, ammo, vest: c && c.vest in VESTS ? c.vest : "plate", helmet: c?.helmet !== false, mask: !!c?.mask, face: !!c?.face, tool: c?.tool && c.tool in TOOLS && fits870(c.tool, main) ? c.tool : !c && name === "베크" ? "camera" : "none", parts: Object.fromEntries(MAINS.map((g) => [g, clean(g, c?.parts?.[g] ?? STOCK[g])])) };
 }
 /** 팀원이 지는 무게. 섬광탄 둘을 가진다. */
 export const crewLoad = (c: Crew, k: Kit): number => weightOf({ ...KIT, main: c.main, vest: c.vest, helmet: c.helmet, mask: c.mask, face: c.face, tool: c.tool, bangs: 2, aux: k.aux === "nvg" && k.helmet ? "nvg" : "none" }, tuned(c.main, c.parts[c.main] ?? {}).weight);

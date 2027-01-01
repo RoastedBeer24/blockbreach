@@ -155,20 +155,26 @@ export class Level {
   }
   private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private big = new THREE.Box3();
   /** 이보다 먼 방은 벽만 그린다 (화질 설정) */ far = 99;
-  update(cam: THREE.PerspectiveCamera, power: number): void {
+  /** also: 함께 볼 다른 눈 (손에 든 화면의 카메라). 두 눈에 보이는 방을 모두 그린다. */
+  update(cam: THREE.PerspectiveCamera, power: number, also: THREE.PerspectiveCamera | null = null): void {
     for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-(d.fallTo || d.to) * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else { D.shake *= 0.87; D.pivot.rotation.set(0, d.base + d.open * SWING + (D.shake > 0.0004 ? D.shake * Math.sin(++this.beat * 1.9) : 0), 0); } }
     this.sp.glass.forEach((g, i) => { const u = (this.panes[i].material as THREE.ShaderMaterial).uniforms; u.uBroken.value = g.broken ? 1 : 0; g.hits.forEach((h, k) => (u.uHits.value as THREE.Vector3[])[k]?.set(h.u, h.v, 1)); });
     for (const g of this.glow) g.uniforms.uTint.value.w = power; shared.uPower.value = power;
     // 지금 있는 방에서 열린 구멍을 따라 퍼져 나간다
+    this.seen.clear(); if (also) this.flood(also); const here = this.flood(cam), p = cam.position, s = this.seen;
+    // 가까운 방의 소품, 그 방의 벽, 다음 방의 차례로 그려, 가려질 곳을 헛되이 칠하지 않는다. 바깥은 안에서 볼 때 맨 나중이다
+    for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); if (!v) { for (const m of c.meshes) m.visible = false; continue; } const d = c.room === -2 ? 0.4 : c.room === -1 ? (here >= 0 ? 90 : 0.6) : c.box ? c.box.distanceToPoint(p) : 0; for (const m of c.meshes) { m.visible = c.room < 0 || !!also || d < this.far || m === c.wall; m.userData.near = d + (m === c.wall ? 0.3 : 0); } }
+    this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });
+  }
+  /** 이 눈에서 열린 구멍을 따라 보이는 방을 더한다. 서 있는 방을 준다. */
+  private flood(cam: THREE.PerspectiveCamera): number {
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
-    const p = cam.position, f = this.map.shell.roomAt, s = this.seen; s.clear(); let here = f(p.x, p.y, p.z);
+    const p = cam.position, f = this.map.shell.roomAt, all = this.seen, s = new Set<number>(), here = f(p.x, p.y, p.z);
     const inside = this.map.def.mass.slice(0, this.map.def.mass.length).some(({ b }) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < b.y1), q: number[] = [];
     if (here < 0 && inside) { for (const l of this.links) if (this.big.copy(l.box).expandByScalar(0.35).containsPoint(p)) { q.push(l.a, l.b); } } else q.push(here);
     for (const r of q) s.add(r);
     while (q.length) { const r = q.pop()!; if (r === -1 && (inside || here >= 0)) continue; for (const l of this.links) { if (l.a !== r && l.b !== r) continue; const o = l.a === r ? l.b : l.a; if (s.has(o)) continue; if (l.axis) { const c = l.axis === "x" ? p.z : p.x; if (l.a === r ? c > l.at! + 0.4 : c < l.at! - 0.4) continue; } /* 눈은 구멍의 이쪽에 있어야 너머가 보인다 */ if (l.door >= 0 && Math.abs(this.sp.doors[l.door].open) < 0.004 && !this.sp.doors[l.door].holed) continue; if (!this.fr.intersectsBox(l.box) && !this.big.copy(l.box).expandByScalar(0.6).containsPoint(p)) continue; s.add(o); q.push(o); } }
-    // 가까운 방의 소품, 그 방의 벽, 다음 방의 차례로 그려, 가려질 곳을 헛되이 칠하지 않는다. 바깥은 안에서 볼 때 맨 나중이다
-    for (const c of this.chunks) { const v = c.room === -2 || s.has(c.room); if (!v) { for (const m of c.meshes) m.visible = false; continue; } const d = c.room === -2 ? 0.4 : c.room === -1 ? (here >= 0 ? 90 : 0.6) : c.box ? c.box.distanceToPoint(p) : 0; for (const m of c.meshes) { m.visible = c.room < 0 || d < this.far || m === c.wall; m.userData.near = d + (m === c.wall ? 0.3 : 0); } }
-    this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });
+    for (const r of s) all.add(r); return here;
   }
   /** 이 불빛의 뿔이 화면에 드는가. 뿔을 감싸는 공으로 본다. */
   /** 닫힌 문에 붙어 있던 것을 지금 문짝의 자리로 옮긴다 (열리거나 쓰러진 문을 따라간다). */

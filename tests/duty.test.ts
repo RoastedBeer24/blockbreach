@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { KIT } from "../src/sim/arms";
+import { crewOf } from "../src/sim/parts";
 import { crawl, disarm, emerge, hollowNear, nestNear, rummage, scan } from "../src/sim/duty";
 import { v3 } from "../src/sim/math";
 import { command } from "../src/sim/squad";
 import { IDLE, World, type Actor } from "../src/sim/world";
 
 const calm = (w: World, keep = -1) => { for (const a of w.actors) if (a.side === "sus" && a.id !== keep) { a.guns = [null, null, null]; a.pose = "cuffed"; a.safe = true; } };
-const make = (map: "house" | "motel", seed: number, mates = 2) => { const w = new World(map, { ...KIT, mates }, seed, "front", "hard"); w.god = true; return w; };
+const make = (map: "house" | "motel", seed: number, mates = 2) => { const w = new World(map, { ...KIT, mates, crew: { 모건: { ...crewOf(KIT, "모건", "mp5a5"), tool: "camera" } } }, seed, "front", "hard"); w.god = true; return w; };
 const run = (w: World, s: number, stop?: () => boolean) => { for (let i = 0; i < s * 60 && !stop?.(); i++) { w.step(IDLE); w.ev.length = 0; } };
 const near = (w: World, d: number) => { const D = w.sp.doors[d].def, i = w.nav.near(D.x, D.y, D.z, 6), m = w.me; Object.assign(m, { x: w.nav.x[i], y: w.nav.y[i], z: w.nav.z[i] }); };
 describe("문의 함정", () => {

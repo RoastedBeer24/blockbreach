@@ -4,6 +4,7 @@ import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from
 import type { Door } from "./space";
 import { blow, force, NEEDS, plant, risk, standoff, workAt, WORK, type Force } from "./tools";
 import { disarm, spot, stepChore, type Chore, type Task } from "./duty";
+import { hasCam } from "./cam";
 import { hasKit, nextPatient, savable, stepTreat } from "./medic";
 import { refused, type Cry } from "./friend";
 import { sendDrop, walkDrop, type Drop } from "./rope";
@@ -38,7 +39,7 @@ export function command(w: World, c: Cmd): boolean {
     near(c.p).forEach((a, i) => { a.order = { k: "hold", p: spots[i % spots.length], yaw: wrap(c.yaw + [0, 0.9, -0.9, 2.6][i % 4]) }; }); w.say(l[0], "yes", true); return true;
   }
   if (c.k === "task") { // 한 명이 맡는다: 가장 가까운 한가한 사람
-    const p = c.p ?? (c.door !== undefined ? v3(w.sp.doors[c.door].def.x, w.sp.doors[c.door].def.y, w.sp.doors[c.door].def.z) : null), free = l.filter((a) => a.order?.k !== "chore" && a.order?.k !== "cuff"); if (!free.length) return false; const a = p ? free.sort((x, y) => dist3(x, p) - dist3(y, p))[0] : free[0]; leave(w, [a]); a.nav.fail = false; a.nav.path = []; a.order = { k: "chore", what: c.what, door: c.door ?? -1, room: c.room ?? w.roomOf(a), p: c.what === "bang" ? c.p ?? null : null, back: a.order?.k === "follow" || a.order?.k === "hold" ? a.order : { k: "follow" }, t: 0, work: 0 }; w.squad.restT = w.t + 3; w.say(a, "task", true); return true;
+    const p = c.p ?? (c.door !== undefined ? v3(w.sp.doors[c.door].def.x, w.sp.doors[c.door].def.y, w.sp.doors[c.door].def.z) : null), free = l.filter((a) => a.order?.k !== "chore" && a.order?.k !== "cuff" && (c.what !== "peek" || hasCam(a))); if (!free.length) return false; const a = p ? free.sort((x, y) => dist3(x, p) - dist3(y, p))[0] : free[0]; leave(w, [a]); a.nav.fail = false; a.nav.path = []; a.order = { k: "chore", what: c.what, door: c.door ?? -1, room: c.room ?? w.roomOf(a), p: c.what === "bang" ? c.p ?? null : null, back: a.order?.k === "follow" || a.order?.k === "hold" ? a.order : { k: "follow" }, t: 0, work: 0 }; w.squad.restT = w.t + 3; w.say(a, "task", true); return true;
   }
   if (c.k === "cover") { leave(w, l); near(c.p).forEach((a, i) => { const near2 = w.sp.clear(w.eye(a), v3(c.p.x, c.p.y + 1, c.p.z)), s = near2 ? v3(a.x, a.y, a.z) : spread(w, w.me, l.length)[i] ?? v3(w.me.x, w.me.y, w.me.z); a.order = { k: "hold", p: s, yaw: yawTo(s.x, s.z, c.p.x, c.p.z), mark: v3(c.p.x, c.p.y + 1.15, c.p.z) }; }); w.squad.restT = w.t + 4; w.say(l[0], "yes", true); return true; }
   if (c.k === "cuff") { const a = near(w.actors[c.id])[0]; if (a.order?.k === "cuff") return false; a.order = { k: "cuff", id: c.id, back: a.order ?? { k: "follow" }, t: 0 }; w.say(a, "yes", true); return true; }
@@ -192,7 +193,7 @@ export function stepOfficer(w: World, a: Actor): void {
   if ((a.order?.k === "enter" || a.order?.k === "stack") && !w.squad.groups.includes(a.order.g)) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw }; // 묶고 돌아와 보니 진입이 이미 끝났다: 그 자리를 지킨다
   a.tend = undefined; const o = a.order ?? { k: "follow" };
   a.tool = o.k === "stack" && o.g.stage === "act" && (o.g.worker ?? o.g.ids[0]) === a.id && Math.abs(o.g.door.to) < 0.5 && dist2(a, o.p) < 0.5 && !o.g.set ? { ram: "ram", pry: "halligan", pick: "picks", charge: "charge" }[o.g.how as "ram"] ?? "" : "";
-  if (o.k === "chore" && o.work > 0 && (o.what === "peek" || o.what === "disarm" || o.what === "wedge")) a.tool = o.what === "peek" ? "scope" : o.what === "wedge" ? "wedge" : "picks"; if (o.k === "stack" && (o.g.fix ?? 0) > 0 && o.g.door.trap && (o.g.worker ?? o.g.ids[0]) === a.id) a.tool = "picks";
+  if (o.k === "chore" && o.work > 0 && (o.what === "peek" || o.what === "disarm" || o.what === "wedge")) a.tool = o.what === "peek" ? "udcam" : o.what === "wedge" ? "wedge" : "picks"; if (o.k === "stack" && (o.g.fix ?? 0) > 0 && o.g.door.trap && (o.g.worker ?? o.g.ids[0]) === a.id) a.tool = "picks";
   if (o.k === "idle") { w.halt(a); a.aiming = false; a.torch = false; a.yaw = turnTo(a.yaw, dist2(a, w.me) < 2.2 ? yawTo(a.x, a.z, w.me.x, w.me.z) : o.yaw, DT * 2.5); return; }
   let m = w.squad.mem.get(a.id); if (!m) w.squad.mem.set(a.id, (m = { target: -1, react: 0, shout: -9, burst: 0, next: 0, think: a.id * 0.02, quiet: 0 }));
   m.think -= DT; m.react = Math.max(0, m.react - DT);
