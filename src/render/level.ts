@@ -161,6 +161,8 @@ export class Level {
     this.doorMesh.forEach((d) => { d.pivot.visible = s.has(d.room[0]) || s.has(d.room[1]); });
   }
   /** 이 불빛의 뿔이 화면에 드는가. 뿔을 감싸는 공으로 본다. */
+  /** 닫힌 문에 붙어 있던 것을 지금 문짝의 자리로 옮긴다 (열리거나 쓰러진 문을 따라간다). */
+  carry(i: number, M: THREE.Matrix4): THREE.Matrix4 { const D = this.doorMesh[i], d = this.sp.doors[i]; if (!D) return M; D.pivot.updateMatrix(); return M.premultiply(new THREE.Matrix4().makeRotationY(d.base).setPosition(D.pivot.position.x, d.def.y, D.pivot.position.z).invert()).premultiply(D.pivot.matrix); }
   shines(p: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, far: number, cone: number): boolean { const r = far / (2 * cone); this.ball.center.set(p.x + d.x * r, p.y + d.y * r, p.z + d.z * r); this.ball.radius = r + 0.5; return this.fr.intersectsSphere(this.ball); }
   private ball = new THREE.Sphere();
   dispose(): void { discard(this.root); }
