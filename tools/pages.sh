@@ -5,6 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f dist/index.html ] || { echo "먼저 npm run build"; exit 1; }
+# 녹음된 소리(비공개 저장소)가 빠진 채로 올리지 않는다
+[ "$(wc -c < dist/index.html)" -gt 15500000 ] || [ -n "${NOSOUND:-}" ] || { echo "녹음된 소리가 빠졌다. ../blockbreach-sounds를 받아 두고 다시 빌드한다 (그래도 올리려면 NOSOUND=1)"; exit 1; }
 make() {
   mkdir -p "$1"; cp tools/app/manifest.webmanifest tools/app/*.png "$1/"; touch "$1/.nojekyll"
   node -e '

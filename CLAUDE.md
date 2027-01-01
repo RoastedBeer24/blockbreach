@@ -12,6 +12,7 @@
 - 한국적 요소를 억지로 넣지 않는다.
 - 3D 모델은 Blockbench로, 이펙트와 무늬는 pixelfx로 만든다.
 - 그림이나 동작을 고치면 반드시 렌더해서 직접 본다. 동작은 이어지는 여러 장으로 본다.
+- 녹음된 소리의 원본은 비공개 저장소 `blockbreach-sounds`에 둔다. 작업 전에 이 저장소 옆에 받는다(`../blockbreach-sounds`). 일레븐랩스 약관상 소리 파일을 따로 나눠 주면 안 되니 이 저장소에는 올리지 않는다. 없이 빌드하면 만든 소리가 나고, `npm run pages`는 멈춘다.
 - 이 저장소는 공개다. 열쇠, 비밀번호, 메일 주소, 서버 프로젝트 이름을 적지 않는다.
 
 ## 명령
@@ -46,7 +47,7 @@ src/maps/   맵. house.ts 2층 주택, motel.ts 3층 모텔과 옥상, hq.ts 본
 src/art/    모델(model/*.ts → .bbmodel, .gltf. people.ts 사람, home.ts 가구, small.ts 작은 소품, city.ts 문과 차, stuff.ts 칠, drinks.ts 마실 것, motel.ts 모텔의 소품, clues.ts 단서), 총 guns.ts와 arsenal.ts, 장비와 손 gear.ts, 진입 도구 entry.ts, 총의 도구 gunkit.ts, 게임이 읽는 .pack은 pack.ts, 벽과 바닥의 무늬 surfaces.ts, pixelfx 이펙트 fx.ts
 src/render/ 그리기. material.ts 셰이더, level.ts 맵, stage.ts 장면과 이펙트, fx.ts 탄피와 파편과 연기, pose.ts 사람의 동작, view.ts 1인칭 손과 총, rig.ts 쥐는 자리와 재장전, grasp.ts 손가락 셈, night.ts 투시경, wet.ts 흘린 물, wear.ts 입은 방어구와 주머니, plate.ts 방패, rope.ts 레펠 줄, shock.ts 테이저의 전선과 불꽃, bola.ts 날아가고 감긴 줄, heat.ts 열화상, gas.ts 가스, hands.ts 손가락, canteen.ts 정수기와 자판기, fit.ts 부품을 단 총의 자리들, bottle.ts 페트병, lightmap.ts 구운 빛의 자리표, pace.ts 자동 화질, grade.ts 화질의 단계와 항목, shade.ts 손전등 그림자, bench.ts 장비 창의 3D 작업대
 src/net/    함께하기. meet.ts 네 자리 코드(PeerJS), wire.ts 통로와 긴 코드, codec.ts 세계를 글로, host.ts 방장, guest.ts 손님
-src/ui/     화면 정보 hud.ts, 창 screens.ts, 장비 창 armory.ts, 소리 sound.ts, 설정 settings.ts, 조작 키 keys.ts, 함께하기 창 party.ts, 앱 설치와 새 판 app.ts
+src/ui/     화면 정보 hud.ts, 창 screens.ts, 장비 창 armory.ts, 소리 sound.ts(녹음은 takes.ts), 설정 settings.ts, 조작 키 keys.ts, 함께하기 창 party.ts, 앱 설치와 새 판 app.ts
 ```
 
 - 벽과 바닥은 방을 파내어 만든다. 벽을 상자로 덧대지 않는다 (겹친 면이 깜박인다). 더할 것은 `extras`에 적는다.
