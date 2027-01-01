@@ -11,7 +11,7 @@ const shoot = (door: string | null, gun: GunId, ammo: AmmoId, n = 1) => {
 };
 describe("관통", () => {
   it("석고벽과 속 빈 문은 권총탄도 뚫는다", () => { for (const [g, m] of [["glock17", "9jhp"], ["glock17", "9fmj"], ["m4a1", "556fmj"]] as const) { expect(shoot(null, g, m).b.hp).toBeLessThan(100); expect(shoot("서재문", g, m).b.hp).toBeLessThan(100); } });
-  it("강철 문은 할로포인트 권총탄을 막고 소총탄은 막지 못한다", () => { const go = (g: GunId, m: AmmoId) => { const w = new World("hq", KIT, 1), a = w.me, b = w.actors[1], d = w.sp.doors[0]; for (const q of w.actors) if (q !== a && q !== b) q.z = 19; Object.assign(a, { x: d.def.x, y: 0, z: d.def.z + 1 }); Object.assign(b, { x: d.def.x, y: 0, z: d.def.z - 1.2, vest: "none", helmet: 0 }); a.guns[0] = { id: g, ammo: m, load: 30, chamber: true, mags: [] }; w.shoot(a, v3(0, -0.04, -1), v3(a.x, 1.3, a.z)); return b.hp; }; expect(go("glock17", "9jhp")).toBe(100); expect(go("m4a1", "556fmj")).toBeLessThan(100); });
+  it("강철 문은 할로포인트 권총탄을 막고 소총탄은 막지 못한다", () => { const go = (g: GunId, m: AmmoId) => { const w = new World("cold", KIT, 1), a = w.me, b = w.actors[1], d = w.sp.doors.find((q) => q.def.name === "냉동실 문")!; for (const q of w.actors) if (q !== a && q !== b) q.z = 19; Object.assign(a, { x: d.def.x, y: 0, z: d.def.z + 1 }); Object.assign(b, { x: d.def.x, y: 0, z: d.def.z - 1.2, vest: "none", helmet: 0 }); a.guns[0] = { id: g, ammo: m, load: 30, chamber: true, mags: [] }; w.shoot(a, v3(0, -0.04, -1), v3(a.x, 1.3, a.z)); return b.hp; }; expect(go("glock17", "9jhp")).toBe(100); expect(go("m4a1", "556fmj")).toBeLessThan(100); });
   it("뚫고 나온 탄은 약해진다", () => { const w = shoot(null, "m4a1", "556jhp").b, c = shoot("서재문", "m4a1", "556jhp").b; expect(w.hp).toBeGreaterThan(-20); expect(c.hp).toBeLessThan(w.hp + 40); });
 });
 describe("문", () => {

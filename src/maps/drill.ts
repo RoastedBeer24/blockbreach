@@ -30,7 +30,7 @@ door(16.2, 11.1, "x", "door_wood", "창고 북쪽 문"); door(12.5, 14.35, "z", 
 windows.push({ x: 12.5, z: 12.2, y: DEEP, axis: "z", w: 1.4, h: 1.2, sill: 0.9, bare: true });
 
 // ---- 준비실: 장비를 바꾸고 채우는 곳
-put("gun_rack", 4.13, 8.6, 3); put("ammo_crate", 4.1, 10.6, 3); put("locker", 0.5, 10.6, 1); put("gear_stand", 0.5, 7.2, 1); put("poster_safety", 4.38, 11.05, 3, 1.6); put("extinguisher", 0.22, 9.5, 1, 1); put("exit_sign", 0.22, 8.67, 1, 2.35); lamp(2.3, 9, 0.9);
+put("gun_rack", 4.13, 8.6, 3); put("ammo_crate", 4.1, 10.6, 3); put("locker", 0.5, 10.6, 1); put("gear_stand", 0.5, 7.2, 1); put("poster_safety", 4.38, 10.9, 3, 1.6); put("extinguisher", 0.22, 9.5, 1, 1); put("exit_sign", 0.22, 8.67, 1, 2.35); lamp(2.3, 9, 0.9);
 // ---- 사무실
 put("desk", 1.1, 1.9, 1); put("office_chair", 1.75, 1.9, 3); put("desk", 3.6, 3.5); put("office_chair", 3.6, 2.85); put("filing", 0.55, 4.2, 1); put("filing", 0.55, 4.72, 1); put("bookshelf", 3.2, 0.52); put("load_card", 4.6, 1.05); put("plant", 0.6, 0.7); lamp(2.7, 2.6, 0.9);
 // ---- 침실, 부엌, 세탁실
