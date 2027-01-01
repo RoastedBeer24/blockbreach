@@ -15,7 +15,7 @@ import { glassMaterial, modelMaterial, setVolume, shared, shellMaterial } from "
 import { crispTexture, discard, geometry, loadModel, pixels, readPixels, textureOf, type Model } from "./models";
 
 const rgba = (d: ImageData) => new Uint8Array(d.data.buffer);
-const GLOW = /^(ceiling_lamp|tube_lamp|lamp_wall|street_lamp|floor_lamp|nightstand|motel_sign|office_sign)$/;
+const GLOW = /^(ceiling_lamp|tube_lamp|bay_lamp|lamp_wall|street_lamp|floor_lamp|nightstand|motel_sign|office_sign)$/;
 
 /** 문 하나의 상한 그림. 5밀리미터에 한 점. */
 const DW = 192, DH = 416;
@@ -140,7 +140,7 @@ export class Level {
   private portals(): void {
     const D = this.map.def, f = this.map.shell.roomAt, add = (x: number, y: number, z: number, axis: "x" | "z", w: number, h: number, door: number) => { const k = 0.45, a = axis === "x" ? f(x, y + 0.4, z - k) : f(x - k, y + 0.4, z), b = axis === "x" ? f(x, y + 0.4, z + k) : f(x + k, y + 0.4, z); this.links.push({ a, b, door, axis, at: axis === "x" ? z : x, box: new THREE.Box3(new THREE.Vector3(x - (axis === "x" ? w / 2 : 0.2), y, z - (axis === "z" ? w / 2 : 0.2)), new THREE.Vector3(x + (axis === "x" ? w / 2 : 0.2), y + h, z + (axis === "z" ? w / 2 : 0.2))) }); };
     this.sp.doors.forEach((d) => add(d.def.x, d.def.y, d.def.z, d.def.axis, d.w, d.h, d.i)); D.windows.forEach((w) => add(w.x, w.y + w.sill, w.z, w.axis, w.w, w.h, -1));
-    for (const { b } of D.carve) { const X = b.x1 - b.x0, Z = b.z1 - b.z0; if (!D.props.some((p) => p.m === "garage_door" && Math.abs(p.z - (b.z0 + b.z1) / 2) < 0.4 && p.x > b.x0 && p.x < b.x1)) add((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2, X > Z ? "x" : "z", Math.max(X, Z), b.y1 - b.y0, -1); }
+    for (const { b } of D.carve) { const X = b.x1 - b.x0, Z = b.z1 - b.z0; if (!D.props.some((p) => (p.m === "garage_door" || (p.m === "dock_door" && !p.y)) && Math.abs(p.z - (b.z0 + b.z1) / 2) < 0.4 && p.x > b.x0 && p.x < b.x1)) add((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2, X > Z ? "x" : "z", Math.max(X, Z), b.y1 - b.y0, -1); }
     // 벽 없이 맞닿은 방 (계단과 복도)
     const R = D.rooms.flatMap((r, i) => r.rects.map((q) => ({ i, q, r })));
     for (const p of R) for (const q of R) if (p.i < q.i && p.q[0] <= q.q[2] && p.q[2] >= q.q[0] && p.q[1] <= q.q[3] && p.q[3] >= q.q[1] && p.r.y < q.r.y + q.r.h && p.r.y + p.r.h > q.r.y) this.links.push({ a: p.i, b: q.i, door: -1, box: new THREE.Box3(new THREE.Vector3(Math.max(p.q[0], q.q[0]) - 0.3, Math.max(p.r.y, q.r.y), Math.max(p.q[1], q.q[1]) - 0.3), new THREE.Vector3(Math.min(p.q[2], q.q[2]) + 0.3, Math.min(p.r.y + p.r.h, q.r.y + q.r.h), Math.min(p.q[3], q.q[3]) + 0.3)) });

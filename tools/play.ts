@@ -10,7 +10,7 @@ const LEVEL = (process.env.LEVEL ?? "normal") as "easy" | "normal" | "hard";
 const n = +(process.argv[2] ?? 10), s0 = +(process.argv[3] ?? 1), fight = process.argv[4] !== "0", loud = !!process.argv[5];
 const sum: Record<string, number> = {};
 for (let s = s0; s < s0 + n; s++) {
-  const w = new World("house", KIT, s, "front", LEVEL), me = w.me, t0 = performance.now(); let worst = 0, stuck = 0, took = 0;
+  const w = new World(process.env.MAP ?? "house", KIT, s, (process.env.FROM ?? "front") as "front", LEVEL), me = w.me, t0 = performance.now(); let worst = 0, stuck = 0, took = 0;
   const foes = w.actors.filter((a) => a.side === "sus").length, civs = w.actors.filter((a) => a.side === "civ").length;
   const step = (f?: (a: typeof me) => void) => {
     const q = performance.now();
@@ -18,15 +18,17 @@ for (let s = s0; s < s0 + n; s++) {
     const foe = fight ? w.actors.find((b) => b.side === "sus" && b.hp > 0 && b.pose === "stand" && w.gunOf(b) && w.sees(me, b, 3.2, 14)) : undefined, inp = { ...IDLE, yaw: me.yaw, pitch: me.pitch };
     if (foe && foe.grab >= 0) { inp.yaw = yawTo(me.x, me.z, foe.x, foe.z); if (s % 2) command(w, { k: "snipe", id: foe.id }); else w.shout(me); if (dist2(me, foe) < 2.6) inp.mz = 1; } // 인질범: 홀수 판은 팀에게 쏘라 하고, 짝수 판은 말로 푼다
     else if (foe) { const e = w.eye(me), c = w.chest(foe); inp.yaw = yawTo(e.x, e.z, c.x, c.z); inp.pitch = Math.atan2(c.y - e.y, dist2(e, c)); inp.ads = true; if (w.t - foe.warned > 6) w.shout(me); inp.fire = w.t - foe.threat < 1 && Math.floor(w.t * 4) % 2 === 0; }
-    w.step(inp); if (w.actors.some((a) => a.grab >= 0)) took = 1; if (!foe) f?.(me);
+    w.step(inp); if (w.actors.some((a) => a.grab >= 0)) took = 1; if (!foe || (w.map.def.id === "cold" && foe.grab < 0 && w.t - foe.threat > 2.5)) f?.(me);
     for (const e of w.ev) { if (loud && e.t === "radio") console.log(`  ${w.t.toFixed(1)} [본부] ${RADIO[e.k][e.i]}`); if (loud && (e.t === "say" || (e.t === "ui" && e.text))) console.log(`  ${w.t.toFixed(1)} ${e.t === "say" ? `[${w.actors[e.id].name}${e.id} ${w.roomName(w.roomOf(w.actors[e.id]))}] ` : "* "}${e.text}`); }
     w.ev.length = 0; worst = Math.max(worst, performance.now() - q);
   };
   const run = (sec: number, f?: (a: typeof me) => void, until?: () => boolean) => { for (let i = 0; i < sec / DT && w.phase === "play"; i++) { step(f); if (until?.()) return true; } return false; };
-  const goto = (x: number, y: number, z: number, sec = 25) => { const p = v3(x, y, z); if (!run(sec, (a) => { w.go(a, p, 2.5, 0.4); w.move(a); }, () => dist2(me, p) < 0.6 && Math.abs(me.y - y) < 0.7)) { if (w.phase === "play") { stuck++; if (loud) console.log("  막힘", p); } } };
+  const goto = (x: number, y: number, z: number, sec = 25) => { const p = v3(x, y, z); if (!run(sec, (a) => { w.go(a, p, 2.5, 0.4); w.move(a); }, () => dist2(me, p) < 0.6 && Math.abs(me.y - y) < 0.7)) { if (w.phase === "play") { stuck++; if (loud) console.log("  막힘", p, `나 ${me.x.toFixed(2)},${me.y.toFixed(2)},${me.z.toFixed(2)}`); } } };
   // 옆문으로 들어가 방을 차례로 확보한다
   const D = w.sp.doors, at = (nm: string) => D.find((d) => d.def.name === nm)!;
-  const visit: [string, number, number, number][] = [["차고 옆문", -1.4, 0, 12.2], ["차고 안문", 4.7, 0, 10.2], ["부엌문", 8.2, 0, 4.6], ["서재문", 8.4, 0, 4.8], ["화장실문", 8.5, 0, 2.4], ["침실문", 8.3, 3, 4.6], ["안방문", 8.3, 3, 6], ["욕실문", 12.6, 3, 4.2], ["아이 방문", 7.2, 3, 3.6], ["놀이방문", 7.6, 3, 8.8], ["옷방문", 7.6, 3, 9.2]];
+  const cold = w.map.def.id === "cold", sweep = (l: number[][]) => { for (const [x, y, z] of l) { goto(x, y, z); run(2.5); for (const b of w.actors) if (w.canCuff(b) && Math.abs(b.y - me.y) < 1 && dist3(b, me) < 11) { command(w, { k: "cuff", id: b.id }); run(14, undefined, () => !w.canCuff(b)); } command(w, { k: "follow" }); } };
+  if (cold) sweep([[12.2, 0, 24], [10.5, 0, 21.2], [10.5, 0, 18.4], [5.5, 0, 15.9], [17.4, 0, 16.2], [14.5, 0, 14.6], [14.6, 0, 12.6], [5.4, 0, 12.6], [2.6, 0, 9.2], [10, 0, 9.2], [16.9, 0, 9.2], [16.9, 0, 5.7], [11.5, 0, 5.7], [3, 0, 3]]);
+  const visit: [string, number, number, number][] = cold ? [["1층 복도 문", 19, 0, 9.2], ["냉동실 문", 23.1, 0, 9.3], ["냉장실 문", 29, 0, 9.3], ["휴게실 문", 22.3, 0, 9.1], ["탈의실 문", 27.4, 0, 9.1], ["휴게실과 사무소 사이 문", 23.3, 0, 13.6], ["기계실 문", 27.4, 0, 14.25], ["1층 계단문", 30.4, 0, 9.2], ["2층 계단문", 30.4, 3, 11.3], ["자료실 문", 23.1, 3, 9.3], ["관제실 문", 24, 3, 9.1], ["소장실 문", 22.2, 3, 13.9], ["경리실 문", 27.4, 3, 13.8], ["철제 통로 문", 21, 3, 9.2]] : [["차고 옆문", -1.4, 0, 12.2], ["차고 안문", 4.7, 0, 10.2], ["부엌문", 8.2, 0, 4.6], ["서재문", 8.4, 0, 4.8], ["화장실문", 8.5, 0, 2.4], ["침실문", 8.3, 3, 4.6], ["안방문", 8.3, 3, 6], ["욕실문", 12.6, 3, 4.2], ["아이 방문", 7.2, 3, 3.6], ["놀이방문", 7.6, 3, 8.8], ["옷방문", 7.6, 3, 9.2]];
   for (const [nm, x, y, z] of visit) {
     if (w.phase !== "play") break;
     goto(x, y, z); run(1.5);
@@ -35,6 +37,7 @@ for (let s = s0; s < s0 + n; s++) {
     for (const b of w.actors) if (w.canCuff(b) && Math.abs(b.y - me.y) < 1 && dist3(b, me) < 13) { command(w, { k: "cuff", id: b.id }); run(14, undefined, () => !w.canCuff(b)); }
     command(w, { k: "follow" }); if (nm === "차고 안문") { goto(8, 0, 9.8); goto(11, 0, 9); goto(12, 0, 8); run(3); for (const b of w.actors) if (w.canCuff(b) && b.y < 1) { command(w, { k: "cuff", id: b.id }); run(14, undefined, () => !w.canCuff(b)); } command(w, { k: "follow" }); }
   }
+  if (cold) sweep([[18.9, 3, 9], [18.9, 3, 1.2], [3, 3, 0.95]]);
   for (const b of w.actors) if (w.phase === "play" && w.canCuff(b)) { goto(b.x, b.y, b.z); command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); }
   // 훑고 지나간 뒤 방을 옮긴 이가 있으면 사람처럼 되돌아가 찾는다
   for (const b of w.actors) if (w.phase === "play" && b.side === "sus" && !b.safe && b.hp > 0) { command(w, { k: "follow" }); const p = v3(b.x, b.y, b.z); run(25, (a) => { w.go(a, p, 2, 0.4); w.move(a); }, () => dist2(me, p) < 1 && Math.abs(me.y - p.y) < 0.7); run(3); if (w.canCuff(b)) { command(w, { k: "cuff", id: b.id }); run(20, undefined, () => !w.canCuff(b)); } }

@@ -1,6 +1,7 @@
 // 현장의 단서: 살펴보면 무슨 일이 있었는지와, 그 판의 진짜 상황(몇 명이, 어디에, 무엇을 들고)을 알게 된다. 적힌 것은 모두 사실이다.
 import { GUESTS } from "../maps/motel";
 import { GUNS } from "./arms";
+import { inVest } from "./cold";
 import { spot } from "./duty";
 import { dist2, dist3, fwd, Rng, v3 } from "./math";
 import type { World } from "./world";
@@ -18,6 +19,16 @@ export function castClues(w: World): void {
     put("clue_phone", 13.85, 0.9, 8.45, 1, "켜진 전화기", `보내지 못한 글이 화면에 남아 있다. “${w.roomName(w.roomOf(hid), hid.y)}에 있어요. 소리 내면 안 돼요. 불은 켜 두고 나왔어요.”`, `${w.roomName(w.roomOf(hid), hid.y)}에 사람이 있다`);
     put("clue_mess", 4.35, 0.4, 2.5, 0, "뒤집힌 서랍", "서랍을 통째로 뽑아 쏟았다. 통장과 시계는 그대로 있다. 돈이 아니라 정해 둔 무언가를 찾고 있었다.");
     if (arms.length) put("clue_case", 4.75, 0.4, 10.75, 2, "빈 총 가방", "스펀지의 홈이 소총 모양이다. 탄창 자리 셋도 비어 있다.", `소총을 든 자가 ${arms.length}명`);
+    return;
+  }
+  if (S.id === "cold") {
+    const n = civ.length, vest = sus.filter((a) => inVest(a)).length, hid = R.pick(civ), T = w.sp.doors.filter((d) => d.trap), names = T.map((d) => (d.def.name ?? "").replace(" 문", "")).join(", ");
+    put("clue_note", 22.6, 1.3, 19.2, 0, "오늘 밤의 근무표", `이름 ${n === 5 ? "다섯" : "여섯"} 개가 적혀 있다. 퇴근 칸은 모두 비었다. 아무도 나가지 못했다.`, `안에 남은 직원은 ${n}명`);
+    put("clue_mess", 26.9, 0.95, 12.9, 1, "뒤진 사물함", `자물쇠를 뜯었다. 지갑은 그대로 두고 작업 조끼 ${vest === 1 ? "한" : vest === 2 ? "두" : "세"} 벌만 가져갔다.`, `직원의 조끼를 입은 일당: ${vest}명`);
+    put("clue_phone", 22.0, 1.1, 12.0, 1, "울리다 만 전화기", `마지막 글이 화면에 떠 있다. “${w.roomName(w.roomOf(hid), hid.y)}에 숨어 있어요. 너무 오래는 못 있어요.”`, `${w.roomName(w.roomOf(hid), hid.y)}에 직원이 있다`);
+    put("clue_cash", 23.1, 4.1, 17.3, 2, "소장의 장부", "석 달 치 화물이 실제보다 적게 적혀 있다. 모자란 몫은 늘 같은 트럭이 실어 갔다. 오늘 밤이 마지막 짐이었다.");
+    if (T.length) put("clue_kit", 29.3, 4.1, 7.55, 0, "함정을 만들고 남은 것", `경보기 상자와 낚싯줄. 상자에 ${names}라고 갈겨써 놓았다.`, `함정이 걸린 문: ${names}`, { traps: true });
+    if (arms.length) put("clue_case", 13.1, 1.3, 18.3, 2, "빈 총 가방", "짐 사이에 밀어 넣은 가방. 홈이 연발총 모양이다.", `연발총을 든 자가 ${arms.length}명`);
     return;
   }
   const D = w.deal; if (!D) return; const gang = D.stays.filter((s) => s.who === "gang").map((s) => s.g), guests = D.stays.filter((s) => s.who === "guest").map((s) => s.g), G = R.shuffle([...gang]), on = (g: (typeof GUESTS)[0], u: number, v: number, m: Clue["m"], title: string, body: string, fact = "", more: Partial<Clue> = {}) => { const [x, z] = g.at(u, v); put(m, x, g.y + 1.25, z, 1, title, body, fact, more); };

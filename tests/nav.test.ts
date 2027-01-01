@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { v3 } from "../src/sim/math";
 import { World } from "../src/sim/world";
-for (const id of ["house", "hq", "motel"]) describe(id, () => {
+for (const id of ["house", "hq", "motel", "cold"]) describe(id, () => {
   const w = new World(id);
   it("모든 방에 걸어서 갈 수 있다", () => {
     const bad: string[] = [];

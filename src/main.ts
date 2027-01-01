@@ -28,6 +28,7 @@ import { lay, lift as hoist } from "./sim/haul";
 import { Bench } from "./render/bench";
 import { Armory } from "./ui/armory";
 import { Hud, TEAM, type WheelItem } from "./ui/hud";
+import { jot, markOf } from "./ui/records";
 import { Screens } from "./ui/screens";
 import { home } from "./ui/keys";
 import { keep, kit, settings } from "./ui/settings";
@@ -249,7 +250,7 @@ function up(code: string): void {
 }
 const putDown = () => { if (lay(w)) snd.small("swap", { gain: 0.6 }); };
 function use(i: number): void { const u = w.map.def.uses[i]; const win = (f: () => void) => { letGo(); f(); if (document.pointerLockElement) document.exitPointerLock(); }; if (u.k === "brief") win(() => screens.brief()); else if (u.k === "gear") win(() => screens.gear(() => resume())); else if (u.k === "sit") w.sit(i); else if (u.k === "bin") bin(i); else if (u.k === "ammo") { w.equip(w.kit); snd.small("mag"); hud.note("탄약과 투척물을 채웠다"); } else if (u.k === "vend") { if (keepIt()) return; stage.near = true; slide = { x: 0, y: 0 }; } else if (u.k === "cold" || u.k === "hot") { const c = stage.canteen; if (keepIt()) return; if (c?.stage === 3) reach("cup", () => c.take()); else if (c && !c.stage) { c.pour(u.k === "hot"); doing("door", 0.6); } } else if (u.k === "book") { doing("door", 0.6); if (readBook(w)) { snd.small("page"); hud.map = true; } } else if (u.k === "power") { w.setPower(!w.power); } else if (u.k === "light") { w.dark = !w.dark; snd.small("click", { p: u }); } else if (u.k === "van") { if (!w.mission) win(() => screens.brief()); else if (w.phase === "clear") finish(); else hud.note("아직 임무가 끝나지 않았다"); } }
-function finish(): void { if (endT) return; endT = 1; letGo(); screens.result(w); if (document.pointerLockElement) document.exitPointerLock(); }
+function finish(): void { if (endT) return; endT = 1; letGo(); screens.result(w, w.mission ? jot(w.map.def.id, markOf(w, Date.now())) : undefined); if (document.pointerLockElement) document.exitPointerLock(); }
 /** 글을 쓰는 칸에서는 브라우저의 단축키(붙여넣기, 지우기)와 오른쪽 메뉴를 막지 않는다. */
 const writing = (t: EventTarget | null): boolean => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
 addEventListener("keydown", (e) => {

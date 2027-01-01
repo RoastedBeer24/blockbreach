@@ -76,7 +76,7 @@ export class Nav {
     this.leaves.set(k, l); return l;
   }
   /** doors: 문마다의 덤 (음수면 못 지난다). side는 문의 어느 쪽에서 다가가는가. */
-  path(a: V3, b: V3, doors: (d: number, side: number) => number, limit = 26000, hop = false): Step[] | null {
+  path(a: V3, b: V3, doors: (d: number, side: number) => number, limit = Math.max(26000, this.x.length), hop = false): Step[] | null {
     const s = this.near(a.x, a.y, a.z), e = this.near(b.x, b.y, b.z, 9);
     if (s < 0 || e < 0) return null;
     if (s === e) return [{ x: b.x, y: b.y, z: b.z, door: -1 }];

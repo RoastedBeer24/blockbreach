@@ -16,6 +16,7 @@ import { anchorNear, anchorsOf, hangMate, inward, leapLen, stepDrops, stepRope, 
 import { Nav, type Step } from "./nav";
 import { CELL_U, CELL_V, Space, type Door, type Leap } from "./space";
 import { BURN, breathe, Gas } from "./gas";
+import { castCold } from "./cold";
 import { hasKit, patient, stepMedic } from "./medic";
 import { makeSquad, relieve, stepOfficer, stepSquad, type Order, type Squad } from "./squad";
 import { carry } from "./hostage";
@@ -74,7 +75,7 @@ export const MATES = [
 ];
 
 /** 사람마다의 키. 1은 약 1미터 86. */
-const SIZE: Record<string, number> = { officer: 0.98, officer_b: 1, officer_c: 0.94, clerk: 0.9, chief: 0.97, sus_hood: 0.95, sus_hood_b: 0.98, sus_jacket: 0.97, sus_jacket_b: 0.94, sus_red: 0.99, sus_heavy: 1.01, sus_dealer: 0.98, sus_track: 0.96, sus_tank: 1.02, civ_woman: 0.9, civ_woman_b: 0.92, civ_man: 0.95, civ_man_b: 0.97, civ_elder: 0.87 };
+const SIZE: Record<string, number> = { officer: 0.98, officer_b: 1, officer_c: 0.94, clerk: 0.9, chief: 0.97, sus_hood: 0.95, sus_hood_b: 0.98, sus_jacket: 0.97, sus_jacket_b: 0.94, sus_red: 0.99, sus_heavy: 1.01, sus_dealer: 0.98, sus_track: 0.96, sus_tank: 1.02, civ_woman: 0.9, civ_woman_b: 0.92, civ_man: 0.95, civ_man_b: 0.97, civ_elder: 0.87, worker_a: 0.97, worker_b: 0.91, worker_c: 0.98 };
 export interface Focus { k: "door" | "cuff" | "use" | "haul" | "treat" | "proof" | "rope" | "nook" | "clue" | "none"; id: number; label: string }
 /** 함께하는 사람마다의 것. World의 같은 이름과 맞바꿔 쓴다 (as). */
 export interface Station { me: Actor; kit: Kit; left: Record<ThrowId, number>; pick: ThrowId; hands: boolean; kits: number; haul: Haul | null; trail: V3[]; speedK: number; hold: World["hold"]; bot: Bot | null; stick: World["stick"]; shoutT: number; team: number }
@@ -103,7 +104,7 @@ export class World {
     this.crewUp();
     const FL = this.map.def.floors ?? [0, 3]; for (let i = 0; i < this.nav.x.length; i++) if (i % 2 && !FL.some((f) => Math.abs(this.nav.y[i] - f) <= 0.1) && this.nav.y[i] > 0.1) this.steps.push(v3(this.nav.x[i], this.nav.y[i], this.nav.z[i]));
     this.squad = makeSquad(this);
-    if (id === "motel") castDeal(this); else if (this.mission) this.populate(); else { this.add({ side: "civ", model: "chief", name: "국장", x: 6.6, y: 0, z: 1.7, yaw: Math.PI * 0.8 }).safe = true; this.add({ side: "civ", model: "clerk", name: "상황 요원", x: 2.1, y: 0, z: 5.5, yaw: 2.4 }).safe = true; for (const a of this.actors) if (a !== this.me) a.order = { k: "idle", yaw: a.yaw }; }
+    if (id === "motel") castDeal(this); else if (id === "cold") castCold(this); else if (this.mission) this.populate(); else { this.add({ side: "civ", model: "chief", name: "국장", x: 6.6, y: 0, z: 1.7, yaw: Math.PI * 0.8 }).safe = true; this.add({ side: "civ", model: "clerk", name: "상황 요원", x: 2.1, y: 0, z: 5.5, yaw: 2.4 }).safe = true; for (const a of this.actors) if (a !== this.me) a.order = { k: "idle", yaw: a.yaw }; }
     if (this.mission) castClues(this);
     if (id === "hq") for (const z of [-2, -6, -11]) for (const x of [18.8, 21.1, 23.4]) this.targets.push({ x: x + (z === -6 ? 0.5 : z === -11 ? -0.4 : 0), z, up: 1, hit: 0 });
   }
@@ -187,10 +188,12 @@ export class World {
   roomName(r: number, y?: number): string { const F = this.map.def.floors, q = this.map.def.rooms[r]; return r < 0 ? "바깥" : F && y !== undefined && q.h > 5 ? `${q.name} ${Math.max(1, F.filter((f) => f < y + 0.6).length)}층` : q.name; }
   inFov(a: Actor, x: number, z: number, half: number): boolean { return Math.abs(wrap(yawTo(a.x, a.z, x, z) - a.yaw)) < half; }
   sees(a: Actor, b: Actor, half = 1.1, far = 22): boolean {
-    if (a.blind > 0.4 || b.nest || dist2(a, b) > far || !this.inFov(a, b.x, b.z, half)) return false;
+    far = Math.min(far, this.haze(a, b)); if (a.blind > 0.4 || b.nest || dist2(a, b) > far || !this.inFov(a, b.x, b.z, half)) return false;
     const e = this.eye(a);
     return this.sp.clear(e, this.eye(b)) || this.sp.clear(e, this.chest(b));
   }
+  /** 찬 김 속에서는 멀리 보지 못한다: 둘 가운데 하나라도 그 방에 있으면 (미터). */
+  haze(a: Actor, b: Actor): number { const R = this.map.def.rooms, f = Math.max(R[this.roomOf(a)]?.fog ?? 0, R[this.roomOf(b)]?.fog ?? 0); return f ? 1.05 / f : 99; }
   cops(): Actor[] { return this.actors.filter((a) => a.side === "cop" && a.hp > 0 && a.pose === "stand"); }
 
   // ---- 말과 소리
@@ -559,7 +562,7 @@ export class World {
   canCuff(b: Actor): boolean { return b.hp > 0 && !b.safe && b.held < 0 && (b.side === "civ" || (b.side === "sus" && ((b.wrap > 0 && !this.gunOf(b) && b.grab < 0) || b.pose === "hands" || b.pose === "kneel" || b.stun > 0.4 || !!b.guise))) && !b.nest; }
   cuff(b: Actor, by: Actor): void {
     if (this.link) { this.link("cuff", [b.id]); return; }
-    if (b.guise) { b.guise = false; b.name = "용의자"; this.ev.push({ t: "ui", k: "order", text: "숨긴 권총이 나왔다. 투숙객이 아니었다" }); }
+    if (b.guise) { b.guise = false; b.name = "용의자"; this.ev.push({ t: "ui", k: "order", text: `숨긴 권총이 나왔다. ${this.map.def.id === "cold" ? "직원이" : "투숙객이"} 아니었다` }); }
     if (b.side === "sus") { const g = this.gunOf(b); if (g) this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(b, 0.4), yaw: b.yaw }); b.guns = [null, null, null]; b.pose = "cuffed"; b.stun = 0; b.wrap = 0; b.zap = undefined; b.safe = true; this.stats.arrests++; this.say(by, "cuffed", true); this.ev.push({ t: "ui", k: "cuff", id: b.id }); }
     else { b.zap = undefined; b.stun = 0; b.pose = "cower"; b.safe = true; this.stats.civSafe++; this.say(by, "secured", true); this.ev.push({ t: "ui", k: "cuff", id: b.id }); }
     b.vx = b.vz = 0; b.aiming = false; if (b.side === "civ" && b.civ) b.civ.t = 0;

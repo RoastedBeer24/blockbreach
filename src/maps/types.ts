@@ -2,7 +2,7 @@
 import type { Box } from "../sim/math";
 
 export type Stuff = "brick" | "plaster" | "wood" | "metal" | "glass" | "cloth" | "stone" | "soil" | "ceramic";
-export interface RoomDef { id: string; name: string; rects: [number, number, number, number][]; y: number; h: number; wall: string; floor: string; ceil: string }
+export interface RoomDef { id: string; name: string; rects: [number, number, number, number][]; y: number; h: number; wall: string; floor: string; ceil: string; /** 찬 김: 1미터마다 가려지는 정도 */ fog?: number }
 /** axis: 문이 놓인 벽이 뻗은 쪽. "x"면 벽이 x로 뻗고 문은 z로 지난다. */
 export interface DoorDef { x: number; z: number; y: number; axis: "x" | "z"; w?: number; h?: number; model: string; locked?: boolean; name?: string; shut?: boolean }
 export interface WindowDef { x: number; z: number; y: number; axis: "x" | "z"; w: number; h: number; sill: number; bare?: boolean }

@@ -22,7 +22,7 @@ const EYE = { brown: [74, 46, 30], blue: [70, 112, 150], green: [84, 112, 74], g
 interface Look {
   name: string; skin: Ramp; hair: Ramp; hairdo: "short" | "messy" | "part" | "long" | "bob" | "bald" | "bun" | "none"; eye?: keyof typeof EYE; brow?: number; angry?: number; beard?: number; old?: boolean; lips?: number;
   top: "tee" | "hoodie" | "shirt" | "plaid" | "combat" | "blouse" | "cardigan" | "tank"; color: Ramp; under?: Ramp; jacket?: Ramp; pants: Ramp; cut?: "jeans" | "cargo" | "slacks" | "skirt"; shoes: Ramp; boots?: boolean; gloves?: Ramp;
-  mask?: Ramp; hood?: Ramp; cap?: Ramp; glasses?: boolean; badge?: boolean; gear?: "police" | "rig"; goggles?: boolean; shades?: boolean; w?: number; belly?: number; tie?: Ramp; scarf?: Ramp; chain?: boolean;
+  mask?: Ramp; hood?: Ramp; cap?: Ramp; glasses?: boolean; badge?: boolean; gear?: "police" | "rig"; goggles?: boolean; shades?: boolean; w?: number; belly?: number; tie?: Ramp; scarf?: Ramp; chain?: boolean; /** 야광 조끼 */ hiviz?: Ramp;
 }
 type T = Parameters<Paint>[0];
 /** 천. 접힌 주름과 올, 솔기와 단. seed로 옷마다 주름이 다르다. */
@@ -94,6 +94,10 @@ function person(o: Look): ModelDef {
   if (o.tie) { add("spine", [-0.42, 22.6, -2.3], [0.42, 23.4, -2], fab(o.tie, 0.7, { crease: 0 })); add("spine", [-0.5, 17, -2.28], [0.5, 22.7, -2.12], fab(o.tie, 0.5, { crease: 0.4 })); }
   if (o.top === "hoodie") { add("spine", [-2.2 * W, 16.2, -2.3], [2.2 * W, 18.6, -1.9], fab(o.color, 0.58, { hem: true, seed: 2 })); add("spine", [-3.15 * W, 15.2, -2], [3.15 * W, 16, 2.15], fab(o.color, 0.4, { knit: 2 })); pair("spine", [0.45, 20.4, -2.25], [0.62, 23.2, -2.08], hard(C.white, 0.8, 0)); pair("spine", [0.4, 20, -2.28], [0.66, 20.45, -2.05], hard(C.steel, 0.6, 0.6)); add("spine", [-2.4, 21.4, 1.9], [2.4, 24.2, 3.1], fab(o.color, 0.44, { crease: 1.5 })); }
   if (o.top === "cardigan") { add("spine", [-0.75, 15.5, -2.12], [0.75, 23.2, -1.96], under); pair("spine", [0.7, 15.4, -2.26], [1.05, 23.3, -2], fab(o.color, 0.62, { knit: 2 })); for (let i = 0; i < 4; i++) add("spine", [0.76, 16.6 + i * 1.6, -2.34], [1, 16.85 + i * 1.6, -2.22], hard(C.brass, 0.6, 0.5)); }
+  if (o.hiviz) { // 작업 조끼: 형광 천에 빛을 되쏘는 띠
+    const v = fab(o.hiviz, 0.72, { crease: 0.5, seed: 9 }), r = hard(C.white, 0.9, 0.7, 0.04), X = 3.9 * W; pair("spine", [0.35, 15.2, -2.66], [X, 23.3, -2.2], v); add("spine", [-X, 15.2, 2.5], [X, 23.5, 2.86], v); pair("spine", [X - 0.25, 15.2, -2.4], [X + 0.06, 21.4, 2.7], v); pair("spine", [1.7, 23.1, -2.5], [3.3 * W, 23.7, 2.7], v);
+    for (const y of [16.6, 19.4]) { pair("spine", [0.35, y, -2.74], [X + 0.02, y + 0.75, -2.3], r); add("spine", [-X, y, 2.6], [X, y + 0.75, 2.94], r); pair("spine", [X - 0.2, y, -2.4], [X + 0.14, y + 0.75, 2.8], r); } pair("spine", [1.9, 20.1, -2.74], [2.6, 23.3, -2.3], r);
+  }
   if (o.jacket) { // 가죽 재킷: 깃, 지퍼, 어깨와 주머니의 솔기
     const j = hard(o.jacket, 0.48, 0.3, 0.16), j2 = hard(o.jacket, 0.62, 0.36, 0.1), z = hard(C.steel, 0.6, 0.8); soft("spine", [-3.75 * W, 15, 0.4], [3.75 * W, 23.5, 2.55], j, 0.4); pair("spine", [1.15, 15, -2.4], [3.75 * W, 23.3, 0.7], j); pair("spine", [1.02, 15, -2.5], [1.2, 21.4, -2.3], z); pair("spine", [0.95, 20.9, -2.75], [2.3, 23.4, -2.3], j2, [8, 0, -14]); add("spine", [-1.9, 23.2, 1.2], [1.9, 24.7, 2.2], j2); pair("spine", [1.7, 16.6, -2.5], [1.9, 18.6, -2.36], z, [0, 0, -14]); add("spine", [-3.8 * W, 14.9, -2.45], [-1.1, 15.7, 2.6], j2); add("spine", [1.1, 14.9, -2.45], [3.8 * W, 15.7, 2.6], j2);
   }
@@ -189,5 +193,8 @@ export const people: ModelDef[] = [
   person({ name: "civ_woman_b", skin: SKIN.deep, hair: C.black, hairdo: "bob", eye: "brown", brow: 0.11, lips: 0.7, top: "tee", color: C.yellow, pants: C.dark, cut: "jeans", shoes: C.red, w: 0.9, scarf: C.teal }),
   person({ name: "civ_man", skin: SKIN.tan, hair: C.black, hairdo: "part", eye: "brown", beard: 0.2, top: "shirt", color: C.teal, pants: C.tan, shoes: C.walnut, boots: true, glasses: true }),
   person({ name: "civ_man_b", skin: SKIN.pale, hair: C.orange, hairdo: "messy", eye: "blue", beard: 0.6, top: "tee", color: C.navy, pants: C.olive, cut: "cargo", shoes: C.white, belly: 0.5, w: 1.04 }),
+  person({ name: "worker_a", skin: SKIN.tan, hair: C.black, hairdo: "short", eye: "brown", beard: 0.5, top: "hoodie", color: C.navy, pants: C.navy, cut: "cargo", shoes: C.tan, boots: true, gloves: C.grey, cap: C.navy, hiviz: C.orange }),
+  person({ name: "worker_b", skin: SKIN.deep, hair: C.black, hairdo: "bun", eye: "brown", brow: 0.1, lips: 0.6, top: "hoodie", color: C.teal, pants: C.dark, cut: "cargo", shoes: C.black, boots: true, gloves: C.grey, hiviz: C.orange, w: 0.9 }),
+  person({ name: "worker_c", skin: SKIN.fair, hair: C.grey, hairdo: "short", eye: "blue", beard: 0.8, old: true, top: "hoodie", color: C.grey, pants: C.navy, cut: "jeans", shoes: C.walnut, boots: true, cap: C.orange, hiviz: C.yellow, belly: 0.5, w: 1.05 }),
   person({ name: "civ_elder", skin: SKIN.pale, hair: C.white, hairdo: "bun", eye: "blue", brow: 0.1, old: true, lips: 0.3, top: "cardigan", color: C.purple, under: C.cream, pants: C.grey, cut: "skirt", shoes: C.walnut, glasses: true, w: 0.9 }),
 ];

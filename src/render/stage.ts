@@ -142,6 +142,8 @@ export class Stage {
     this.zoom = damp(this.zoom, this.near ? 1 : 0, 7, dt); if (this.canteen) { this.canteen.root.visible = this.level.seen.has(w.sp.room(5, 0, 9)); this.canteen.update(dt, this.near); if (this.zoom > 0.002) { const e = this.canteen.eye(), k = this.zoom; this.look3.position.lerp(e.p, this.eyed ? 1 - Math.exp(-6 * dt) : 1); this.look3.yaw = e.yaw; this.look3.pitch = this.eyed ? damp(this.look3.pitch, e.pitch, 6, dt) : e.pitch; this.eyed = true; c.position.lerp(this.look3.position, k); c.rotation.set(lerp(c.rotation.x, this.look3.pitch, k), c.rotation.y + wrap(this.look3.yaw - c.rotation.y) * k, 0, "YXZ"); f = lerp(f, 58, k); } else this.eyed = false; }
     if (this.eyes && this.eyes.hp > 0) { const b = this.eyes, q = 1 - Math.exp(-14 * dt), s = b.lean * 0.36; if (this.eyesOf !== b.id) { this.eyesOf = b.id; this.eyesAt = [b.yaw, b.pitch]; } this.eyesAt[0] = wrap(this.eyesAt[0] + wrap(b.yaw - this.eyesAt[0]) * q); this.eyesAt[1] += (b.pitch - this.eyesAt[1]) * q; c.position.set(lerp(b.px, b.x, k) + Math.cos(b.yaw) * s, lerp(b.py, b.y, k) + w.eyeH(b), lerp(b.pz, b.z, k) - Math.sin(b.yaw) * s); c.rotation.set(this.eyesAt[1], this.eyesAt[0], 0, "YXZ"); f = this.fov; }
     if (Math.abs(c.fov - f) > 0.01) { c.fov = f; c.updateProjectionMatrix(); } c.updateMatrixWorld(true);
+    { // 냉동실의 찬 김: 방에 들어서면 뿌예지고, 나오면 걷힌다. 김은 그 자리의 밝기만큼만 희다
+      const R = w.map.def.rooms[w.sp.room(c.position.x, c.position.y, c.position.z)]?.fog ?? 0, F = shared.uFog.value; this.mist = damp(this.mist, R, R > this.mist ? 3.2 : 5, dt || 1); const k = Math.min(1, this.mist * 7), L = Math.min(0.42, 0.02 + ambient(c.position.x, c.position.y, c.position.z) * 0.5 + (w.lit(w.me) ? 0.035 : 0)); F.set(lerp(0.02, 0.8 * L, k), lerp(0.032, 0.92 * L, k), lerp(0.06, L, k), 0.012 + this.mist); }
     this.power = damp(this.power, w.power ? 1 : 0, 9, dt); this.level.update(c, this.power); this.flashK = Math.max(0, a.blind);
     this.night(w, dt); this.actors(w, k, dt, t);
     // ---- 날아가는 섬광탄
@@ -218,6 +220,7 @@ export class Stage {
   /** 문 안쪽에 걸린 함정: 손잡이 옆의 작은 통과 문틀까지의 줄. */
   private traps = new Map<number, THREE.Mesh>(); private wedges = new Map<number, THREE.Mesh>(); private bags = new Map<number, { m: THREE.Mesh; k: number; x: number; y: number; z: number; yaw: number }>();
   private hints: { m: THREE.Mesh; q: World["clues"][0] }[] = [];
+  private mist = 0;
   private gadgets(w: World, dt: number): void {
     for (const h of this.hints) h.m.visible = h.q.room < 0 || this.level.seen.has(h.q.room);
     for (const d of w.sp.doors) {

@@ -97,6 +97,7 @@ export const EN: Record<Line, string[]> = {
   lightsOut: ["Who killed the lights?", "Lights! Get the lights!", "They cut the power!"],
   cuffMe: ["Ow, easy, easy!", "Get me a lawyer.", "I just did what they told me.", "You're gonna regret this."],
   chatHouse: ["Is that safe open yet?", "Keep those people quiet.", "Get away from the window.", "You think the neighbors saw us?"],
+  chatCold: ["What time's the truck coming?", "I'm freezing. Shut that door.", "You sure we counted all the staff?", "You watching from up there?"],
   chatMotel: ["When's the buyer getting here?", "I told you, don't touch the crates.", "Where's Sol?", "That guest next door keeps staring."],
   thanks: ["Thank you... thank you...", "I'm alive... I'm really alive?", "Thank you for coming."],
   freedCiv: ["I can't... I can't breathe...", "He was going to shoot me..."],
@@ -121,6 +122,7 @@ export const EN: Record<Line, string[]> = {
 export const EN_RADIO: Record<Call, string[]> = {
   startHouse: ["Control to all units. Patrol has the perimeter. There are people trapped inside that house. Protect them first."],
   startMotel: ["Control to all units. Sol's crew is inside, mixed in with the guests. Check faces before you shoot."],
+  startCold: ["Control to all units. The night crew is still inside, and the gang's wearing the same vests. Watch their hands, not their clothes."],
   startRoof: ["Control to roof team. I have your position. Check the windows below before you hook up."],
   shots: ["Control here. We heard gunfire. What's your status?", "Shots confirmed. All perimeter units, hold your positions."],
   arrest: ["One in custody, copy. Transport is on the way.", "Arrest confirmed. Leave him cuffed, perimeter will pick him up."],
