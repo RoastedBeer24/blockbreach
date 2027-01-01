@@ -1,5 +1,6 @@
 // 화면 없이 모텔 임무를 끝까지 해 보는 봇. 정문 판은 숙박부부터 보고, 옥상 판은 창과 문으로 함께 들어간다.
 //   npx tsx tools/raid.ts [판 수] [첫 씨앗] [front|roof] [자세히]
+import { RADIO } from "../src/sim/talk";
 import { KIT } from "../src/sim/arms";
 import { command } from "../src/sim/squad";
 import { proofNear, readBook, takeProof } from "../src/sim/deal";
@@ -16,7 +17,7 @@ for (let s = s0; s < s0 + n; s++) {
     if (foe && foe.grab >= 0) { inp.yaw = yawTo(me.x, me.z, foe.x, foe.z); if (s % 2) command(w, { k: "snipe", id: foe.id }); else w.shout(me); if (dist2(me, foe) < 2.6) inp.mz = 1; }
     else if (foe) { const e = w.eye(me), c = w.chest(foe); inp.yaw = yawTo(e.x, e.z, c.x, c.z); inp.pitch = Math.atan2(c.y - e.y, dist2(e, c)); inp.ads = true; if (w.t - foe.warned > 6) w.shout(me); inp.fire = w.t - foe.threat < 1 && Math.floor(w.t * 4) % 2 === 0; }
     w.step(inp); if (!foe) f?.(); const p = proofNear(w); if (p >= 0) takeProof(w, p);
-    if (loud) for (const e of w.ev) if (e.t === "say" || (e.t === "ui" && e.text)) console.log(`  ${w.t.toFixed(1)} ${e.t === "say" ? `[${w.actors[e.id].name}${e.id} ${w.roomName(w.roomOf(w.actors[e.id]))}] ` : "* "}${e.text}`); w.ev.length = 0; worst = Math.max(worst, performance.now() - q);
+    if (loud) for (const e of w.ev) if (e.t === "radio") console.log(`  ${w.t.toFixed(1)} [본부] ${RADIO[e.k][e.i]}`); else if (e.t === "say" || (e.t === "ui" && e.text)) console.log(`  ${w.t.toFixed(1)} ${e.t === "say" ? `[${w.actors[e.id].name}${e.id} ${w.roomName(w.roomOf(w.actors[e.id]))}] ` : "* "}${e.text}`); w.ev.length = 0; worst = Math.max(worst, performance.now() - q);
   };
   const run = (sec: number, f?: () => void, until?: () => boolean) => { for (let i = 0; i < sec / DT && w.phase === "play"; i++) { step(f); if (until?.()) return true; } return false; };
   const goto = (x: number, y: number, z: number, sec = 45, near = 0.6) => { const p = v3(x, y, z); if (!run(sec, () => { w.go(me, p, 2.6, 0.3); w.move(me); }, () => dist2(me, p) < near && Math.abs(me.y - y) < 0.7) && w.phase === "play") { stuck++; if (loud) console.log("  막힘", p, "지금", me.x.toFixed(1), me.y.toFixed(1), me.z.toFixed(1)); } };

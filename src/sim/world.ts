@@ -22,7 +22,10 @@ import { onPlate, plateOf, stepBot, stepGuard, tuck, type Bot, type Charge } fro
 import { hitRag, makeRag, middle, shoveRag, stepRag, type Rag } from "./ragdoll";
 import { LEVELS, rise, type Level } from "./habits";
 import { complySuspect, hearSuspect, stepSuspect, type Brain } from "./suspects";
-import { LINES, RANK, span, type Line } from "./talk";
+import { LINES, lasts, RANK, type Call, type Line } from "./talk";
+import { Banter } from "./banter";
+import { says, voiceOf } from "./cast";
+import { Dispatch } from "./dispatch";
 
 export const DT = 1 / 60;
 export interface GunState { id: GunId; ammo: AmmoId; load: number; chamber: boolean; mags: number[]; /** 총 옆에 꽂힌 탄 (mags에 든 것 가운데) */ side?: number; /** 이번 탄을 옆에서 뽑는가 */ pick?: boolean; /** 단 부품. 없으면 맨 총 */ parts?: Parts; /** 조정간이 연발에 있다 */ full?: boolean }
@@ -47,7 +50,7 @@ export const IDLE: Input = { mx: 0, mz: 0, run: false, crouch: false, lean: 0, y
 export type Ev = { only?: number; but?: number } & (
   | { t: "shot"; id: number; gun: GunId; /** 소음기 */ quiet: boolean; from: V3; to: V3; ends: { p: V3; n: V3; stuff: string; /** 문짝에 맞았다 (탄흔은 문짝에 그린다) */ door?: boolean; /** 맞은 소품 */ prop?: number }[] }
   | { t: "body"; id: number; p: V3; d: V3; armor: boolean; zone: Zone; front: boolean; dmg: number } | { t: "hole"; door: number; u: number; v: number; r: number; gone: number[] } | { t: "drip"; id: number; p: V3 }
-  | { t: "say"; id: number; text: string; loud: boolean }
+  | { t: "say"; id: number; text: string; loud: boolean; /** 녹음의 이름: 갈래.번호 */ c?: string } | { t: "radio"; /** 본부의 무전 */ k: Call; i: number; /** 본부 안에서 나는 자리 */ p?: V3 }
   | { t: "door"; door: number; how: "open" | "close" | "kick" | "burst" | "locked" | "peek" | "wedge" | "ram" | "slug" | "pry" | "picked"; p: V3; id?: number }
   | { t: "plate"; id: number; p: V3; d: V3; through: boolean } | { t: "blast"; p: V3; side: number; ax: boolean } | { t: "hum"; p: V3 }
   | { t: "bola"; id: number; to: number; from: V3; p: V3; k: "hit" | "fail" | "miss" | "free" } | { t: "bang"; p: V3 } | { t: "split"; p: V3 } | { t: "sting"; p: V3 } | { t: "mist"; id: number; from: V3; d: V3; far: number } | { t: "powder"; p: V3 } | { t: "cough"; id: number; k: number } | { t: "mask"; id: number; on: boolean } | { t: "bounce"; p: V3; v: number } | { t: "throw"; id: number } | { t: "glass"; i: number; p: V3; d: V3; whole: boolean } | { t: "climb"; id: number; over: boolean; p: V3 } | { t: "land"; id: number; p: V3; v: number } | { t: "blow"; id: number; k: Blow; hit: "none" | "body" | "wall"; p: V3 } | { t: "drop"; gun: GunId; parts?: Parts; p: V3; yaw: number } | { t: "step"; id: number; p: V3; run: boolean; stuff: string } | { t: "hurt"; dir: number; dmg: number; armor: boolean }
@@ -83,8 +86,9 @@ export class World {
   targets: { x: number; z: number; up: number; hit: number }[] = [];
   hold = { k: "", id: -1, t: 0, need: 1 }; /** 계단의 자리들 */ private steps: V3[] = []; /** 임무의 쉬움 0..1: 용의자가 늦게 알아채고 덜 맞힌다 */ ease = 0;
 
+  /** 말을 고르는 주사위와, 벌어진 일을 보고 하는 말, 본부의 무전 */ private lips: Rng; private banter: Banter; private dispatch: Dispatch;
   constructor(id: string, public kit: Kit = KIT, readonly seed = 1, /** 시작 자리 */ readonly from: "front" | "roof" = "front", readonly level: Level = "normal", /** 함께하는 사람들 */ guests: { name: string; kit: Kit }[] = [], host = "나") {
-    this.map = builtMap(id); this.sp = new Space(this.map); this.nav = new Nav(this.sp); this.rng = new Rng(seed); this.anchors = anchorsOf(this.sp);
+    this.map = builtMap(id); this.sp = new Space(this.map); this.nav = new Nav(this.sp); this.rng = new Rng(seed); this.lips = new Rng(seed ^ 0x2f6e1); this.banter = new Banter(new Rng(seed ^ 0x7b1d3)); this.dispatch = new Dispatch(new Rng(seed ^ 0x19c55)); this.anchors = anchorsOf(this.sp);
     this.mission = id !== "hq"; this.pouch(kit); this.speedK = stride(loadOf(kit));
     const S = (from === "roof" && this.map.def.roof) || this.map.def.spawn;
     this.me = this.add({ side: "cop", model: "officer", name: host, ...S[0] }); this.me.man = true; this.crew = guests.length > 0;
@@ -193,10 +197,12 @@ export class World {
       if (this.t < R.till && !(r === 3 && R.rank < 3)) { if (r > 0 && this.queue.length < 3 && !this.queue.some((q) => q.k === k)) this.queue.push({ id: a.id, k, r, by: this.t + (r === 1 ? 2.2 : 3) }); return; }
       this.speak(a, k); return;
     }
-    a.talkT = this.t; this.ev.push({ t: "say", id: a.id, text: this.rng.pick(LINES[k]), loud: a.side !== "civ" });
+    a.talkT = this.t; this.ev.push({ t: "say", id: a.id, ...this.word(k, a), loud: a.side !== "civ" });
   }
-  private radio: { k: Line | ""; rank: number; at: number; till: number } = { k: "", rank: 0, at: -9, till: -9 }; private queue: { id: number; k: Line; r: number; by: number }[] = [];
-  private speak(a: Actor, k: Line): void { const text = this.rng.pick(LINES[k]); a.talkT = this.t; this.radio = { k, rank: RANK[k] ?? 1, at: this.t, till: this.t + span(text) }; this.ev.push({ t: "say", id: a.id, text, loud: true }); }
+  /** 갈래에서 한마디를 고른다. 싸움의 주사위와 따로 굴린다. */ private word(k: Line, a: Actor): { text: string; c: string } { const l = LINES[k] as readonly string[], v = voiceOf(a, a === this.me), own = l.map((_, n) => n).filter((n) => says(v, n, l.length)), i = own[Math.floor(this.lips.next() * own.length)]; return { text: l[i], c: `${k}.${i}` }; }
+  /** 본부의 무전에 팀원이 답한다. */ reply(a: Actor, k: Line, within: number): void { if (this.queue.length < 3) this.queue.push({ id: a.id, k, r: 1, by: this.t + within }); }
+  radio: { k: Line | ""; rank: number; at: number; till: number } = { k: "", rank: 0, at: -9, till: -9 }; private queue: { id: number; k: Line; r: number; by: number }[] = [];
+  private speak(a: Actor, k: Line): void { const o = this.word(k, a), text = o.text; a.talkT = this.t; this.radio = { k, rank: RANK[k] ?? 1, at: this.t, till: this.t + lasts(text, o.c) }; this.ev.push({ t: "say", id: a.id, ...o, loud: true }); }
   /** 무전이 비면 기다리던 말 가운데 급한 것부터 한다. 때를 놓친 말은 버린다. */
   private stepRadio(): void { if (!this.queue.length || this.t < this.radio.till + 0.12) return; this.queue = this.queue.filter((q) => q.by > this.t && this.actors[q.id].hp > 0); this.queue.sort((p, q) => q.r - p.r); const q = this.queue.shift(); if (q) this.speak(this.actors[q.id], q.k); }
   noise(p: V3, radius: number, by: Actor | null): void {
@@ -307,7 +313,7 @@ export class World {
     if (b.grab >= 0 && k > 0.3) b.pain = Math.max(b.pain, 0.8);
     if (b.brain) { const q = b.brain; q.press += D / 150 + F / 500; q.hurtT = 1; for (const o of this.actors) if (o.brain && o !== b && this.able(o) && dist3(o, b) < 9 && this.sees(o, b, 3.2)) o.brain.press += 0.08 + k * 0.12; }
   }
-  private cry(b: Actor, loud: boolean): void { if (b.hp > 0 && this.t - b.talkT > 0.7) { b.talkT = this.t; this.ev.push({ t: "say", id: b.id, text: this.rng.pick(LINES[loud ? "scream" : "pain"]), loud: true }); } }
+  private cry(b: Actor, loud: boolean): void { if (b.hp > 0 && this.t - b.talkT > 0.7) { b.talkT = this.t; this.ev.push({ t: "say", id: b.id, ...this.word(loud ? "scream" : "pain", b), loud: true }); } }
   /** 총을 놓친다. */
   disarm(b: Actor): void { const g = this.gunOf(b); if (!g) return; this.ev.push({ t: "drop", gun: g.id, parts: g.parts, p: this.near(b, 0.45), yaw: b.yaw + 0.8 }); b.guns[b.slot] = null; b.reload = 0; b.aiming = false; }
   /** 몸 곁의, 벽에 막히지 않는 자리 (떨어뜨린 것이 놓일 곳). */
@@ -630,7 +636,7 @@ export class World {
       if (a.grab >= 0) carry(this, a);
     }
     for (const a of this.actors) if (a.grab >= 0 && (a.hp <= 0 || this.actors[a.grab].hp <= 0)) carry(this, a);
-    this.stepBangs(); this.crowd(); this.fold(); this.stepRadio();
+    this.stepBangs(); this.crowd(); this.fold(); this.stepRadio(); if (this.mission) this.banter.step(this); this.dispatch.step(this);
     for (const q of this.targets) { q.hit = Math.max(0, q.hit - DT); if (!q.hit) q.up = near(q.up, 1, DT * 2.4); }
     if (this.mission && this.phase === "play" && !proofsLeft(this) && !this.actors.some((a) => (a.side === "sus" && !a.safe) || (a.side === "civ" && a.hp > 0 && !a.safe))) {
       if (this.actors.some((a) => a.side === "civ") && !this.actors.some((a) => a.side === "civ" && a.hp > 0)) { this.phase = "fail"; this.failT = this.t; this.failWhy = "구할 사람이 모두 숨졌다"; this.ev.push({ t: "ui", k: "note", text: this.failWhy }, { t: "ui", k: "fail" }); return; }

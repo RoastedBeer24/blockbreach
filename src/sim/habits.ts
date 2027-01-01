@@ -38,7 +38,7 @@ export function stepCalm(w: World, a: Actor): void {
   if (!h.at) { if (w.go(a, h.to, h.k === "round" ? 1.35 : 1.15, 0.18)) h.at = true; else if (a.nav.fail) { b.habit = undefined; a.nav.fail = false; } return; }
   w.halt(a);
   if (h.k === "sit" && h.seat !== undefined) { const p = w.map.def.props[h.seat]; a.seat = { x: p.x + fwd(h.yaw).x * 0.05, y: SEATS[p.m], z: p.z + fwd(h.yaw).z * 0.05, yaw: h.yaw, go: 1, k: 0, up: false, x0: a.x, y0: a.y, z0: a.z, fx: a.x, fz: a.z, len: 1 }; return; }
-  a.yaw = turnTo(a.yaw, h.yaw + Math.sin(w.t * 0.8 + a.id * 2) * 0.25, DT * 2.4); if (h.k === "talk" && w.rng.chance(DT * 0.16)) w.say(a, "chat"); if ((h.t -= DT) <= 0) { b.habit = undefined; b.t = w.rng.range(0.5, 3); }
+  a.yaw = turnTo(a.yaw, h.yaw + Math.sin(w.t * 0.8 + a.id * 2) * 0.25, DT * 2.4); if (h.k === "talk" && w.rng.chance(DT * 0.16)) w.say(a, (w.seed + Math.floor(w.t)) % 2 ? "chat" : w.map.def.id === "motel" ? "chatMotel" : "chatHouse"); if ((h.t -= DT) <= 0) { b.habit = undefined; b.t = w.rng.range(0.5, 3); }
 }
 // ---- 항복을 마음먹는 저울
 /** 지금 처지가 얼마나 나쁜가. 외친 횟수가 아니라 처지가 바뀌어야 오른다. */

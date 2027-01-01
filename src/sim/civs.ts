@@ -10,7 +10,7 @@ function refuge(w: World, a: Actor, from: V3): V3 | null {
 }
 /** 아는 것을 말한다: 무기 든 이가 있는 방. */
 function tell(w: World, a: Actor): void {
-  const l = w.actors.filter((b) => b.side === "sus" && b.hp > 0 && !b.safe && b.pose === "stand" && w.gunOf(b)); a.talkT = w.t; let text = "더는 못 봤어요. 고마워요…"; if (l.length) { const b = l.reduce((x, y) => (dist3(x, a) < dist3(y, a) ? x : y)), up = b.y - a.y; text = `${Math.abs(up) > 1.5 ? (up > 0 ? "위층, " : "아래층, ") : ""}${w.roomName(w.roomOf(b))} 쪽에 무기 든 사람이 있어요!`; } w.ev.push({ t: "say", id: a.id, text, loud: false });
+  const l = w.actors.filter((b) => b.side === "sus" && b.hp > 0 && !b.safe && b.pose === "stand" && w.gunOf(b)); a.talkT = w.t; let text = "더는 못 봤어요. 고마워요…", c = "gunNone.0"; if (l.length) { const b = l.reduce((x, y) => (dist3(x, a) < dist3(y, a) ? x : y)), up = b.y - a.y; c = Math.abs(up) > 1.5 ? (up > 0 ? "gunUp.0" : "gunDown.0") : "gunHere.0"; text = `${Math.abs(up) > 1.5 ? (up > 0 ? "위층, " : "아래층, ") : ""}${w.roomName(w.roomOf(b))} 쪽에 무기 든 사람이 있어요!`; } w.ev.push({ t: "say", id: a.id, text, loud: false, c });
 }
 export function stepCiv(w: World, a: Actor): void {
   if (a.held >= 0) return; w.halt(a);

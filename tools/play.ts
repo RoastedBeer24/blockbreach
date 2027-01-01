@@ -1,5 +1,6 @@
 // 화면 없이 임무를 끝까지 해 보는 봇. 팀에게 방마다 진입을 시키고 결과를 잰다.
 //   npx tsx tools/play.ts [판 수] [첫 씨앗] [0=혼자서는 안 쏨, 1=나도 쏨] [자세히]
+import { RADIO } from "../src/sim/talk";
 import { KIT } from "../src/sim/arms";
 import { command } from "../src/sim/squad";
 import { dist2, dist3, v3, yawTo } from "../src/sim/math";
@@ -18,7 +19,7 @@ for (let s = s0; s < s0 + n; s++) {
     if (foe && foe.grab >= 0) { inp.yaw = yawTo(me.x, me.z, foe.x, foe.z); if (s % 2) command(w, { k: "snipe", id: foe.id }); else w.shout(me); if (dist2(me, foe) < 2.6) inp.mz = 1; } // 인질범: 홀수 판은 팀에게 쏘라 하고, 짝수 판은 말로 푼다
     else if (foe) { const e = w.eye(me), c = w.chest(foe); inp.yaw = yawTo(e.x, e.z, c.x, c.z); inp.pitch = Math.atan2(c.y - e.y, dist2(e, c)); inp.ads = true; if (w.t - foe.warned > 6) w.shout(me); inp.fire = w.t - foe.threat < 1 && Math.floor(w.t * 4) % 2 === 0; }
     w.step(inp); if (w.actors.some((a) => a.grab >= 0)) took = 1; if (!foe) f?.(me);
-    for (const e of w.ev) { if (loud && (e.t === "say" || (e.t === "ui" && e.text))) console.log(`  ${w.t.toFixed(1)} ${e.t === "say" ? `[${w.actors[e.id].name}${e.id} ${w.roomName(w.roomOf(w.actors[e.id]))}] ` : "* "}${e.text}`); }
+    for (const e of w.ev) { if (loud && e.t === "radio") console.log(`  ${w.t.toFixed(1)} [본부] ${RADIO[e.k][e.i]}`); if (loud && (e.t === "say" || (e.t === "ui" && e.text))) console.log(`  ${w.t.toFixed(1)} ${e.t === "say" ? `[${w.actors[e.id].name}${e.id} ${w.roomName(w.roomOf(w.actors[e.id]))}] ` : "* "}${e.text}`); }
     w.ev.length = 0; worst = Math.max(worst, performance.now() - q);
   };
   const run = (sec: number, f?: (a: typeof me) => void, until?: () => boolean) => { for (let i = 0; i < sec / DT && w.phase === "play"; i++) { step(f); if (until?.()) return true; } return false; };
