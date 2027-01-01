@@ -29,6 +29,10 @@ export function hearSuspect(w: World, a: Actor, p: V3, radius: number, by: Actor
   } else if (b.mode === "alert") b.t = Math.max(b.t, 12);
   void by;
 }
+/** 개런드의 클립이 튀는 소리: 가까이 숨어 버티던 사람이 빈 총이라 여기고 달려 나온다. */
+export function pinged(w: World, by: Actor): void {
+  let n = 0; for (const a of w.actors) { const b = a.brain; if (!b || a.hp <= 0 || a.pose !== "stand" || a.stun > 0 || a.pain > 0.3 || a.grab >= 0 || a.reload > 0 || b.seen || !up(w, a) || (b.mode !== "fight" && b.mode !== "alert") || Math.abs(a.y - by.y) > 1.5) continue; const d = dist3(a, by); if (d > 13 || n >= 2 || b.nerve < 0.4 || !w.rng.chance(0.3 + b.nerve * 0.5)) continue; n++; b.mode = "look"; b.flank = true; b.goal = v3(by.x, by.y, by.z); b.t = 6; b.post = false; b.wait = 0; b.last = v3(by.x, by.y, by.z); b.lastT = w.t; a.nav.fail = false; if (n === 1) w.say(a, "taunt"); }
+}
 /** 외침을 들었을 때 무기를 버리는가. */
 export function complySuspect(w: World, a: Actor, by: Actor): void {
   const b = a.brain!; if (a.pose !== "stand") return; if (a.zap) { a.zap.give = a.zap.give || w.rng.chance(0.5); return; }

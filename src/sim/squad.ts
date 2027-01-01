@@ -225,7 +225,7 @@ export function stepOfficer(w: World, a: Actor): void {
   if (a.reload > 0 && w.actors.some((b) => b.side === "sus" && w.t - b.threat < 4 && b.hp > 0 && dist3(a, b) < 14)) relieve(w, a, m.target);
   // 내가 겨누는 사선에 서 있으면 옆으로 비킨다
   if (w.me.hp > 0 && w.me.ads > 0.4 && (o.k === "follow" || o.k === "hold")) { const me = w.me, f = fwd(me.yaw), x = a.x - me.x, z = a.z - me.z, t = x * f.x + z * f.z, s = x * -f.z + z * f.x; if (t > 0.2 && t < 4.5 && Math.abs(s) < 0.42 && Math.abs(a.y - me.y) < 1) { const q = Math.sign(s || (a.id % 2 ? 1 : -1)); a.vx = damp(a.vx, -f.z * q * 1.9, 12, DT); a.vz = damp(a.vz, f.x * q * 1.9, 12, DT); return; } }
-  const g = w.gunOf(a); if (!busy && g && g.load < 9 && like(g.id) !== "r870") w.startReload(a); else if (!busy && g && like(g.id) === "r870" && g.load < 3) w.startReload(a);
+  const g = w.gunOf(a); if (!busy && g && like(g.id) !== "r870" && g.load < (GUNS[g.id].clip ? 1 : Math.min(9, GUNS[g.id].mag * 0.55))) w.startReload(a); else if (!busy && g?.twin && g.load <= 0 && g.twin.load > 0) w.swapTube(a); else if (!busy && g && like(g.id) === "r870" && g.load < 3) w.startReload(a);
   switch (o.k) {
     case "treat": if (stepTreat(w, a, o, !!T)) { a.crouch = 0; a.order = o.back; } return;
     case "mend": { // 앉아서 붕대를 감는다. 적이 보이면 위에서 싸움이 먼저 돌아간다

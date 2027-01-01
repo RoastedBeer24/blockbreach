@@ -4,7 +4,7 @@ import { JOINTS, WEAR } from "../art/model/people";
 import { like, type VestId } from "../sim/arms";
 
 /** 탄창 주머니의 모양을 빌려 오는 총. */
-const pouchOf = (m: string): string => (m === "mp7" || m === "ump45" ? "mp5a5" : m === "m590m" ? "m4a1" : like(m));
+const pouchOf = (m: string): string => (m === "mp7" || m === "ump45" || m === "thompson" ? "mp5a5" : m === "m590m" || m === "garand" ? "m4a1" : like(m));
 export interface Worn { vest: VestId; helmet: boolean; /** 방탄 면갑 */ face?: boolean; /** 주무기: 탄창 주머니가 따라간다 */ main: string; bangs: number }
 /** 이 뼈를 그리는가. */
 export function wears(name: string, o: Worn): boolean {

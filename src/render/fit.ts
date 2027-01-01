@@ -5,7 +5,7 @@ import { fit, type Fit, type Parts } from "../sim/parts";
 /** 탄창과 함께 움직이는 뼈들. 드럼과 긴 탄창도 든다. */
 export const BOX = /^(mag\w?|drum|s\d|r\d)$/;
 /** 지금 단 탄창의 뼈. */
-export const boxOf = (id: string, p?: Parts): string => { const k = fit(id as GunId, p).box; return k ? ({ d60: "drum", l33: "magL", m20: "magS" } as Record<string, string>)[k] ?? "mag" : "mag"; };
+export const boxOf = (id: string, p?: Parts): string => { const k = fit(id as GunId, p).box; return k ? ({ d60: "drum", l33: "magL", m20: "magS", t20: "magS" } as Record<string, string>)[k] ?? "mag" : "mag"; };
 /** 배율 조준경의 지금 배율. 처음에는 가장 낮다. */
 export const powerOf = (g: { id: string; parts?: Parts; pw?: number } | null): number => { const s = g ? fit(g.id as GunId, g.parts).scope : undefined; return s ? Math.max(s.min, Math.min(s.max, g!.pw ?? s.min)) : 1; };
 export type Seat = Points & Omit<Fit, "sight" | "long">;

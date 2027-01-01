@@ -57,7 +57,7 @@ export class Host {
   hq(): void { this.w = null; for (const p of this.peers) { p.id = -1; p.wire.send(JSON.stringify({ k: "hq" })); } }
   /** 한 틱이 끝날 때마다: 일어난 일을 모으고, 두 틱에 한 번 보낸다. */
   tick(w: World): void {
-    if (this.w !== w) return; for (const p of this.peers) if (p.ready && p.id >= 0) for (const e of w.ev) if ((e.only === undefined || e.only === p.id) && e.but !== p.id && !((e.t === "shot" || e.t === "mist") && e.id === p.id)) p.ev.push(e); if (++this.beat % 2) return;
+    if (this.w !== w) return; for (const p of this.peers) if (p.ready && p.id >= 0) for (const e of w.ev) if ((e.only === undefined || e.only === p.id) && e.but !== p.id && !((e.t === "shot" || e.t === "mist" || e.t === "ping") && e.id === p.id)) p.ev.push(e); if (++this.beat % 2) return;
     let made: ReturnType<typeof state> | null = null; const memo = new Map<unknown, ReturnType<typeof diff>>();
     for (const p of this.peers) {
       if (!p.ready || p.id < 0 || p.wire.behind > 400_000) continue; made ??= state(w, this.beat % 12 === 0, this.peers.find((q) => q.last)?.last ?? null); if (!memo.has(p.last)) memo.set(p.last, diff(p.last ?? {}, made)); const d = memo.get(p.last), u = purse(w, p.id), e = diff(p.purse ?? {}, u); p.last = made; p.purse = u;

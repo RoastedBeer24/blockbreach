@@ -128,7 +128,7 @@ function occluder(def: ModelDef): (box: BoxDef, p: number[], n: number[]) => num
   void RAD;
   const near = new Map<BoxDef, typeof all>(), dirs: number[][] = []; for (let i = 0; i < 40; i++) { const y = 1 - ((i + 0.5) / 40) * 2, q = Math.sqrt(1 - y * y), a = i * 2.39996; dirs.push([Math.cos(a) * q + 1e-5, y + 1e-5, Math.sin(a) * q + 1e-5]); }
   // 뽑았다 끼우는 부품은 저희끼리만 가린다. 몸통까지 치면 뽑았을 때 끼워져 있던 자리가 까맣다
-  const OUT = /^(mag|cart[LR]|r\d|s\d|shell)$/, loose = (a: BoxDef, b: BoxDef) => a.bone === b.bone || (gun && def.name !== "hands" && !OUT.test(a.bone) && !OUT.test(b.bone) && (a.bone === "body" || b.bone === "body"));
+  const OUT = /^(mag|cart[LR]|r\d|s\d|shell2?|stk2|cheek|sack|brake|top|hgr?)$/, loose = (a: BoxDef, b: BoxDef) => a.bone === b.bone || (gun && def.name !== "hands" && !OUT.test(a.bone) && !OUT.test(b.bone) && (a.bone === "body" || b.bone === "body"));
   return (box, p, n) => {
     let l = near.get(box); if (!l) { const me = all.find((q) => q.b === box)!; l = all.filter((q) => q !== me && loose(q.b, box) && [0, 1, 2].every((k) => q.lo[k] < me.hi[k] + R && q.hi[k] > me.lo[k] - R)); near.set(box, l); }
     if (!l.length) return 1;

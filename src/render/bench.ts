@@ -20,7 +20,7 @@ interface Move { slot: Place; t: number; out: string[]; in: string[]; rung: bool
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), OUT = 0.24, IN = 0.42, ZERO = new THREE.Matrix4().makeScale(0, 0, 0), SPIN = Math.PI / 2;
 const ease = (k: number) => 1 - (1 - k) ** 3, clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), damp = (a: number, b: number, r: number, dt: number) => a + (b - a) * (1 - Math.exp(-r * dt));
 /** 자리마다 부품이 오가는 길 (cm). 소음기는 총구 앞에서 돌려 끼운다. */
-const PATH: Record<Place, [number, number, number]> = { optic: [0, 11, 3], muzzle: [0, 0, -17], grip: [0, -12, 0], light: [0, 0, -14], laser: [0, 8, -7], shells: [-9, 0, 0], mag: [0, -17, 1.5], stock: [0, 0, 15], ammo: [0, -17, 1.5] };
+const PATH: Record<Place, [number, number, number]> = { rail: [0, 10, -5], optic: [0, 11, 3], muzzle: [0, 0, -17], grip: [0, -12, 0], light: [0, 0, -14], laser: [0, 8, -7], shells: [-9, 0, 0], mag: [0, -17, 1.5], stock: [0, 0, 15], ammo: [0, -17, 1.5] };
 /** 옆이 아니라 앞을 보여 주는 도구와 그 각도. */
 const FLAT = new Map<string, number>([["batshield", Math.PI - 0.5], ["charge", -0.4], ["slugs", -0.35], ["robot", Math.PI - 0.7], ["medkit", 0.5], ["climb_fold", 0.45]]);
 const mags = BOX;
@@ -60,7 +60,7 @@ export class Bench {
     } else { this.atT.x = (Math.max(1, s.k === "bangs" ? s.l.length : 1) - 4) * 0.0425; if (was?.k !== "bangs") { this.bangK = [0, 1, 2, 3].map((i) => (i < s.l.length ? 1 : 0)); this.bangId = [0, 1, 2, 3].map((i) => s.l[i] ?? null); this.fresh = true; this.view(null, true); } }
   }
   /** 달린 것까지 감싸는 상자. 화면에 다 들어오게 물러날 때 쓴다. */
-  private whole(s: Extract<Show, { k: "gun" }>): THREE.Box3 { const p = this.props.get(s.id)!, off = hidden(s.id, s.parts); return this.bounds(p, p.names.filter((n) => !off.has(n) && n !== "shell")); }
+  private whole(s: Extract<Show, { k: "gun" }>): THREE.Box3 { const p = this.props.get(s.id)!, off = hidden(s.id, s.parts); return this.bounds(p, p.names.filter((n) => !off.has(n) && !n.startsWith("shell"))); }
   private bones(id: GunId, slot: Slot, p: Parts): string[] { const d = SLOTS[id]!.find((q) => q.slot === slot)!, k = p[slot]; return ((k && d.list[k]) || d.none).bones; }
   private swap(slot: Place, a: string[], b: string[]): void { this.moves = this.moves.filter((m) => m.slot !== slot); const out = a.filter((q) => !b.includes(q)); this.moves.push({ slot, t: out.length ? 0 : OUT, out, in: b.filter((q) => !a.includes(q)), rung: false }); }
   /** 자리를 가까이 본다. null이면 전체. */
@@ -74,7 +74,7 @@ export class Bench {
     const s = this.what; if (!s) return;
     if (s.k === "gun") {
       const all = this.whole(s).getCenter(V()); if (!this.place) { this.atT.copy(all); this.yawT = FLAT.get(s.id) ?? SPIN - 0.3; this.pitchT = s.id === ("robot" as GunId) ? 0.42 : 0.13; this.zoomT = 1; return; }
-      const a = this.anchor(s.id, this.place), right = a.x > 0.008, Y: Record<Place, [number, number, number]> = { optic: [0.86, 0.3, 2.5], muzzle: [2.05, 0.14, 2.5], grip: [1.75, -0.22, 2.4], light: [2, 0.12, 2.5], mag: [1.42, 0.04, 1.6], stock: [1.3, 0.16, 1.9], laser: [1.95, 0.42, 2.5], shells: [1.5, 0.14, 2.4], ammo: [1.42, 0.04, 1.5] }, [y, p, z] = Y[this.place]; this.atT.copy(a).lerp(all, this.place === "ammo" ? 0.35 : 0.12); this.yawT = right ? -y : y; this.pitchT = p; this.zoomT = z * (SIDES.includes(s.id) ? 0.62 : 1);
+      const a = this.anchor(s.id, this.place), right = a.x > 0.008, Y: Record<Place, [number, number, number]> = { rail: [1.3, 0.3, 1.7], optic: [0.86, 0.3, 2.5], muzzle: [2.05, 0.14, 2.5], grip: [1.75, -0.22, 2.4], light: [2, 0.12, 2.5], mag: [1.42, 0.04, 1.6], stock: [1.3, 0.16, 1.9], laser: [1.95, 0.42, 2.5], shells: [1.5, 0.14, 2.4], ammo: [1.42, 0.04, 1.5] }, [y, p, z] = Y[this.place]; this.atT.copy(a).lerp(all, this.place === "ammo" ? 0.35 : 0.12); this.yawT = right ? -y : y; this.pitchT = p; this.zoomT = z * (SIDES.includes(s.id) ? 0.62 : 1);
     } else if (s.k === "man") { const L = s.look; this.atT.set(0, L === "head" ? 1.72 : L === "body" ? 1.34 : 0.95, 0); this.yawT = Math.PI - 0.5; this.pitchT = L === "head" ? 0.02 : 0.06; this.zoomT = L === "head" ? 2.5 : L === "body" ? 1.45 : 1; }
     else { this.atT.set((Math.max(1, s.k === "bangs" ? s.l.length : 1) - 4) * 0.0425, 0.012, 0); this.yawT = 0.5; this.pitchT = 0.22; this.zoomT = 1; }
   }
@@ -112,7 +112,7 @@ export class Bench {
   }
   /** 부품이 자리에서 얼마나 떨어졌는가. u가 1이면 멀리, 0이면 끼워졌다. */
   private slide(p: Prop, id: GunId, slot: Place, bones: string[], u: number): THREE.Matrix4 {
-    const [x, y, z] = PATH[slot], a = this.bounds(p, bones).getCenter(V()), side = slot === "light" && Math.abs(a.x) > 0.008 ? Math.sign(a.x) * 7 : 0, M = new THREE.Matrix4();
+    const [x, y0, z] = PATH[slot], y = slot === "ammo" && GUNS[id]?.clip ? 12 : y0 /* 클립은 위로 드나든다 */, a = this.bounds(p, bones).getCenter(V()), side = slot === "light" && Math.abs(a.x) > 0.008 ? Math.sign(a.x) * 7 : 0, M = new THREE.Matrix4();
     if (slot === "muzzle") { const w = clamp((u - 0.16) / 0.84), n = clamp(u / 0.16); M.makeTranslation(0, 0, (z * w - 2.2 * n) * 0.01); M.multiply(new THREE.Matrix4().makeTranslation(a.x, a.y, 0)).multiply(new THREE.Matrix4().makeRotationZ(n * 5.5)).multiply(new THREE.Matrix4().makeTranslation(-a.x, -a.y, 0)); } else if (slot === "light" || slot === "optic" || slot === "laser") { const w = clamp((u - 0.3) / 0.7), n = clamp(u / 0.3); M.makeTranslation((x + side * w) * 0.01, y * w * 0.01, ((slot === "optic" ? z : z * 0.55) * w + (slot === "optic" ? 1.2 : -2.5) * n) * 0.01); } // 레일 위에 얹은 뒤 끝까지 민다
     else M.makeTranslation(x * u * 0.01, y * u * 0.01, z * u * 0.01);
     const k = clamp((1 - u) / 0.12); if (k < 1) M.multiply(new THREE.Matrix4().makeTranslation(a.x, a.y, a.z)).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)); void id; return M;
@@ -124,7 +124,7 @@ export class Bench {
       if (l.length) { const M = this.slide(p, s.id, m.slot, l, u); for (const b of l) at.set(b, M); } if (leaving) for (const b of m.in) if (m.slot !== "ammo") gone.add(b); if (!leaving && m.slot === "ammo") this.round.id = this.round.next;
       if (!m.rung && m.t > OUT + IN * (m.slot === "muzzle" ? 0.36 : 0.5)) { m.rung = true; if (m.in.length || m.slot === "ammo") { this.onSound(m.slot === "muzzle" ? "screw" : "fit"); this.vk += 1.1; } }
     }
-    this.moves = this.moves.filter((m) => m.t < OUT + IN); const G = this.ghost; p.names.forEach((n, i) => { const M = at.get(n), hide = (off.has(n) && !M) || gone.has(n) || n === "shell" || G?.hide.includes(n); if (hide) p.B[i].copy(ZERO); else if (M) p.B[i].multiplyMatrices(P, M); else p.B[i].copy(P); });
+    this.moves = this.moves.filter((m) => m.t < OUT + IN); const G = this.ghost; p.names.forEach((n, i) => { const M = at.get(n), hide = (off.has(n) && !M) || gone.has(n) || n.startsWith("shell") || G?.hide.includes(n); if (hide) p.B[i].copy(ZERO); else if (M) p.B[i].multiplyMatrices(P, M); else p.B[i].copy(P); });
     if (G) { const B = G.mat.uniforms.uB.value as THREE.Matrix4[], lift = this.slide(p, s.id, G.slot, G.bones, 0.02 + 0.02 * Math.sin(this.t * 4)); p.names.forEach((n, i) => (G.bones.includes(n) ? B[i].multiplyMatrices(P, G.slot === "muzzle" ? new THREE.Matrix4() : lift) : B[i].copy(ZERO))); G.mesh.visible = true; }
     // 고른 탄은 탄창 옆에 크게 띄운다
     this.round.k = damp(this.round.k, this.place === "ammo" ? 1 : 0, 9, dt); const R = this.props.get("rounds")!; if (this.round.id && this.round.k > 0.01) { R.mesh.visible = true; this.oneRound(R, this.round.id, new THREE.Matrix4().makeTranslation(-0.17 * (1.5 / this.zoom), -0.075, 0.1).multiply(new THREE.Matrix4().makeRotationZ(-0.28)).multiply(new THREE.Matrix4().makeRotationY(this.t * 0.7)), (this.round.id.startsWith("40") ? 0.24 : 0.42) * this.round.k); }

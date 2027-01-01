@@ -6,8 +6,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** 왼손이 거치는 자리. cam은 카메라의 좌표, 나머지는 총의 좌표. */
 export type Spot = Hold & { cam?: boolean };
 /** 재장전: [때(0..1), 자리 이름]. mag는 탄창이 손에 붙어 있는 동안. */
-export interface Reload { left: [number, string][]; gun: [number, number, number, number, number, number, number][]; out: number; in: number; bumps: [number, number][] }
-export interface Rig { right: Hold; left: Spot; spots: Record<string, Spot>; hip: number[]; ads: number; wet?: Reload; dry?: Reload; kick: { z: number; up: number; roll: number; x: number }; elbowL: number[]; elbowR: number[]; /** 조정간: 축 [y, z]와 안전, 단발, 연발의 각 */ sel?: { at: [number, number]; to: [number, number, number] } }
+export interface Reload { left: [number, string][]; gun: [number, number, number, number, number, number, number][]; out: number; in: number; bumps: [number, number][]; /** 오른손이 손잡이를 떠나는 장전 (개런드의 작동쇠) */ right?: [number, string][]; /** 걸린 노리쇠가 닫히는 때 */ rel?: number }
+export interface Rig { right: Hold; left: Spot; spots: Record<string, Spot>; hip: number[]; ads: number; wet?: Reload; dry?: Reload; kick: { z: number; up: number; roll: number; x: number }; elbowL: number[]; elbowR: number[]; /** 조정간: 축 [y, z]와 안전, 단발, 연발의 각 */ sel?: { at: [number, number]; /** 안전, 단발, 연발, 3점사 */ to: [number, number, number, number?] } }
 const POUCH: Spot = { cam: true, at: [-15, -40, -10], f: [0.3, -0.2, -0.9], p: [0.6, 0.7, 0], c: CURL.mag };
 /** 집은 것이 엄지와 검지 끝에 오는 손목의 자리. at은 집은 것의 가운데. */
 export const pinchAt = (at: number[], f: number[], p: number[], reach = 9, deep = 7.8): Spot => { const F = V(f[0], f[1], f[2]).normalize(), P = V(p[0], p[1], p[2]); P.addScaledVector(F, -P.dot(F)).normalize(); const X = V().crossVectors(P, F), q = V(at[0], at[1], at[2]).addScaledVector(F, -reach).addScaledVector(P, -deep).addScaledVector(X, -2); return { at: [q.x, q.y, q.z], f, p, c: CURL.tips }; };
@@ -17,8 +17,9 @@ const PISTOL_R: Hold = { at: [2.7, -3.9, 6.4], f: [-0.17, 0.08, -0.98], p: [-0.9
 export const GRIPS: Record<string, Spot> = { vfg: { at: [-2.9, -0.6, -21.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } }, afg: { at: [-4.6, -1.6, -19.6], f: [0.52, 0.16, -0.84], p: [0.5, 0.84, 0.2], c: { ...CURL.clamp, index: [2, 52, 40, 24] } }, fold: { at: [-2.9, -4.4, -8.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } } };
 GRIPS.stub = { ...GRIPS.vfg, at: [-3, -1.6, -15] };
 /** 탄창의 크기가 다르면 쥐는 자리도 옮긴다 (cm). */
-export const BOXES: Record<string, [number, number, number]> = { d60: [-4.4, -3, 1], m20: [0, 7.2, -1.5], l33: [0, -6.4, 2.3] };
+export const BOXES: Record<string, [number, number, number]> = { d60: [-4.4, -3, 1], m20: [0, 7.2, -1.5], l33: [0, -6.4, 2.3], t20: [0, 5, 0] };
 export const low = (s: Hold, y: number, z = 0): Spot => ({ ...s, at: [s.at[0], s.at[1] + y, s.at[2] + z] });
+GRIPS.kvfg = low(GRIPS.vfg, -2); GRIPS.gvfg = low(GRIPS.vfg, -1.2);
 export const RIG: Record<string, Rig> = (() => {
   const m4Mag: Hold = { at: [-4.2, -9.6, -3.6], f: [0.36, 0.22, -0.9], p: [0.93, 0, 0.36], c: CURL.mag }, m4L: Hold = { at: [-5.4, 0.9, -20.4], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp };
   const mpMag: Hold = { at: [-4.1, -8.8, -5.2], f: [0.34, 0.16, -0.92], p: [0.94, 0, 0.32], c: CURL.mag }, mpL: Hold = { at: [-5.6, -0.4, -16.4], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp };
@@ -71,6 +72,26 @@ export const RIG: Record<string, Rig> = (() => {
     wet: { left: [[0, "left"], [0.05, "left"], [0.18, "mag"], [0.24, "mag"], [0.35, "magLow"], [0.46, "pouch"], [0.51, "pouch"], [0.66, "magLow"], [0.75, "mag"], [0.825, "tapGo"], [0.86, "tap"], [0.98, "left"]], gun: D, out: 0.23, in: 0.75, bumps: [[0.23, -0.6], [0.745, 1.7], [0.855, 1.1]] },
     dry: { left: [[0, "back"], [0.04, "back"], [0.14, "mag"], [0.19, "mag"], [0.28, "magLow"], [0.37, "pouch"], [0.41, "pouch"], [0.54, "magLow"], [0.61, "mag"], [0.675, "tapGo"], [0.705, "tap"], [0.82, "back"], [0.86, "back"], [0.91, "left"], [1, "left"]], gun: [[0, 0, 0, 0, 0, 0, 0], [0.1, -2.5, 3, 5, 9, 8, -17], [0.2, -2.5, 3.2, 5.5, 10, 9, -20], [0.42, -2.8, 2.4, 5, 7, 11, -24], [0.6, -2.4, 3.4, 5, 12, 9, -19], [0.72, -1.8, 2.8, 4, 8, 6, -12], [0.84, -0.6, 0.8, 2.4, 3, 3, 5], [0.92, -0.2, 0.2, -1.5, -2, 1, 2], [1, 0, 0, 0, 0, 0, 0]], out: 0.18, in: 0.61, bumps: [[0.18, -0.6], [0.605, 1.7], [0.7, 1.1], [0.905, -1.2]] } }; }
   RIG.staccato = { ...copy(RIG.glock17), kick: { z: 2.3, up: 7.4, roll: 1.5, x: 0.35 } };
+}
+{ // 넷째 묶음
+  const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig, M = RIG.m4a1, K = RIG.mp5a5, grip = copy(K).right;
+  { const r = copy(M); RIG.k2 = { ...r, left: { ...r.left, at: [-5.6, 0.4, -19.8] }, hip: [9.6, -16.6, -35.5], kick: { z: 2.4, up: 1.8, roll: 1.2, x: 0.28 }, sel: { at: [3.1, 0.6], to: [0, 135, 225, 180] } }; }
+  // G36C: 탄창은 저절로 떨어지지 않는다. 다 쏘면 탄창을 갈고 윗레일 밑의 장전 손잡이를 당겼다 놓는다
+  { const r = copy(M), hook = (z: number): Spot => ({ at: [-12.2, 10.2, -13.8 + z], f: [0.72, -0.1, -0.68], p: [0.4, -0.86, 0.28], c: CURL.hook });
+    RIG.g36c = { ...r, right: grip, left: { ...r.left, at: [-5.7, -0.8, -19.6] }, hip: [9.2, -16, -35], kick: { z: 2.6, up: 2.2, roll: 1.5, x: 0.34 }, sel: { at: [2.1, 0.9], to: [29, 0, -28] }, spots: { ...r.spots, pullGo: { ...hook(-1.5), at: [-15, 10.6, -14.6], c: CURL.flat }, pull: hook(0), pulled: hook(7), off: { at: [-13.5, 4, -12], f: [0.6, 0.02, -0.8], p: [0.9, -0.2, 0.36], c: CURL.flat } },
+      wet: { ...r.wet!, left: [[0, "left"], [0.05, "left"], [0.17, "mag"], [0.24, "mag"], [0.35, "magLow"], [0.47, "pouch"], [0.52, "pouch"], [0.68, "magLow"], [0.77, "mag"], [0.83, "mag"], [0.98, "left"]], out: 0.23, in: 0.77, bumps: [[0.23, -0.5], [0.765, 1.6]] },
+      dry: { left: [[0, "left"], [0.04, "left"], [0.14, "mag"], [0.19, "mag"], [0.26, "magLow"], [0.345, "pouch"], [0.38, "pouch"], [0.5, "magLow"], [0.57, "mag"], [0.61, "mag"], [0.665, "off"], [0.71, "pullGo"], [0.735, "pull"], [0.755, "pull"], [0.805, "pulled"], [0.82, "pulled"], [0.875, "off"], [0.97, "left"]], gun: [[0, 0, 0, 0, 0, 0, 0], [0.07, -1, 1.4, 1, 6, 5, -2], [0.19, -2.5, 3.2, 5, 11, 9, -16], [0.38, -2.6, 2.6, 5, 9, 11, -20], [0.57, -2.4, 3.6, 5, 13, 9, -16], [0.71, -1.2, 1.6, 0, 5, 7, 2], [0.82, -0.6, 1, -1.5, 2, 6, 8], [1, 0, 0, 0, 0, 0, 0]], out: 0.18, in: 0.57, rel: 0.83, bumps: [[0.18, -0.5], [0.565, 1.6], [0.805, -0.9], [0.83, 1]] } }; }
+  // 톰슨: 왼쪽 멈치를 누르며 탄창을 곧게 뽑는다. 노리쇠는 늘 뒤에 있다
+  { const r = copy(M), mag: Hold = { ...copy(K).spots.mag, at: [-4.4, -11.4, -4.6] }; RIG.thompson = { ...r, right: grip, left: { ...r.left, at: [-5.5, -2.4, -28] }, hip: [9.3, -16.2, -34.5], ads: 13, kick: { z: 1.9, up: 1.5, roll: 1, x: 0.24 }, spots: { ...r.spots, mag, magLow: low(mag, -14, 2) }, wet: { ...RIG.g36c.wet!, gun: copy(K).wet!.gun }, dry: undefined }; delete RIG.thompson.sel; delete RIG.thompson.dry; }
+  RIG.deagle = { ...copy(RIG.glock17), hip: [6.6, -12.4, -43], kick: { z: 5, up: 18, roll: 3.4, x: 0.6 } };
+  // KSG: 장전구가 손잡이 뒤의 밑에 있다
+  { const r = copy(RIG.r870); RIG.ksg = { ...r, right: grip, left: { ...r.left, at: [-6.2, -1.9, -17] }, hip: [9.2, -16.4, -35], ads: 21, kick: { z: 6.6, up: 9.6, roll: 2.8, x: 0.7 }, spots: { ...r.spots, portLow: { at: [-7.4, -12.5, 20], f: [0.66, 0.3, -0.68], p: [0.2, 0.9, 0.36], c: CURL.tips }, pouch: { ...r.spots.pouch } } }; }
+  // 개런드: 클립을 위에서 눌러 넣는다. 남은 채로 갈 때는 오른손으로 작동쇠를 당기고 왼손으로 멈치를 눌러 클립째 뽑는다
+  { const r = copy(RIG.r870), mag = pinchAt([0, 4.2, -8.6], [0.6, -0.34, -0.72], [0.3, -0.9, 0.3]), rod = (z: number): Spot => ({ at: [12.4, 6.2, -7.8 + z], f: [-0.72, -0.1, -0.68], p: [-0.4, -0.86, 0.28], c: CURL.hook }), latch: Spot = { at: [-5.6, -2.6, -3.6], f: [0.42, 0.1, -0.9], p: [0.78, 0.6, 0.2], c: { ...CURL.mag, thumb: [14, 44, 0, 6, 6] } };
+    const view: Reload["gun"] = [[0, 0, 0, 0, 0, 0, 0], [0.16, -3.2, 1.2, 1, -7, 5, 8], [0.4, -3.8, 1.2, 1, -7, 6, 10], [0.62, -3.7, 1.15, 0.2, -10, 5.5, 12], [0.82, -3.6, 1.2, 1, -8, 6, 10], [1, 0, 0, 0, 0, 0, 0]];
+    RIG.garand = { ...r, left: { ...r.left, at: [-5.7, -2.9, -24] }, hip: [9.6, -15, -32], ads: 14, kick: { z: 6.4, up: 7.4, roll: 2.6, x: 0.55 }, spots: { pouch: { cam: true, at: [-14, -38, -12], f: [0.3, -0.1, -0.95], p: [0.5, 0.8, 0], c: CURL.tips }, mag, magLow: { ...low(mag, 5.5, 4), at: [mag.at[0] - 4, mag.at[1] + 5.5, mag.at[2] + 5] }, high: low(mag, 5.2, 0.4), push: { ...low(mag, 0.6, 0), c: CURL.tips }, flick: { ...low(mag, 5, 3), c: CURL.flat }, latch, latchOff: { ...latch, at: [-9.6, -5, -2], c: CURL.flat }, rod: rod(0), rodBack: rod(8.4), rodGo: { ...rod(-1), at: [15, 5.4, -4], c: CURL.flat } },
+      wet: { left: [[0, "left"], [0.05, "left"], [0.15, "latch"], [0.25, "latch"], [0.32, "latchOff"], [0.43, "pouch"], [0.48, "pouch"], [0.6, "magLow"], [0.66, "high"], [0.74, "mag"], [0.8, "mag"], [0.835, "flick"], [0.98, "left"]], right: [[0, "grip"], [0.04, "grip"], [0.1, "rodGo"], [0.13, "rod"], [0.15, "rod"], [0.2, "rodBack"], [0.24, "rodBack"], [0.28, "rodGo"], [0.36, "grip"], [1, "grip"]], gun: view, out: 0.25, in: 0.74, rel: 0.83, bumps: [[0.2, -0.7], [0.25, 0.5], [0.735, -1.4], [0.83, 1.9]] },
+      dry: { left: [[0, "left"], [0.05, "left"], [0.24, "pouch"], [0.31, "pouch"], [0.49, "magLow"], [0.57, "high"], [0.68, "mag"], [0.76, "mag"], [0.8, "flick"], [0.98, "left"]], gun: view, out: 0, in: 0.68, rel: 0.795, bumps: [[0.675, -1.4], [0.795, 1.9]] } }; }
 }
 /** 40mm 발사기의 꺾이는 축(cm)과 다 꺾인 각(도). */
 export const BREAK = { at: [0, 0.9, -8.6], deg: -38 };
