@@ -6,6 +6,7 @@ import { rise } from "./habits";
 import { damp, dist2, dist3, fwd, turnTo, v3, yawTo, type V3 } from "./math";
 import type { Door } from "./space";
 import { beyond, type Order } from "./squad";
+import { setWedge } from "./tools";
 import { DT, type Actor, type World } from "./world";
 
 export type Task = "peek" | "wedge" | "search" | "bang" | "disarm";
@@ -62,7 +63,7 @@ export function stepChore(w: World, a: Actor, o: Chore, busy: boolean): void {
   if (d && o.what !== "search" && o.what !== "bang") {
     const side = w.sp.side(d, a.x, a.z), p = at(d, side, 0.62, o.what === "peek" ? 0.1 : 0.22); if (o.work <= 0 && !w.go(a, p, 2.9, 0.3)) return; w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, d.def.x, d.def.z), DT * 7); a.crouch = damp(a.crouch, 1, 6, DT); a.pitch = damp(a.pitch, -0.5, 5, DT); a.aiming = false; o.work += DT;
     if (o.what === "peek") { if (o.work < 2.6) return; const s = scan(w, d, side), n = w.roomName(beyond(w, d, side), d.def.y); return done(...((d.trap?.known ? [`${n}: 문에 함정이 있다. 열지 마.`, "peekTrap"] : s.armed ? [`${n}: 무장한 놈 ${s.armed}명${s.civ ? `, 민간인 ${s.civ}명` : ""}.`, "peekArmed"] : s.sus ? [`${n}: 수상한 놈 ${s.sus}명. 무기는 안 보인다.`, "peekSus"] : s.civ ? [`${n}: 민간인으로 보이는 사람 ${s.civ}명.`, "peekCiv"] : [`${n}: 보이는 데는 비었다. 구석은 모른다.`, "peekNone"]) as [string, Line])); }
-    if (o.what === "wedge") { if (Math.abs(d.to) > 0.05 && !d.broken && o.work < 0.1) w.openDoor(d, a, "close"); if (o.work < 1.5) return; if (d.broken || Math.abs(d.open) > 0.1) return done("이 문은 못 막는다.", "noWedge"); d.wedged = true; w.ev.push({ t: "door", door: d.i, how: "wedge", p: at(d, side, 0, 0) }); return done("문 막았다.", "wedged"); }
+    if (o.what === "wedge") { if (Math.abs(d.to) > 0.05 && !d.broken && o.work < 0.1) w.openDoor(d, a, "close"); if (o.work < 1.5) return; if (d.broken || Math.abs(d.open) > 0.1) return done("이 문은 못 막는다.", "noWedge"); setWedge(w, d, a, true); return done("문 막았다.", "wedged"); }
     if (o.work < 3.2) return; const off = disarm(w, d); return done(off ? "함정 풀었다." : "풀 것이 없다.", off ? "defused" : "noTrap");
   }
   if (o.what === "bang") { const p = o.p!, e = w.eye(a), L = dist2(a, p); a.crouch = damp(a.crouch, 0, 5, DT); if (w.left.bang <= 0) return done("던질 게 없다.", "noBang"); if (L > 9 || !w.sp.clear(e, v3(p.x, p.y + 0.5, p.z))) { if (w.go(a, p, 3, 1.5)) o.work = 9; else return; } w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, p.x, p.z), DT * 8); if ((o.work += DT) < 0.55) return; w.left.bang--; const v = Math.min(9, 2.4 + L * 0.95), q = Math.max(0.3, L); w.say(a, "bang", true); w.toss(a, v3((p.x - a.x) / q, 0.12 - Math.max(0, L - 5) * 0.004, (p.z - a.z) / q), v); return done(); }

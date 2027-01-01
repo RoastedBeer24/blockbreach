@@ -25,7 +25,9 @@ export const nearFirst = (a: { renderOrder: number; object: THREE.Object3D; mate
 export class Level {
   readonly root = new THREE.Group();
   private chunks: Chunk[] = [];
-  private doorMesh: { pivot: THREE.Group; room: [number, number]; tex: THREE.DataTexture; px: Uint8Array; fall: number }[] = [];
+  private doorMesh: { pivot: THREE.Group; room: [number, number]; tex: THREE.DataTexture; px: Uint8Array; fall: number; shake: number }[] = []; private beat = 0;
+  /** 잠긴 문을 흔들거나 찼을 때 문짝이 덜컹인다. */
+  rattle(i: number, k: number): void { const D = this.doorMesh[i]; if (D) D.shake = Math.max(D.shake, k); }
   private panes: THREE.Mesh[] = [];
   private glow: THREE.ShaderMaterial[] = [];
   private links: { a: number; b: number; box: THREE.Box3; door: number; /** 구멍이 놓인 면. a는 좌표가 작은 쪽이다 */ axis?: "x" | "z"; at?: number }[] = [];
@@ -112,7 +114,7 @@ export class Level {
   private async doors(): Promise<void> {
     for (const d of this.sp.doors) {
       const m = await loadModel(d.def.model), g = geometry(m), px = new Uint8Array(DW * DH), tex = new THREE.DataTexture(px, DW, DH, THREE.RedFormat); tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; const mesh = new THREE.Mesh(g, modelMaterial(textureOf(m), 0, { shine: true, door: { tex, w: d.w, h: d.h, raw: d.def.model === "door_steel" ? [0.45, 0.47, 0.5] : [0.5, 0.33, 0.17] } })), pivot = new THREE.Group(); pivot.rotation.order = "YXZ"; pivot.position.set(d.hx, d.def.y, d.hz); pivot.add(mesh); this.root.add(pivot);
-      const p = d.def, k = 0.6, r = (x: number, z: number) => this.sp.room(x, p.y, z); this.doorMesh.push({ tex, px, fall: 0, pivot, room: p.axis === "x" ? [r(p.x, p.z - k), r(p.x, p.z + k)] : [r(p.x - k, p.z), r(p.x + k, p.z)] });
+      const p = d.def, k = 0.6, r = (x: number, z: number) => this.sp.room(x, p.y, z); this.doorMesh.push({ tex, px, fall: 0, shake: 0, pivot, room: p.axis === "x" ? [r(p.x, p.z - k), r(p.x, p.z + k)] : [r(p.x - k, p.z), r(p.x + k, p.z)] });
     }
   }
   /** 총알이 지나간 문: 작은 구멍과 그 둘레의 결, 그리고 뜯겨 나간 칸을 그림에 적는다. */
@@ -146,7 +148,7 @@ export class Level {
   private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private big = new THREE.Box3();
   /** 이보다 먼 방은 벽만 그린다 (화질 설정) */ far = 99;
   update(cam: THREE.PerspectiveCamera, power: number): void {
-    for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-(d.fallTo || d.to) * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else D.pivot.rotation.set(0, d.base + d.open * SWING, 0); }
+    for (let i = 0; i < this.doorMesh.length; i++) { const d = this.sp.doors[i]; const D = this.doorMesh[i]; if (d.fallen) { D.fall = Math.min(1, D.fall + 0.045); const k = D.fall ** 2; D.pivot.rotation.set(-(d.fallTo || d.to) * (Math.PI / 2) * k, d.base, 0); D.pivot.position.y = d.def.y + 0.05 * k; } else { D.shake *= 0.87; D.pivot.rotation.set(0, d.base + d.open * SWING + (D.shake > 0.0004 ? D.shake * Math.sin(++this.beat * 1.9) : 0), 0); } }
     this.sp.glass.forEach((g, i) => { const u = (this.panes[i].material as THREE.ShaderMaterial).uniforms; u.uBroken.value = g.broken ? 1 : 0; g.hits.forEach((h, k) => (u.uHits.value as THREE.Vector3[])[k]?.set(h.u, h.v, 1)); });
     for (const g of this.glow) g.uniforms.uTint.value.w = power; shared.uPower.value = power;
     // 지금 있는 방에서 열린 구멍을 따라 퍼져 나간다

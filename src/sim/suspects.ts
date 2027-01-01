@@ -1,6 +1,7 @@
 // 용의자의 머리. 보거나 들은 것만 안다. 겁(press)이 배짱(nerve)을 넘으면 손을 들거나 달아난다.
 import { airOut } from "./gas";
 import { GUNS } from "./arms";
+import { setWedge } from "./tools";
 import { crawl, nestNear } from "./duty";
 import { rouse, stepJob, type Job } from "./deal";
 import { parley, prey, seize, stepHostage } from "./hostage";
@@ -119,7 +120,7 @@ export function stepSuspect(w: World, a: Actor): void {
     }
     case "alert": {
       if (!b.barred && !b.bar && w.t - b.lastT > 1.2) { b.barred = true; if (b.nerve > 0.3 && w.rng.chance(0.2 + (1 - w.ease) * 0.35)) { const r = w.roomOf(a), D = w.sp.doors.filter((q) => !q.broken && !q.wedged && q.inner && Math.abs(q.open) < 0.1 && Math.abs(q.def.y - a.y) < 1 && dist2(q.def, a) < 6 && w.sp.room(q.def.x + (q.def.axis === "x" ? 0 : -q.inner * 0.6), q.def.y, q.def.z + (q.def.axis === "x" ? q.inner * 0.6 : 0)) === r)[0]; if (D) { b.bar = { door: D.i, t: 0 }; w.say(a, "block"); } } }
-      if (b.bar) { const D = w.sp.doors[b.bar.door], n = D.inner * 0.6, p = D.def.axis === "x" ? v3(D.def.x + 0.2, D.def.y, D.def.z + n) : v3(D.def.x - n, D.def.y, D.def.z + 0.2); a.aiming = false; if (b.seen || D.broken || Math.abs(D.open) > 0.1 || a.nav.fail) { b.bar = null; a.nav.fail = false; return; } if (b.bar.t <= 0 && !w.go(a, p, 2.6, 0.35)) return; w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, D.def.x, D.def.z), DT * 6); a.crouch = damp(a.crouch, 1, 6, DT); if ((b.bar.t += DT) > 2.2) { D.wedged = D.locked = true; w.ev.push({ t: "door", door: D.i, how: "wedge", p: v3(D.def.x, D.def.y + 1, D.def.z) }); b.bar = null; b.post = false; ambush(w, a); } return; }
+      if (b.bar) { const D = w.sp.doors[b.bar.door], n = D.inner * 0.6, p = D.def.axis === "x" ? v3(D.def.x + 0.2, D.def.y, D.def.z + n) : v3(D.def.x - n, D.def.y, D.def.z + 0.2); a.aiming = false; if (b.seen || D.broken || Math.abs(D.open) > 0.1 || a.nav.fail) { b.bar = null; a.nav.fail = false; return; } if (b.bar.t <= 0 && !w.go(a, p, 2.6, 0.35)) return; w.halt(a); a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, D.def.x, D.def.z), DT * 6); a.crouch = damp(a.crouch, 1, 6, DT); if ((b.bar.t += DT) > 2.2) { D.locked = true; setWedge(w, D, a, true); b.bar = null; b.post = false; ambush(w, a); } return; }
       if (b.post && b.goal) { a.aiming = up(w, a); if (!w.go(a, b.goal, 2.5, 0.3) && !a.nav.fail) { if (b.t <= 0) b.post = false; return; } b.post = false; b.goal = null; }
       if (b.think === 0.1 && up(w, a)) { const o = w.actors.find((q) => q !== a && q.brain?.mode === "fight" && q.hp > 0 && w.t - q.brain.lastT < 1.5 && Math.abs(q.y - a.y) < 1 && dist3(q, a) < 13), T = o && w.actors[o.brain!.target]; if (T && T.hp > 0) { flank(w, a, T); if (b.flank) return; } }
       w.halt(a); shutNear(w, a); a.aiming = up(w, a); if (up(w, a)) a.threat = Math.max(a.threat, w.t - 3);

@@ -10,7 +10,7 @@ import { NAMES, rate, RUNGS } from "./render/grade";
 import { Stage } from "./render/stage";
 import type { Sip } from "./render/canteen";
 import type { Act } from "./render/view";
-import { GUNS, like, THROWS, type ThrowId, fits870 } from "./sim/arms";
+import { AMMO, GUNS, like, THROWS, type ThrowId, fits870 } from "./sim/arms";
 import { missionOf } from "./maps/missions";
 import { readBook, takeProof } from "./sim/deal";
 import { readClue } from "./sim/clues";
@@ -19,7 +19,7 @@ import { inSights } from "./sim/friend";
 import { hook, inward, overAt, overQ, ropeHint } from "./sim/rope";
 import { clamp, dist3, fwd, rayBox, v3, wrap, yawTo } from "./sim/math";
 import { able, beyond, command, ownSide, picked, type Cmd } from "./sim/squad";
-import { blow, botNear, force, plant, risk, takeBot, throwBot, type Force } from "./sim/tools";
+import { blow, botNear, force, plant, risk, setWedge, takeBot, throwBot, type Force } from "./sim/tools";
 import { patience, tension } from "./sim/hostage";
 import { DRINKS } from "./art/model/drinks";
 import { DT, IDLE, stat, World, type Input } from "./sim/world";
@@ -122,8 +122,8 @@ function orders(a: Aim | null): { title: string; items: WheelItem[]; tabs: { nam
 function toolItems(i: number): WheelItem[] {
   const d = w.sp.doors[i], a = w.me, n = a.gearN, P = doorAt(i), cue = (at: number, k: "creak" | "knock" | "pickt" | "strap" | "click") => ({ at, f: () => snd.small(k, { p: P }) }), far = () => dist3(w.eye(a), v3(P.x, P.y, P.z)) > 2.6;
   if (a.gear === "slugs" && n > 0 && fits870("slugs", a.guns[0]?.id ?? "m4a1")) return [{ label: `문 파괴탄으로 쏘기 (${n}발)`, run: () => { const late = slot !== 0; if (late) swapTo(0); doing("slug", late ? 1.7 : 1.1); actCue = [{ at: late ? 0.72 : 0.6, f: () => { if (!far()) force(w, d, a, "slug"); } }]; } }];
-  if (a.gear === "halligan") return [{ label: "할리건으로 벌리기", run: () => { doing("pry", 3.2, () => { if (!far()) force(w, d, a, "pry"); }); actCue = [cue(0.17, "knock"), cue(0.29, "knock"), cue(0.4, "creak"), cue(0.57, "creak"), cue(0.76, "creak")]; } }];
-  if (a.gear === "picks") return [{ label: "자물쇠 따기", run: () => { if (d.tried && !d.locked) return hud.note("잠겨 있지 않다"); doing("pick", d.locked ? 5.6 : 1.4, () => { if (far()) return; const was = d.locked; force(w, d, a, "pick"); hud.note(was ? d.wedged ? "자물쇠는 열렸지만 쐐기가 박혀 있다" : "자물쇠가 열렸다" : "처음부터 잠겨 있지 않았다"); }); actCue = Array.from({ length: d.locked ? 9 : 2 }, (_, k) => cue(0.12 + k * 0.095, "pickt")); } }];
+  if (a.gear === "halligan") return [{ label: "할리건으로 벌리기", run: () => { doing("pry", 3.2, () => { if (inReach(i)) force(w, d, a, "pry"); }); actCue = [cue(0.17, "knock"), cue(0.29, "knock"), cue(0.4, "creak"), cue(0.57, "creak"), cue(0.76, "creak")]; } }];
+  if (a.gear === "picks") return [{ label: "자물쇠 따기", run: () => { if (d.tried && !d.locked) return hud.note("잠겨 있지 않다"); doing("pick", d.locked ? 5.6 : 1.4, () => { if (!inReach(i)) return; const was = d.locked; force(w, d, a, "pick"); hud.note(was ? d.wedged ? "자물쇠는 열렸지만 저쪽에 쐐기가 박혀 있다" : "자물쇠가 열렸다" : "처음부터 잠겨 있지 않았다"); }); actCue = Array.from({ length: d.locked ? 9 : 2 }, (_, k) => cue(0.12 + k * 0.095, "pickt")); } }];
   if (a.gear === "charge" && n > 0 && !w.charges.some((c) => c.door === i)) return [{ label: `폭약 붙이기 (${n}개)`, run: () => { const was = slot === 3 ? 0 : slot; doing("plant", 2.4, () => { if (far() || !plant(w, d, a)) return; back = was; take3("clicker"); hud.note("물러서서 왼쪽 단추로 터뜨린다", 3); }); actCue = [cue(0.4, "strap"), cue(0.58, "strap"), cue(0.72, "click")]; } }];
   return [];
 }
@@ -134,11 +134,23 @@ function detonate(): void { if (act.k !== "none" || pressed) return; const c = m
 /** 도구를 넣고 들던 총으로 돌아간다. */
 function putAway(): void { gadget = ""; const n = back === 3 ? 0 : back; slot = n; w.me.slot = held3(n); w.me.swap = 0.45; }
 function drive(on: boolean): void { if (on && (!w.bot || w.me.hp <= 0)) return; driving = on; waiting = false; w.stick.turn = w.stick.go = 0; inp.fire = inp.ads = false; snd.small(on ? "beep" : "click"); }
+/** 이쪽에서는 그냥 열 수 없는 문인가. */
+const stuck = (i: number): boolean => { const d = w.sp.doors[i], s = w.sp.side(d, w.me.x, w.me.z); return !d.broken && Math.abs(d.to) < 0.5 && ((d.locked && s !== d.inner) || (d.wedged && s !== d.wedge)); };
+/** 열리지 않는 까닭. 잠겼는지 괴어 놓았는지는 손에 걸리는 느낌이 다르다. */
+const why = (i: number): string => { const d = w.sp.doors[i]; return `${d.locked ? "잠겨 있다" : "손잡이는 도는데 꿈쩍 않는다. 저쪽에 쐐기가 박혀 있다"}. F를 길게 눌러 다른 방법을 고르세요`; };
+const inReach = (i: number): boolean => { const P = doorAt(i); if (dist3(w.eye(w.me), v3(P.x, P.y, P.z)) < 2.6) return true; hud.note("문에서 멀어졌다"); return false; };
+/** 문을 당기거나 민다. 안쪽의 쐐기는 먼저 뺀다. */
+function tryDoor(i: number, how: "open" | "pull" | "peek"): void { const d = w.sp.doors[i], a = w.me; if (d.wedged && w.sp.side(d, a.x, a.z) === d.wedge) return unwedge(i); if (how !== "peek" && a.reload <= 0) doing("door", 0.55); if (!w.openDoor(d, a, how)) hud.note(why(i), 3); }
+function unwedge(i: number): void { doing("unwedge", 0.95, () => { const d = w.sp.doors[i]; if (!inReach(i)) return; if (setWedge(w, d, w.me, false)) hud.note(d.locked && w.sp.side(d, w.me.x, w.me.z) !== d.inner ? "쐐기를 뺐다. 아직 잠겨 있다" : "쐐기를 뺐다", 1.6); }); }
+function kickDoor(i: number): void { doing("kick", 0.62); actCue = [{ at: 0.39, f: () => { const d = w.sp.doors[i], was = d.broken; w.me.kickP -= 0.05; if (!inReach(i) || was) return; if (!w.openDoor(d, w.me, "kick") && !w.link) hud.note(d.def.model === "door_steel" ? "철문이라 잘 버틴다" : d.wedged ? "쐐기가 버틴다. 몇 번 더 차야 한다" : "문틀이 갈라진다. 한 번 더", 1.4); } }]; }
 function doorWheel(i: number): { title: string; items: WheelItem[] } {
-  const d = w.sp.doors[i], shut = Math.abs(d.to) < 0.5, items: WheelItem[] = [];
-  if (shut) items.push({ label: "당겨 열기", run: () => { doing("door", 0.55); if (!w.openDoor(d, w.me, "pull")) hud.note(d.wedged ? "쐐기가 박혀 있다" : "잠겨 있다"); } }, { label: "살짝 열기", run: () => { if (!w.openDoor(d, w.me, "peek")) hud.note("잠겨 있다"); } }, { label: "발로 차기", run: () => { doing("kick", 0.62); setTimeout(() => { w.me.kickP -= 0.05; w.openDoor(d, w.me, "kick"); }, 240); } }, { label: "문틈 카메라", run: () => doing("scope", 0.5, () => { stage.scope = i; spot(w, d); }) }, { label: d.wedged ? "쐐기 빼기" : "쐐기 박기", run: () => doing("wedge", 0.9, () => { d.wedged = !d.wedged; w.link?.("wedge", [i, d.wedged]); w.ev.push({ t: "door", door: i, how: "wedge", p: doorAt(i) }); }) });
-  else items.push({ label: "닫기", run: () => void w.openDoor(d, w.me, "close") }, { label: "살짝만 열어 두기", run: () => void w.openDoor(d, w.me, "peek") });
-  if (d.trap?.known && !d.trap.ring) items.unshift({ label: "함정 풀기", run: () => doing("pick", 3, () => { if (disarm(w, d)) snd.small("click"); }) }); if (shut && w.mission && !d.broken) items.push(...toolItems(i)); return { title: d.def.name ?? "문", items };
+  const d = w.sp.doors[i], a = w.me, shut = Math.abs(d.to) < 0.5, items: WheelItem[] = [], mySide = w.sp.side(d, a.x, a.z), inside = d.wedged && mySide === d.wedge, known = d.tried && stuck(i);
+  if (shut && !d.broken) {
+    const hand: WheelItem[] = [{ label: "당겨 열기", run: () => tryDoor(i, "pull") }, { label: "살짝 열기", run: () => tryDoor(i, "peek") }], kick: WheelItem = { label: "발로 차기", run: () => kickDoor(i) }, scope: WheelItem = { label: "문틈 카메라", run: () => doing("scope", 0.5, () => { stage.scope = i; spot(w, d); if (d.wedged && mySide !== d.wedge) { d.tried = true; hud.note("문 밑에 쐐기가 박혀 있다", 2.5); } }) };
+    const wedge: WheelItem = inside ? { label: "쐐기 빼기", run: () => unwedge(i) } : { label: "쐐기 박기", run: () => doing("wedge", 0.9, () => { if (!inReach(i)) return; if (!setWedge(w, d, w.me, true)) { d.tried = true; hud.note("저쪽에 이미 쐐기가 박혀 있다"); } }) }, tools = w.mission ? toolItems(i) : [];
+    if (inside) items.push(wedge, scope); else if (known) items.push(...tools, kick, scope, wedge); else items.push(...hand, kick, scope, wedge, ...tools); // 잠긴 줄 아는 문에서는 여는 도구가 먼저다
+  } else if (!d.broken) items.push({ label: "닫기", run: () => void w.openDoor(d, w.me, "close") }, { label: "살짝만 열어 두기", run: () => void w.openDoor(d, w.me, "peek") });
+  if (d.trap?.known && !d.trap.ring) items.unshift({ label: "함정 풀기", run: () => doing("pick", 3, () => { if (disarm(w, d)) snd.small("click"); }) }); return { title: `${d.def.name ?? "문"}${known ? d.locked ? " (잠김)" : " (막힘)" : ""}`, items };
 }
 /** 두 손이 이미 다른 일을 하고 있다. 총을 바꾸거나 장전하거나 던지지 못한다. */
 const tied = () => driving || !!pressed || !!w.haul || !!carry || !!w.me.seat || !!grabbing || !!binning || stage.near || !!hud.wheel || stage.scope >= 0 || toss >= 0 || !!w.hold.k || (act.k !== "none" && act.k !== "nvg" && act.k !== "door" && act.k !== "slug");
@@ -222,7 +234,7 @@ function down(code: string): void {
   switch (code) {
     case "Digit4": case "KeyN": press = { code, t: 0, done: false }; break; case "Digit1": case "Digit2": case "Digit3": case "Digit5": swapTo(+code[5] - 1); break; case "KeyR": if (slot < 3 && w.gunOf(a) && !tied()) w.startReload(a); break; case "KeyG": throwBang(); break; case "KeyI": stage.view.look(); break; case "KeyL": if (!w.lampOf(a)) hud.note("이 총에는 라이트가 없다"); else { a.torch = !a.torch; snd.small("click"); } break;
     case "KeyO": pointing = !pointing; snd.small("ui"); hud.note(pointing ? "지향 사격: 오른쪽 단추로 총을 눕혀 겨눈다" : "가늠자 조준", 1.6); break; case "KeyJ": press = { code, t: 0, done: false }; break;
-    case "KeyB": if (GUNS[w.gunOf(a)!.id].auto && w.gunOf(a)!.id !== "spray") { w.semi = !w.semi; snd.small("click"); hud.note(w.semi ? "단발" : "연발", 0.9); } break; case "KeyZ": w.shout(a); break; case "KeyV": if (a.rope) hud.note("한 손은 줄을 잡고 있다"); else if (act.k === "none" && !tied()) w.strike(a); break; case "KeyM": hud.map = !hud.map; break; case "KeyX": if (w.mission) { if (w.squad.groups.some((g) => g.hold) || w.drops.some((g) => g.hold)) order({ k: "go" }, ""); else order({ k: "follow" }, ""); } break;
+    case "KeyB": if (w.gunOf(a)!.alt) { if (act.k === "none" && !tied() && w.swapRound()) hud.note(`${AMMO[w.gunOf(a)!.ammo].name}으로 바꿔 넣는다`, 1.6); } else if (GUNS[w.gunOf(a)!.id].auto && w.gunOf(a)!.id !== "spray") { w.semi = !w.semi; snd.small("click"); hud.note(w.semi ? "단발" : "연발", 0.9); } break; case "KeyZ": w.shout(a); break; case "KeyV": if (a.rope) hud.note("한 손은 줄을 잡고 있다"); else if (act.k === "none" && !tied()) w.strike(a); break; case "KeyM": hud.map = !hud.map; break; case "KeyX": if (w.mission) { if (w.squad.groups.some((g) => g.hold) || w.drops.some((g) => g.hold)) order({ k: "go" }, ""); else order({ k: "follow" }, ""); } break;
     case "Tab": if (w.mission) { const l = [0, 1, 2, ...w.actors.filter((b) => b.side === "cop" && !b.man && b.hp > 0).map((b) => 10 + b.id)].filter((p) => p === 0 || p > 9 || w.actors.some((b) => b.team === p && b.hp > 0)); w.squad.pick = l[(l.indexOf(w.squad.pick) + 1) % l.length]; snd.small("ui"); } break;
     case "KeyC": if (!settings.crouchHold) crouch = !crouch; break; case "KeyF": case "KeyT": press = { code, t: 0, done: false }; if (code === "KeyF") { if (botNear(w) && !w.haul) { press.done = true; takeBot(w); snd.small("swap"); hud.note("로봇을 챙겼다"); break; } const f = w.focus(); if (w.haul && f.k !== "door") { press.done = true; putDown(); } else if (f.k === "use") { press.done = true; use(f.id); } else if (f.k === "clue") { press.done = true; readClue(w, f.id); } else if (f.k === "nook") { press.done = true; const q = f.id; if (act.k === "none") doing("door", 0.75, () => { if (!rummage(w, q)) hud.note("아무도 없다", 1.2); }); snd.small("creak", { gain: 0.5 }); } else if (f.k === "proof") { press.done = true; doing("door", 0.6); takeProof(w, f.id); snd.small("swap"); } else if (f.k === "none") { press.done = true; if (!carry && seen()) w.shout(a); } else if (f.k === "cuff" || f.k === "haul" || f.k === "rope") press.done = true; else if (f.k === "door") press.door = f.id; if (w.haul && f.k === "door") { press.t = -99; if (a.pitch < -0.55) { press.done = true; putDown(); } } } break;
   }
@@ -231,7 +243,7 @@ function up(code: string): void {
   if (code === "KeyF" || code === "KeyH") w.letGo();
   if (press?.code !== code) return; const q = hud.wheel;
   if (q) { const it = q.pick >= 0 ? q.items[q.pick] : null; hud.wheel = null; press = null; if (it) it.run(); return; }
-  if (!press.done) { if (code === "KeyJ") tapLaser(); else if (code === "Digit4") swapTo(3); else if (code === "KeyN") { if (w.me.mask && !w.hasNvg && !w.hasFlir) mask(); else goggles(); } else if (code === "KeyT") { const c = quick(aimed()); if (c) c.run(); } else { const f = w.focus(); if (f.k === "door") { const d = w.sp.doors[f.id]; if (w.me.reload <= 0) doing("door", 0.55); if (Math.abs(d.to) > 0.5) w.openDoor(d, w.me, "close"); else if (!w.openDoor(d, w.me, keys.has("KeyS") ? "pull" : "open")) hud.note(d.wedged ? "쐐기가 박혀 있다" : "잠겨 있다. F를 길게 눌러 다른 방법을 고르세요"); } } }
+  if (!press.done) { if (code === "KeyJ") tapLaser(); else if (code === "Digit4") swapTo(3); else if (code === "KeyN") { if (w.me.mask && !w.hasNvg && !w.hasFlir) mask(); else goggles(); } else if (code === "KeyT") { const c = quick(aimed()); if (c) c.run(); } else { const f = w.focus(); if (f.k === "door") { const d = w.sp.doors[f.id]; if (Math.abs(d.to) > 0.5) { if (w.me.reload <= 0) doing("door", 0.55); w.openDoor(d, w.me, "close"); } else tryDoor(f.id, keys.has("KeyS") ? "pull" : "open"); } } }
   press = null;
 }
 const putDown = () => { if (lay(w)) snd.small("swap", { gain: 0.6 }); };
@@ -291,7 +303,7 @@ function tick(): void {
   stage.looking = stage.third && playing() && keys.has("Backquote"); drinking(); w.carrying = !!carry; stage.holding = carry ? { item: carry.item, sip: carry.t > 0.1 && carry.t < 0.8, open: carry.pop > 0.5, left: carry.left, slosh: [wave.x, wave.z], gulp: wave.gulp } : null; if (w.me.seat && !w.me.seat.up && w.me.seat.k < 0.6) { const d = wrap(w.me.seat.yaw - inp.yaw); inp.yaw = wrap(inp.yaw + d * Math.min(1, DT * 6)); inp.pitch += (-0.08 - inp.pitch) * DT * 3; } const on = playing() && !hud.wheel && !stage.near && !binning, k = (c: string) => (on && keys.has(c) ? 1 : 0), scoped = stage.scope >= 0; inp.mx = scoped ? 0 : k("KeyD") - k("KeyA"); inp.mz = scoped ? 0 : k("KeyS") - k("KeyW"); inp.run = !!(k("ShiftLeft") || k("ShiftRight")) && toss < 0; if (settings.crouchHold) crouch = false; else if (inp.run && inp.mz < 0) crouch = false; inp.crouch = crouch || (settings.crouchHold && !!k("KeyC")); if (binning) inp.crouch = act.t < 0.88; inp.jump = !scoped && !!k("Space"); if (inp.jump && crouch && !w.me.climb && !w.vault(inp.yaw)) { crouch = false; inp.jump = false; keys.delete("Space"); } inp.lean = scoped ? 0 : k("KeyE") - k("KeyQ");
   if (w.me.rope && w.me.rope.s !== "hang") { const r = w.me.rope, q = overQ(r), to = inward(r.a) + (r.s === "in" ? 0 : overAt(r, q).yaw), dn = r.s === "in" ? -0.12 : q > 0.1 && q < 0.72 ? -0.5 : -0.12; inp.yaw = wrap(inp.yaw + wrap(to - inp.yaw) * Math.min(1, DT * (r.s === "in" ? 5 : 12))); inp.pitch += (dn - inp.pitch) * DT * 4; } // 난간에 걸터앉아 돌아서는 대로 눈도 돈다
   if (driving) { const dir = (c: string) => (on && keys.has(c) ? 1 : 0); w.stick.turn = dir("KeyA") - dir("KeyD"); w.stick.go = dir("KeyW") - dir("KeyS"); inp.mx = inp.mz = inp.lean = 0; inp.run = inp.jump = false; if (!w.bot || w.me.hp <= 0) drive(false); else if (w.me.hit > 0.9) { drive(false); hud.note("맞았다! 로봇 화면을 껐다"); } }
-  if (waiting && w.bot && !w.bot.fly && toss < 0) drive(true); w.hands = ["pry", "pick", "plant", "scope", "wedge", "haul", "lift"].includes(act.k) || !!w.hold.k || !!carry || driving;
+  if (waiting && w.bot && !w.bot.fly && toss < 0) drive(true); w.hands = ["pry", "pick", "plant", "scope", "wedge", "unwedge", "haul", "lift"].includes(act.k) || !!w.hold.k || !!carry || driving;
   if (pressed) { pressed += DT / 0.22; if (pressed >= 1) { pressed = 0; const c = mine().sort((p, q) => dist3(w.me, doorAt(p.door)) - dist3(w.me, doorAt(q.door)))[0]; if (c) blow(w, c); if (!mine().length) setTimeout(() => { if (gadget === "clicker" && !mine().length) putAway(); }, TEST ? 0 : 350); } }
   if ((act.k === "pry" || act.k === "pick" || act.k === "plant") && act.t < 0.93 && act.t > 0.05 && (Math.hypot(inp.mx, inp.mz) > 0.1 || w.me.hit > 0.9 || inp.fire)) { act = { k: "none", t: 0 }; actEnd = null; actCue = []; inp.fire = false; hud.note("하던 일을 그만두었다", 1.2); }
   const fire = inp.fire && !driving && slot !== 3 && !carry && toss < 0 && (act.k === "none" || act.k === "nvg") && !hud.wheel && !scoped && on && !w.me.climb; if (!on) inp.fire = false;

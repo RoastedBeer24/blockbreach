@@ -6,7 +6,7 @@ import { readBook, takeProof } from "../sim/deal";
 import { lay, lift } from "../sim/haul";
 import { command, type Cmd } from "../sim/squad";
 import { zapAgain } from "../sim/shock";
-import { blow, force, plant, takeBot, throwBot } from "../sim/tools";
+import { blow, force, plant, setWedge, takeBot, throwBot } from "../sim/tools";
 import type { Level } from "../sim/habits";
 import type { Actor, Ev, World } from "../sim/world";
 import { diff, patch, purse, state, wear } from "./codec";
@@ -25,7 +25,7 @@ const DO: Record<string, (w: World, a: Actor, q: A) => void> = {
   cuff: (w, a, [i]) => { const b = w.actors[n(i)]; if (b && w.canCuff(b)) w.cuff(b, a); }, shout: (w, a) => void w.shout(a), power: (w, _a, [on]) => w.setPower(!!on), bandage: (w) => w.bandage(),
   toss: (w, a, [d, s, k]) => { const t = k as "bang"; if (!(w.left[t] > 0)) return; w.left[t]--; w.toss(a, p3(d), Math.min(12, n(s)), t); }, command: (w, _a, [c, pick]) => { w.squad.pick = n(pick); command(w, c as Cmd); },
   force: (w, a, [i, how]) => void force(w, w.sp.doors[n(i)], a, how as "pick"), plant: (w, a, [i]) => void plant(w, w.sp.doors[n(i)], a), detonate: (w, a, [i]) => { const c = w.charges.find((q) => q.door === n(i) && q.by === a.id); if (c) blow(w, c); }, robot: (w, a, [d, s]) => throwBot(w, a, p3(d), Math.min(9, n(s))), takeBot: (w) => takeBot(w),
-  lift: (w, _a, [i]) => lift(w, w.actors[n(i)]), lay: (w) => void lay(w), spot: (w, _a, [i]) => spot(w, w.sp.doors[n(i)]), disarm: (w, _a, [i]) => void disarm(w, w.sp.doors[n(i)]), wedge: (w, a, [i, on]) => { const d = w.sp.doors[n(i)]; d.wedged = !!on; w.ev.push({ t: "door", door: d.i, how: "wedge", p: { x: d.def.x, y: d.def.y + 1, z: d.def.z }, but: a.id }); },
+  lift: (w, _a, [i]) => lift(w, w.actors[n(i)]), lay: (w) => void lay(w), spot: (w, _a, [i]) => spot(w, w.sp.doors[n(i)]), disarm: (w, _a, [i]) => void disarm(w, w.sp.doors[n(i)]), wedge: (w, a, [i, on]) => void setWedge(w, w.sp.doors[n(i)], a, !!on, a.id),
   rummage: (w, _a, [i]) => { if (!rummage(w, n(i))) w.ev.push({ t: "ui", k: "note", text: "아무도 없다" }); }, clue: (w, _a, [i]) => readClue(w, n(i)), book: (w) => void readBook(w), proof: (w, _a, [i]) => { if (w.deal?.proofs[n(i)]?.state === "there") takeProof(w, n(i)); },
 };
 export class Host {

@@ -103,3 +103,8 @@ export function stepBot(w: World, turn: number, go: number): void {
 /** 로봇을 주울 수 있는 자리에 있는가. */
 export function botNear(w: World): boolean { const b = w.bot, m = w.me; if (!b || b.fly || m.hp <= 0) return false; return dist2(m, b) < 1.5 && Math.abs(m.y - b.y) < 0.8 && Math.abs(wrap(yawTo(m.x, m.z, b.x, b.z) - m.yaw)) < 0.7 && m.pitch < -0.25; }
 export function takeBot(w: World): void { if (w.link) { w.link("takeBot", []); w.bot = null; return; } if (!w.bot) return; w.bot = null; w.me.gearN++; }
+/** 쐐기를 박거나 뺀다. 문 밑에 괴는 것이라 박은 쪽에서만 뺄 수 있다. */
+export function setWedge(w: World, d: Door, by: Actor, on: boolean, but?: number): boolean {
+  const side = w.sp.side(d, by.x, by.z); if (on ? d.wedged || d.broken || Math.abs(d.open) > 0.1 : !d.wedged || d.wedge !== side) return false;
+  w.link?.("wedge", [d.i, on]); d.wedged = on; d.wedge = on ? side : 0; w.ev.push({ t: "door", door: d.i, how: "wedge", p: mid(d), id: by.id, ...(but === undefined ? {} : { but }) }); w.noise(mid(d), 2, by); return true;
+}

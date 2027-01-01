@@ -6,7 +6,7 @@ import { DOORS } from "./arms";
 import { box, clamp, rayBox, type Box, type V3 } from "./math";
 
 export const SWING = 1.75;
-export interface Door { /** 걸린 함정 (duty.ts) */ trap?: { k: "alarm" | "flash"; side: number; known: boolean; ring: number }; /** 안쪽: 손으로 잠금을 풀 수 있는 쪽 (1, -1). 0이면 없다 */ inner: number; /** 이때까지는 AI가 열지 않는다 */ rest?: number; i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 구멍이 나서 너머가 보인다 */ holed?: boolean; /** 경첩 셋의 남은 힘 */ hinge: number[]; /** 떨어질 때 넘어가는 쪽 */ fallTo: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
+export interface Door { /** 걸린 함정 (duty.ts) */ trap?: { k: "alarm" | "flash"; side: number; known: boolean; ring: number }; /** 안쪽: 손으로 잠금을 풀 수 있는 쪽 (1, -1). 0이면 없다 */ inner: number; /** 이때까지는 AI가 열지 않는다 */ rest?: number; i: number; def: DoorDef; hx: number; hz: number; base: number; w: number; h: number; /** -1..1, 0이 닫힘 */ open: number; to: number; speed: number; locked: boolean; broken: boolean; wedged: boolean; /** 쐐기를 박은 쪽 (1, -1). 그쪽에서만 뺄 수 있다. 0이면 모른다 */ wedge: number; hp: number; area: Box; tried: boolean; /** 판을 나눈 칸마다 남은 힘. 0이면 뚫렸다 */ cells: Float32Array; lock: number; /** 구멍이 나서 너머가 보인다 */ holed?: boolean; /** 경첩 셋의 남은 힘 */ hinge: number[]; /** 떨어질 때 넘어가는 쪽 */ fallTo: number; /** 경첩에서 떨어져 쓰러졌다 */ fallen: boolean }
 export const CELL_U = 6, CELL_V = 13;
 export interface Hit { t: number; out: number; x: number; y: number; z: number; n: V3; stuff: Stuff; solid?: Solid; door?: Door; glass?: number }
 const N: V3[] = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];
@@ -29,7 +29,7 @@ export class Space {
     this.doors = map.def.doors.map((def, i) => {
       const w = def.w ?? DOOR_W, h = def.h ?? DOOR_H;
       const R = map.def.rooms, at = (s: number) => map.shell.roomAt(def.axis === "x" ? def.x : def.x - s * 0.6, def.y + 0.5, def.axis === "x" ? def.z + s * 0.6 : def.z), p = at(1), q = at(-1), home = (r: number) => r >= 0 && /^r\d/.test(R[r].id), inner = p < 0 && q >= 0 ? -1 : q < 0 && p >= 0 ? 1 : home(p) && !home(q) ? 1 : home(q) && !home(p) ? -1 : 0;
-      return { i, inner, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, hp: 100, area: carveDoor(def), tried: false, cells: new Float32Array(CELL_U * CELL_V).fill(DOORS[def.model].panel), lock: DOORS[def.model].lock, hinge: [1, 1, 1].map(() => (def.model === "door_steel" ? 26 : def.model === "door_front" || def.model === "door_back" ? 20 : 13)), fallTo: 0, fallen: false };
+      return { i, inner, def, hx: def.axis === "x" ? def.x - w / 2 : def.x, hz: def.axis === "x" ? def.z : def.z - w / 2, base: def.axis === "x" ? 0 : -Math.PI / 2, w, h, open: 0, to: 0, speed: 3, locked: !!def.locked, broken: false, wedged: false, wedge: 0, hp: 100, area: carveDoor(def), tried: false, cells: new Float32Array(CELL_U * CELL_V).fill(DOORS[def.model].panel), lock: DOORS[def.model].lock, hinge: [1, 1, 1].map(() => (def.model === "door_steel" ? 26 : def.model === "door_front" || def.model === "door_back" ? 20 : 13)), fallTo: 0, fallen: false };
     });
     this.glass = map.glass.map((b) => ({ b, broken: false, hits: [] }));
   }
