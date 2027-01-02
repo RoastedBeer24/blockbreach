@@ -10,7 +10,7 @@ export interface Fumes { rooms: number[]; /** 진하기 0..1 */ level: number; f
 export const VENT = 60, BURNS = 13, SPREAD = 1.15;
 const THIN = 0.3, STEP = 0.9;
 /** 불꽃이 나지 않는 것: 테이저, 최루액, 줄, 압축 가스로 쏘는 가루탄, 나이프. */
-const COLD = new Set<string>(["taser7", "spray", "bola", "vks", "strongarm", "knife"]);
+const COLD = new Set<string>(["taser7", "spray", "bola", "vks", "strongarm", "hawk", "baton", "knife"]);
 export const sparks = (g: string): boolean => !COLD.has(g) && !!GUNS[g as GunId];
 
 export function makeFumes(w: World): Fumes | undefined { const rooms = w.map.def.rooms.flatMap((r, i) => (r.fumes ? [i] : [])); return rooms.length ? { rooms, level: 1, fan: false, lit: -1, from: null, flames: [] } : undefined; }

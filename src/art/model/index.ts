@@ -12,6 +12,7 @@ import { gear } from "./gear";
 import { extra } from "./extra";
 import { later } from "./later";
 import { heavy } from "./heavy";
+import { under } from "./under";
 import { police } from "./guns";
 import { home } from "./home";
 import { house } from "./house";
@@ -21,4 +22,4 @@ import { small } from "./small";
 import type { ModelDef } from "./types";
 
 export const PROPS = new Set([...house, ...city, ...home, ...small, ...motel, ...cold, ...bank, ...dye, ...clues].map((m) => m.name));
-export const MODELS: Record<string, ModelDef> = Object.fromEntries([...house, ...city, ...home, ...small, ...motel, ...cold, ...bank, ...dye, ...clues, ...people, ...police, ...arsenal, ...modern, ...icons, ...gear, ...entry, ...extra, ...later, ...heavy, ...drinks].map((m) => [m.name, m]));
+export const MODELS: Record<string, ModelDef> = Object.fromEntries([...house, ...city, ...home, ...small, ...motel, ...cold, ...bank, ...dye, ...clues, ...people, ...police, ...arsenal, ...modern, ...icons, ...gear, ...entry, ...extra, ...later, ...heavy, ...under, ...drinks].map((m) => [m.name, m]));

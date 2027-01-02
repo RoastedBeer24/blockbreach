@@ -12,9 +12,9 @@ export const plain = (v: unknown): J => { if (v === null || v === undefined) ret
 /** 손님이 스스로 정하는 제 몸의 것. */
 export const OWN = ["x", "y", "z", "yaw", "pitch", "lean", "crouch", "vx", "vz", "run", "slot", "swap", "reload", "dry", "ads", "pt", "torch", "laser", "nv", "masked", "aiming", "dist", "swing", "guard", "air", "tool", "lastShot", "tend", "rung"] as const;
 /** 방장이 정하는 것. */
-const HOST = ["hp", "bleed", "plate", "helmet", "helm", "vest", "pose", "stun", "blind", "hit", "hitDir", "safe", "deadT", "fall", "hands", "pain", "painZone", "painK", "grab", "held", "gear", "gearN", "gas", "mask", "legs", "arms", "leak", "gone", "guise", "name", "threat", "cuffer", "man", "team", "load", "stoop", "wrap", "visor", "saved"] as const;
+const HOST = ["hp", "bleed", "plate", "helmet", "helm", "vest", "pose", "stun", "blind", "hit", "hitDir", "safe", "deadT", "fall", "hands", "pain", "painZone", "painK", "grab", "held", "gear", "gearN", "gas", "mask", "legs", "arms", "leak", "gone", "guise", "name", "threat", "cuffer", "man", "team", "load", "stoop", "wrap", "visor", "saved", "burn"] as const;
 /** 천천히 흐르는 시간은 자주 보내지 않는다: 손님도 스스로 줄인다. */
-const COARSE = new Set(["wrap", "hit", "stun", "blind", "pain", "hands", "threat", "reload", "swap", "swing"]);
+const COARSE = new Set(["burn", "wrap", "hit", "stun", "blind", "pain", "hands", "threat", "reload", "swap", "swing"]);
 const order = (a: Actor): J => { const o = a.order as { k: string; what?: string; id?: number; g?: Partial<Breach> } | undefined; return o ? { k: o.k, ...(o.what ? { what: o.what } : {}), ...(o.g ? { g: { set: !!o.g.set, stage: o.g.stage ?? "", hold: !!o.g.hold, worker: o.g.worker ?? -1 } } : {}) } : null; };
 const rope = (a: Actor): J => { const r = a.rope; return r ? { ...(plain({ ...r, a: 0, to: undefined }) as O), a: r.a.i, to: r.to ? r.a.holes.indexOf(r.to) : -1 } : null; };
 

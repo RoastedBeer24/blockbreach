@@ -44,6 +44,11 @@ const splinter = mod([140, 140], [70, 74], 0.9, (R) => {
 const zap = mod([48, 48], [24, 24], 0.3, (R) => { const ps = new Particles({ rng: R, ground: () => 99, sparks: ["#1a4a9a", "#4aa0ff", "#c8ecff", "#ffffff"].map(hex) }); for (let i = 0; i < 14; i++) { const a = R.range(0, 6.283), v = R.range(40, 150); ps.spawn(P.SPARK, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.08, 0.26)); } let t = 0; return { update(dt) { t += dt; ps.update(dt); }, draw(p) { ps.draw(p); if (t < 0.12) p.glow(0, 0, 16, hex("#5ab4ff"), 1 - t / 0.12); } }; }, 9);
 const hurt = mod([48, 48], [24, 26], 0.45, (R) => { const ps = new Particles({ rng: R, ground: () => 99 }), A = hex("#4a0c10"), B = hex("#a02424"); for (let i = 0; i < 7; i++) { const a = R.range(0, 6.283), v = R.range(10, 46); ps.spawn(P.DUST, 0, 0, Math.cos(a) * v, Math.sin(a) * v, R.range(0.16, 0.4), mix(A, B, R.next()), R.range(1.6, 3.6)); } for (let i = 0; i < 9; i++) { const a = R.range(0, 6.283), v = R.range(40, 110); ps.spawn(P.GRIT, 0, 0, Math.cos(a) * v, Math.sin(a) * v - 20, R.range(0.2, 0.42), mix(A, B, R.next()), 1.2); } return { update(dt) { ps.update(dt); }, draw(p) { ps.draw(p); } }; }, 11);
 
+/** 타오르는 불덩이: 아래가 희고 위로 갈수록 붉다. 솟다가 잘게 부서진다. */
+const blaze = (seed: number) => mod([64, 80], [32, 54], 0.5, (R) => {
+  const L = Array.from({ length: 15 }, () => ({ x: R.range(-9, 9), v: R.range(38, 92), r: R.range(4, 9.5), d: R.range(0, 0.16), w: R.range(-9, 9) })), ps = new Particles({ rng: R, ground: () => 999 }); for (let i = 0; i < 8; i++) ps.spawn(P.SPARK, R.range(-6, 6), 0, R.range(-60, 60), R.range(-150, -40), R.range(0.15, 0.45)); let t = 0;
+  return { update(dt) { t += dt; ps.update(dt); }, draw(p) { for (const pass of [0, 1]) for (const q of L) { const u = (t - q.d) / 0.32; if (u < 0 || u > 1) continue; const y = -q.v * u * 0.32, r = q.r * (1 - u) ** 0.8 * (pass ? 0.55 : 1); if (r > 0.7) p.circle(q.x * (1 - u * 0.5) + Math.sin(u * 5 + q.w) * 2, y, r, FIRE[pass ? (u < 0.3 ? 5 : u < 0.6 ? 4 : 3) : u < 0.35 ? 3 : u < 0.7 ? 2 : 1], 1); } ps.draw(p); } };
+}, seed, 30);
 /** 되풀이되는 뭉게구름: 덩이들이 제자리에서 부풀고 돈다. 처음과 끝이 이어진다. */
 const cloud = mod([64, 64], [32, 32], 2, (R) => {
   const L = Array.from({ length: 34 }, (_, i) => { const a = i * 2.4 + R.range(-0.3, 0.3), d = Math.sqrt(1 - i / 34) * 20; return { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.86, r: R.range(6, 11) * (1 - d / 40), p: R.range(0, 6.283), v: R.range(1.2, 3), c: mix(hex("#9ea19a"), hex("#dedfd6"), R.range(0, 0.8) * (0.55 - (Math.sin(a) * d) / 60)) }; }); let t = 0;
@@ -55,5 +60,5 @@ export const FX: Record<string, FxModule> = {
   pistol0: muzzle(5, { tongues: 2, len: 15, core: 8, sparks: 3, smoke: 3 }), pistol1: muzzle(16, { tongues: 3, len: 18, core: 7, sparks: 2, smoke: 3 }), pistol2: muzzle(31, { tongues: 2, len: 13, core: 9, sparks: 3, smoke: 4 }),
   shot0: muzzle(41, { tongues: 5, len: 32, core: 12, sparks: 16, smoke: 10 }), shot1: muzzle(52, { tongues: 6, len: 36, core: 11, sparks: 18, smoke: 11 }), wisp0: wisp(61, 1), wisp1: wisp(62, 0.85), wisp2: wisp(63, 1.2),
   plaster: puff("#a89f8e", "#efe9da"), wood: puff("#6b4a2c", "#c79c66", 0, 4), metal: puff("#6a6e74", "#aeb4bc", 16, 6), stone: puff("#77746c", "#bdb8ab", 4, 8), soil: puff("#4a3a26", "#8a7450", 0, 10), cloth: puff("#9a9284", "#ddd6c6", 0, 12), glass: puff("#8fb0c0", "#eef8ff", 0, 13, false),
-  bang: burst, splinter, zap, hurt,
+  blaze0: blaze(201), blaze1: blaze(202), blaze2: blaze(203), bang: burst, splinter, zap, hurt,
 };

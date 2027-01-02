@@ -162,6 +162,11 @@ export const MOVE: Record<string, { bolt: number; open?: boolean; hold?: boolean
   // 쌍열: 40밀리 발사기처럼 꺾는다
   { const r = copy(RIG.gl06), left: Hold = { at: [-5.4, -2.2, -16], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp }, load = tip({ at: [-6.8, 0.2, -0.2], f: [0.46, 0.5, -0.73], p: [0.86, -0.46, 0.24], c: CURL.mag }, BREAKS.sawn); RIG.sawn = { ...r, right: { ...copy(RIG.r870).right }, left, hip: [8.6, -13.6, -35], ads: 27, kick: { z: 8.4, up: 15, roll: 4, x: 0.8 }, spots: { mag: load, magLow: { ...load, at: [load.at[0] - 3, load.at[1] + 4.6, load.at[2] + 7.4] }, open: tip(left, BREAKS.sawn), pouch: { ...POUCH, at: [-14, -38, -14] } } }; }
 }
+/** 총열 밑의 무기: 튀는 정도, 쥐는 자리. 하부 산탄총은 탄창을 손잡이 삼고, 발사기는 제 손잡이를 왼손으로 쥔다. */
+export const KICKS: Record<string, Rig["kick"]> = { masterkey: { z: 6, up: 8.5, roll: 2.6, x: 0.6 }, m320: { z: 6.4, up: 7, roll: 2.4, x: 0.5 } };
+export const KEYED: Hold = { at: [3, -6.6, -6.4], f: [-0.17, 0.1, -0.98], p: [-0.95, -0.1, 0.24], c: { ...CURL.trigger, index: [3, 18, 20, 12] } };
+{ const L = RIG.m4a1.left; GRIPS.masterkey = low(L, -5.4, -13.6); GRIPS.m320 = low(L, -5.8, -4); GRIPS.m320on = { ...GRIPS.vfg, at: [-3, -5, -12.2], c: { ...CURL.trigger, thumb: [12, 40, 0, -20, -8] } }; }
+RIG.hawk = { ...RIG.strongarm, right: { ...RIG.strongarm.right, at: [2.8, 3.9, 8.4] }, hip: [10.5, -14.6, -38] }; RIG.baton = { ...RIG.strongarm, right: { ...RIG.strongarm.right, at: [2.9, 3.9, 7.6] }, hip: [10, -13.2, -38] };
 { const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig; RIG.r870bb = copy(RIG.r870); RIG.r870bb.kick = { z: 5, up: 7, roll: 2, x: 0.5 }; RIG.vks = copy(RIG.m4a1); RIG.vks.kick = { z: 0.7, up: 0.6, roll: 0.4, x: 0.1 }; delete RIG.vks.sel; }
 for (const r of Object.values(RIG)) if (r.wet && !r.dry) r.dry = r.wet;
 /** 마실 것을 쥔 오른손 (용기의 좌표, 바닥 가운데가 원점). 컵은 아래쪽을 받쳐 쥐어 테두리와 물이 보인다. */

@@ -3,6 +3,7 @@
 import { engrave, G, M, mat, tool, type Build } from "./gunkit";
 import { drum, far } from "./guns";
 import type { Paint, Ramp } from "./kit";
+import { GL_BONES, m320 } from "./under";
 import type { BoneDef, ModelDef, RGBA } from "./types";
 
 type P3 = [number, number, number];
@@ -42,7 +43,7 @@ export function flips(b: Build, front: number, r: number): void {
 export function fore(b: Build): void { const { add, strip } = b; strip("vfg", [[3.2, -27.4], [0.6, -27.6], [-2.4, -27.9], [-4.9, -28.2]], [3.2, 2.9, 2.8, 3], [1.15, 1.25, 1.2, 1.25], M.grip); add("vfg", [-1.3, 2.8, -29.6], [1.3, 3.7, -25.2], M.poly); add("vfg", [-1.25, -5.4, -29.7], [1.25, -4.7, -26.6], M.poly); strip("afg", [[3.4, -20.5], [1.6, -23.5], [0.7, -27.5], [1.6, -31.4]], [1.7, 2.1, 2.1, 1.4], [1.1, 1.2, 1.2, 1.05], M.grip); add("afg", [-1.2, 2.7, -31.6], [1.2, 3.6, -20.4], M.poly); }
 
 // ---- HK416 D10: 피스톤 관이 지나는 굵은 네 면 레일 덮개, 짧은 총열, 강철 탄창, 얇은 개머리판
-const hk416 = tool("hk416", [...AR, ...bones(["drum"], [0, 0, -11.4]), ...bones(["t2", "exps", "exps2", "g33m", "g33", "acog", "razor", "dial", "irUp", "irDn", "light", "peq", "vfg", "afg", "supp"])], (b) => {
+const hk416 = tool("hk416", [...AR, ...GL_BONES, ...bones(["drum"], [0, 0, -11.4]), ...bones(["t2", "exps", "exps2", "g33m", "g33", "acog", "razor", "dial", "irUp", "irDn", "light", "peq", "vfg", "afg", "supp"])], (b) => {
   const { add, tube, ring, strip, rail } = b, B = 6.2, hk = mat(G.poly, { v: 0.4, g: 0.1, w: 0.08, long: true }, (_t, p) => (Math.floor(p.v * 3.2) % 3 === 0 ? -0.2 : (Math.floor(p.u * 6) + Math.floor(p.v * 6)) & 1 ? 0.1 : -0.04));
   const { up, lo } = lower(b, G.steel, G.steel, 0.5, [{ s: "HK416 D", side: -1, z: -12.95, y: 4, k: 0.165, c: dimW }, { s: "KAL 5.56X45", side: -1, z: -14, y: 2.5, k: 0.115, c: dimW }, { s: "MADE IN GERMANY", side: -1, z: -14.1, y: 1.6, k: 0.09, c: dimW }], hk);
   // 덮개: 위로 솟은 여덟모 상자에 길게 이어진 레일 넷
@@ -55,7 +56,7 @@ const hk416 = tool("hk416", [...AR, ...bones(["drum"], [0, 0, -11.4]), ...bones(
   // 강철 탄창: 앞뒤로 눌러 넣은 골
   const mg = mat(G.steel, { v: 0.62, g: 0.42, w: 0.3, n: 0.1, long: true }, (t, p) => (Math.abs(t.nx) > 0.5 && t.y < -1 ? (Math.abs(p.u - 1.5) < 0.32 || Math.abs(p.u - 4.3) < 0.32 ? -0.2 : Math.abs(p.u - 1.95) < 0.12 || Math.abs(p.u - 3.85) < 0.12 ? 0.14 : 0) : 0)); strip("mag", MZ, 5.8, 1.1, mg); add("mag", [-1.3, -14.3, -16.7], [1.3, -13.5, -10], mat(G.steel, { v: 0.5, g: 0.4 }, engrave([{ s: "HK 5.56", side: -1, z: -14.8, y: -13.65, k: 0.1, c: dimW }])), [16, 0, 0], [0, -13.8, -13.4]); pair(b, "mag", 0.64, 1.06, 3, 3.75, -13.9, -9.2, mg); add("mag", [-0.8, 2.5, -14], [0.8, 2.95, -8.8], M.steel); tops(b, 0.47, 4.4, 1.25);
   b.t2(13.02, -6.4, 8.92, "t2"); b.exps(13.1, -5.2, 8.92, "exps"); b.light(-4.25, B, -40.4, 12.2, 1.12, "light"); add("light", [-3.45, B - 0.7, -35], [-2.6, B + 0.7, -32.4], M.aluDark); b.peq(8.92, -36.4, "peq"); flips(b, -36.6, 0.34);
-  fore(b); far(b, 8.92); drum(b); b.can(B, -41.4, 16.4, 1.92, "SOCOM556-RC2", "supp");
+  fore(b); far(b, 8.92); drum(b); m320(b); b.can(B, -41.4, 16.4, 1.92, "SOCOM556-RC2", "supp");
 });
 
 // ---- SIG MCX Rattler: 모래색 몸, 아주 짧은 총열, 옆으로 접히는 얇은 개머리판, 창이 난 탄창

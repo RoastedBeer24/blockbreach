@@ -142,6 +142,9 @@ SLOTS.m1911 = [{ slot: "mag", name: "탄창", none: { name: "기본 7발", note:
 SLOTS.python = [{ slot: "stock", name: "손잡이", none: { name: "호두나무 손잡이", note: "아래가 넓은 공장 손잡이.", bones: ["gripW"] }, list: { hogue: { name: "Hogue 고무 손잡이", note: "손가락 자리가 파여 덜 튀고 미끄러지지 않는다.", w: 0.02, bones: ["gripR"], kick: 0.86, ads: 1.04 } } }];
 export const STOCK = KIT.parts as Partial<Record<GunId, Parts>>;
 const BUILT: Partial<Record<GunId, Part>> = { taser7: { name: "", note: "", w: 0, bones: [], lamp: [0, -0.3, -13.8], laser: [0, -0.3, -13.8] } };
+// 총열 밑에 다는 무기: 앞손잡이와 같은 자리를 쓴다. 다른 총과 나눠 쓰던 자리를 갈라 둔다
+{ const mk: Part = { name: "KAC Masterkey", note: "네 발 드는 산탄총을 총열 밑에 단다. B로 바꿔 쏘고, 문의 방법 창에서 자물쇠를 바로 부순다. 무겁다.", w: 2.6, bones: ["mk", "mkpump"], kick: 0.88, hip: 1.1, time: 0.02 }, gl: Part = { name: "HK M320", note: "40mm 발사기를 총열 밑에 단다. B로 바꿔 들고, 든 채로 R을 누르면 스펀지탄과 최루탄을 바꿔 넣는다.", w: 1.5, bones: ["gl", "glb", "gln"], kick: 0.92, hip: 1.06, time: 0.015 };
+  for (const [g, more] of [["m4a1", { masterkey: mk, m320: gl }], ["hk416", { m320: gl }]] as const) SLOTS[g] = SLOTS[g]!.map((s) => (s.slot === "grip" ? { ...s, name: "총열 밑", list: { ...s.list, ...more } } : s)); }
 /** 달린 것들 (빈 자리의 기본 가늠자까지). */
 export function fitted(id: GunId, p?: Parts): Part[] { const l = (SLOTS[id] ?? []).map((s): Part => { const k = p?.[s.slot]; return (k && s.list[k]) || { w: 0, ...s.none }; }); if (BUILT[id]) l.push(BUILT[id]!); return l; }
 /** 그 자리에 그 총이 가질 수 없는 이름은 버린다 (오래된 저장이나 잘못된 값). */
@@ -158,7 +161,7 @@ export function tuned(id: GunId, p?: Parts): Gun {
 /** 안 보이는 뼈. 부품이 적히지 않은 총은 맨 총으로 그린다. */
 const gone = new Map<string, Set<string>>();
 export function hidden(id: string, p?: Parts): Set<string> {
-  const g = id as GunId, k = key(g, p); let s = gone.get(k); if (s) return s; s = new Set<string>(); for (const d of SLOTS[g] ?? []) { for (const q of Object.values(d.list)) q.bones.forEach((b) => s!.add(b)); d.none.bones.forEach((b) => s!.add(b)); } for (const q of fitted(g, p)) q.bones.forEach((b) => s!.delete(b)); if (g === "python" || g === "m10") { s.add("mag"); s.add("shots"); } /* 장전기는 꽂는 동안에만 보인다 (view.ts) */ gone.set(k, s); return s;
+  const g = id as GunId, k = key(g, p); let s = gone.get(k); if (s) return s; s = new Set<string>(); for (const d of SLOTS[g] ?? []) { for (const q of Object.values(d.list)) q.bones.forEach((b) => s!.add(b)); d.none.bones.forEach((b) => s!.add(b)); } for (const q of fitted(g, p)) q.bones.forEach((b) => s!.delete(b)); s.add("mkshell"); s.add("gln2"); if (g === "python" || g === "m10") { s.add("mag"); s.add("shots"); } /* 장전기는 꽂는 동안에만 보인다 (view.ts) */ gone.set(k, s); return s;
 }
 export interface Fit { sight?: [number, number, number]; eye?: number; glass?: [number, number, number]; round: boolean; ring: boolean; long: number; lamp?: [number, number, number]; laser?: [number, number, number]; ir: boolean; quiet: boolean; grip: string; scope?: Scope; /** 기본이 아닌 탄창 */ box: string }
 const fits = new Map<string, Fit>();

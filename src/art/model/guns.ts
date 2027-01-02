@@ -3,6 +3,7 @@
 import { FONT, engrave, G, M, mat, tool, type Build } from "./gunkit";
 import { on, type Paint } from "./kit";
 import type { ModelDef, RGBA } from "./types";
+import { GL_BONES, KEY_BONES, m320, masterkey } from "./under";
 export { POINTS, type Points } from "./points";
 
 const dimW: RGBA = [176, 178, 180, 254], whiteInk: RGBA = [226, 228, 230, 254], redInk: RGBA = [190, 44, 38, 254];
@@ -18,7 +19,7 @@ export function drum(b: Build): void {
   tube("drum", "z", X, Y, 5.5, -15, -8.4, p, 8); tube("drum", "z", X, Y, 4.6, -15.5, -8, mat(G.poly, { v: 0.5, g: 0.16, w: 0.12 }, (t) => (Math.abs(t.nz) > 0.5 && Math.hypot(t.x, t.y - Y) % 1.5 < 0.25 ? -0.25 : 0)), 8); ring("drum", "z", X, Y, 5.35, 5.75, -12.4, -11, p); tube("drum", "z", X, Y, 1.5, -15.8, -7.7, M.aluDark); for (let i = 0; i < 6; i++) { const q = (i * Math.PI) / 3 + 0.5; tube("drum", "z", X + Math.cos(q) * 4.9, Y + Math.sin(q) * 4.9, 0.3, -15.2, -8.2, M.steel); }
   const k = (i: number): number => -0.9 + i * 0.36; for (let i = 0; i < 6; i++) tube("drum", "z", X + Math.sin(k(i)) * -3.3, Y + Math.cos(k(i)) * 3.3 - 6.2, 0.5, -8.06, -7.94, M.brass); add("drum", [-2.6, Y - 3.9, -8.02], [2.6, Y - 2.3, -7.9], mat(G.rubber, { v: 0.3, g: 0.8, w: 0 })); add("drum", [-1.9, -4.4, -14.9], [1.9, -2.4, -8.1], p); add("drum", [-2, Y + 0.6, -7.98], [2, Y + 1.5, -7.86], mat(G.poly, { v: 0.5, g: 0.14 }, (t, q) => { void q; const c = { s: "D-60" }, kk = 0.2, u = (t.x + 1.5) / kk, v = (Y + 1.5 - t.y) / kk; if (t.nz < 0.5 || u < 0 || v < 0 || v >= 5) return 0; const g = FONT[c.s[Math.floor(u / 4)]]; return g && u % 4 < 3 && (+g[Math.floor(v)] >> (2 - Math.floor(u % 4))) & 1 ? dimW : 0; }));
 }
-const m4a1 = tool("m4a1", [{ name: "mag", pivot: [0, 0, -11.4] }, { name: "bolt", pivot: [0, 6.2, -7] }, { name: "charge", pivot: [0, 8, 6] }, { name: "trigger", pivot: [0, 0.6, -5] }, { name: "catch", pivot: [-1.3, 4, -7.4] }, { name: "sel", pivot: [0, 3.1, 0.6] }, { name: "t2", pivot: [0, 0, 0] }, { name: "exps", pivot: [0, 0, 0] }, { name: "irUp", pivot: [0, 0, 0] }, { name: "irDn", pivot: [0, 0, 0] }, { name: "light", pivot: [0, 0, 0] }, { name: "peq", pivot: [0, 0, 0] }, { name: "vfg", pivot: [0, 0, 0] }, { name: "afg", pivot: [0, 0, 0] }, { name: "supp", pivot: [0, 0, 0] }, ...["exps2", "g33m", "g33", "acog", "razor", "dial", "stk", "ctr"].map((name) => ({ name, pivot: [0, 0, 0] as [number, number, number] })), ...["drum", "r1", "r2"].map((name) => ({ name, pivot: [0, 0, -11.4] as [number, number, number] }))], (b) => {
+const m4a1 = tool("m4a1", [{ name: "mag", pivot: [0, 0, -11.4] }, { name: "bolt", pivot: [0, 6.2, -7] }, { name: "charge", pivot: [0, 8, 6] }, { name: "trigger", pivot: [0, 0.6, -5] }, { name: "catch", pivot: [-1.3, 4, -7.4] }, { name: "sel", pivot: [0, 3.1, 0.6] }, { name: "t2", pivot: [0, 0, 0] }, { name: "exps", pivot: [0, 0, 0] }, { name: "irUp", pivot: [0, 0, 0] }, { name: "irDn", pivot: [0, 0, 0] }, { name: "light", pivot: [0, 0, 0] }, { name: "peq", pivot: [0, 0, 0] }, { name: "vfg", pivot: [0, 0, 0] }, { name: "afg", pivot: [0, 0, 0] }, { name: "supp", pivot: [0, 0, 0] }, ...["exps2", "g33m", "g33", "acog", "razor", "dial", "stk", "ctr"].map((name) => ({ name, pivot: [0, 0, 0] as [number, number, number] })), ...KEY_BONES, ...GL_BONES, ...["drum", "r1", "r2"].map((name) => ({ name, pivot: [0, 0, -11.4] as [number, number, number] }))], (b) => {
   const { add, tube, ring, strip, rail } = b, B = 6.2, up = M.alu, lo = mat(G.alu, { v: 0.41, g: 0.32 });
   // ---- 아랫몸
   const marks = engrave([{ s: "COLT", side: -1, z: -13.7, y: 3.9, k: 0.24, c: dimW }, { s: "M4A1 CARBINE", side: -1, z: -13.9, y: 2.3, k: 0.115, c: dimW }, { s: "CAL 5.56MM", side: -1, z: -13.9, y: 1.4, k: 0.115, c: dimW }]);
@@ -61,7 +62,7 @@ const m4a1 = tool("m4a1", [{ name: "mag", pivot: [0, 0, -11.4] }, { name: "bolt"
   // 앞손잡이 둘: BCM 수직, 맥풀 AFG2
   strip("vfg", [[3.4, -27.4], [0.6, -27.6], [-2.4, -27.9], [-4.9, -28.2]], [3.2, 2.9, 2.8, 3], [1.15, 1.25, 1.2, 1.25], M.grip); add("vfg", [-1.3, 3, -29.6], [1.3, 3.9, -25.2], M.poly); add("vfg", [-1.25, -5.4, -29.7], [1.25, -4.7, -26.6], M.poly);
   strip("afg", [[3.5, -20.5], [1.6, -23.5], [0.7, -27.5], [1.6, -31.4]], [1.7, 2.1, 2.1, 1.4], [1.1, 1.2, 1.2, 1.05], M.grip); add("afg", [-1.2, 2.8, -31.6], [1.2, 3.8, -20.4], M.poly);
-  far(b, 8.92);
+  far(b, 8.92); masterkey(b); m320(b);
   // Magpul D-60: 짧은 목 밑에 가로로 누운 둥근 통. 뒤의 창으로 남은 탄이 보인다
   drum(b);
   b.can(B, -50.6, 16.6, 1.92, "SOCOM556-RC2", "supp");

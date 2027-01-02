@@ -7,7 +7,7 @@ import { launch, reachable, stepDrone } from "./drone";
 import { clamp, damp, dist2, dist3, fwd, near, v3, wrap, yawTo, type V3 } from "./math";
 import { CELL_U, type Door } from "./space";
 import { hearSuspect } from "./suspects";
-import { DT, type Actor, type World } from "./world";
+import { DT, type Actor, type GunState, type World } from "./world";
 
 // ---- 방패
 /** 방패의 크기 (미터). 그림의 크기(art/model/entry.ts)와 같다. */
@@ -43,13 +43,16 @@ export function lockAt(d: Door, side = 0, off = 0, k = 0.72): V3 { const x = d.d
 /** 자물쇠를 다루려고 서는 자리. */
 export function workAt(d: Door, side: number, how: Force): V3 { const p = lockAt(d, side, how === "slug" ? 0.8 : 0.62); return v3(p.x, d.def.y, p.z); }
 const mid = (d: Door) => v3(d.def.x, d.def.y + 1, d.def.z);
+/** 총열 밑의 산탄총 (있으면). */
+export const mkOf = (a: Actor): GunState | null => { const u = a.guns[0]?.under; return u?.id === "masterkey" ? u : null; };
 /** 문을 연다. 된 일이 있으면 참. */
 export function force(w: World, d: Door, by: Actor, how: Exclude<Force, "charge">): boolean {
+  const mk = how === "slug" && !(by.gear === "slugs" && by.gearN > 0) ? mkOf(by) : null; if (mk && mk.load > 0) { mk.load--; mk.chamber = mk.load > 0; } else if (mk) return false;
   if (w.link) { w.link("force", [d.i, how]); return how !== "pick" || d.locked; }
   const p = mid(d), side = w.sp.side(d, by.x, by.z), L = lockAt(d); if (d.broken) return false;
   if (how === "pick") { d.tried = true; if (!d.locked) return false; d.locked = false; w.ev.push({ t: "door", door: d.i, how: "picked", p: L }); w.noise(L, 1.5, by); return true; }
   if (how === "slug") {
-    if (by.gearN <= 0) return false; by.gearN--; by.lastShot = w.t; w.ev.push({ t: "door", door: d.i, how: "slug", p: L, id: by.id }); w.noise(p, 34, by);
+    if (!mk) { if (by.gearN <= 0) return false; by.gearN--; } by.lastShot = w.t; w.ev.push({ t: "door", door: d.i, how: "slug", p: L, id: by.id }); w.noise(p, 34, by);
     if (d.def.model !== "door_steel") { const c = w.sp.cell(d, d.w - 0.1, 1.02), gone = c >= 0 && d.cells[c] > 0 ? [c] : []; for (const g of gone) d.cells[g] = 0; d.holed = d.holed || !!gone.length; w.ev.push({ t: "hole", door: d.i, u: d.w - 0.1, v: 1.02, r: 0.009, gone }); } d.lock = 0; w.burst(d, side, p, by); return true;
   }
   // 지렛대: 소리가 작고, 문은 밀려 열린다. 뒤에 선 사람이 휘청이지 않는다
