@@ -9,7 +9,7 @@ import type { World } from "./world";
 export type Mode = "normal" | "crush";
 export const MODES: Record<Mode, { name: string; note: string }> = {
   normal: { name: "일반", note: "시민과 함정이 있다. 누구인지 보고 쏜다" },
-  crush: { name: "진압", note: "적이 훨씬 많고 항복하지 않는다. 함정은 없다. 경고도 체포도 필요 없다" },
+  crush: { name: "진압", note: "적이 훨씬 많고 항복하지 않는다. 기관총을 든 자도 있다. 함정은 없다. 경고도 체포도 필요 없다" },
 };
 /** 적의 수, 중무장과 방탄판의 몫, 무른 정도(수가 많은 만큼 하나하나는 일반보다 조금 굼뜨다), 구할 사람. */
 const CAST: Record<string, { n: [number, number]; heavy: number; vest: number; ease: number; save?: { model: string; name: string } }> = {
@@ -31,6 +31,8 @@ export function castCrush(w: World, first: string[] = []): void {
     const ok = l.filter(far), own = left-- > 0 ? ok.filter((s) => first.includes(s.room)) : [], s = (own.length ? own : ok.length ? ok : l).reduce((a, b) => ((used.get(key(b)) ?? 0) < (used.get(key(a)) ?? 0) ? b : a)); l.splice(l.indexOf(s), 1); used.set(key(s), (used.get(key(s)) ?? 0) + 1);
     const a = w.enlist(s, k, C.vest); a.brain!.fake = a.brain!.fake && R.chance(0.5); if (D.id === "bank" && R.chance(0.3)) hood(a); if (D.rooms[w.roomOf(a)]?.fumes) { hood(a); if (R.chance(0.6)) a.guns[0] = { id: "knife", ammo: GUNS.knife.ammo[0], load: 1, chamber: true, mags: [] }; } if (!l.length) break;
   }
+  // 기관총을 든 적 하나. 첫 임무에는 없다
+  if (D.id !== "house") { const a = w.actors.find((q) => q.brain && q.guns[0]?.id === "wasr10" && !D.rooms[w.roomOf(q)]?.fumes); if (a) a.guns[0] = { id: "pkm", ammo: "54r", load: 100, chamber: true, mags: [100] }; }
   if (!C.save) return; const s = R.pick(D.civ.filter((q) => w.actors.every((a) => a.side === "cop" || dist3(a, q) > 0.9))), c = w.add({ side: "civ", model: C.save.model, name: C.save.name, x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) }); c.pose = "cower"; c.torch = false;
   // 같은 방의 권총을 든 적이 방패로 삼을 수 있다
   if (R.chance(T.hostage)) { const a = w.actors.filter((q) => q.brain && GUNS[q.guns[0]!.id].pistol && w.roomOf(q) === w.roomOf(c))[0]; if (a) { const b = a.brain!; b.taker = true; b.rover = false; b.nerve = R.range(0.3, 0.75); b.home = v3(a.x, a.y, a.z); } }

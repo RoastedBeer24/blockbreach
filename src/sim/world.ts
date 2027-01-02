@@ -26,6 +26,7 @@ import { castCrush, type Mode } from "./crush";
 import { hasKit, patient, stepMedic } from "./medic";
 import { makeSquad, relieve, stepOfficer, stepSquad, heard, struck, type Order, type Squad } from "./squad";
 import { carry, free as letGo } from "./hostage";
+import { burstFrag, warnFrag } from "./frag";
 import { caller, swat } from "./drone";
 import { shedCharges, onPlate, plateOf, stepBot, stepGuard, tuck, type Bot, type Charge, setWedge } from "./tools";
 import { hitRag, makeRag, middle, shoveRag, stepRag, type Rag } from "./ragdoll";
@@ -68,13 +69,13 @@ export type Ev = { only?: number; but?: number; /** 본부에서 다른 사람�
   | { t: "say"; id: number; text: string; loud: boolean; /** 녹음의 이름: 갈래.번호 */ c: string } | { t: "radio"; /** 본부의 무전 */ k: Call; i: number; /** 본부 안에서 나는 자리 */ p?: V3 }
   | { t: "door"; door: number; how: "open" | "close" | "kick" | "burst" | "locked" | "peek" | "wedge" | "ram" | "slug" | "pry" | "picked"; p: V3; id?: number }
   | { t: "plate"; id: number; p: V3; d: V3; through: boolean } | { t: "blast"; p: V3; side: number; ax: boolean; /** 붙어 있던 문 */ door: number; /** 열린 문에서 터졌다 */ ajar: boolean } | { t: "hum"; p: V3 } | { /** 증기에 불이 붙었다 */ t: "flare"; p: V3 }
-  | { t: "bola"; id: number; to: number; from: V3; p: V3; k: "hit" | "fail" | "miss" | "free" } | { t: "ladder"; k: "up" | "down" | "step"; p: V3; id?: number } | { t: "bang"; p: V3; /** 다발의 한 발: 얼마나 센가 */ part?: number } | { t: "swat"; p: V3 } | { t: "split"; p: V3; /** 연막이 피기 시작했다 */ s?: boolean } | { t: "sting"; p: V3 } | { t: "mist"; id: number; from: V3; d: V3; far: number } | { t: "powder"; p: V3 } | { t: "cough"; id: number; k: number } | { t: "mask"; id: number; on: boolean } | { t: "bounce"; p: V3; v: number } | { t: "throw"; id: number } | { t: "glass"; i: number; p: V3; d: V3; whole: boolean } | { t: "climb"; id: number; over: boolean; p: V3 } | { t: "land"; id: number; p: V3; v: number } | { t: "blow"; id: number; k: Blow; hit: "none" | "body" | "wall"; p: V3 } | { t: "drop"; /** 쓰러진 사람의 것 */ who?: number; gun: GunId; parts?: Parts; p: V3; yaw: number } | { t: "step"; id: number; p: V3; run: boolean; stuff: string } | { t: "hurt"; dir: number; dmg: number; armor: boolean }
+  | { t: "bola"; id: number; to: number; from: V3; p: V3; k: "hit" | "fail" | "miss" | "free" } | { t: "ladder"; k: "up" | "down" | "step"; p: V3; id?: number } | { t: "bang"; p: V3; /** 다발의 한 발: 얼마나 센가 */ part?: number } | { t: "swat"; p: V3 } | { t: "split"; p: V3; /** 연막이 피기 시작했다 */ s?: boolean } | { t: "sting"; p: V3 } | { /** 수류탄이 터졌다 */ t: "frag"; p: V3 } | { /** 적이 산탄총의 펌프나 쌍열을 철컥인다 */ t: "cock"; id: number; p: V3 } | { t: "mist"; id: number; from: V3; d: V3; far: number } | { t: "powder"; p: V3 } | { t: "cough"; id: number; k: number } | { t: "mask"; id: number; on: boolean } | { t: "bounce"; p: V3; v: number } | { t: "throw"; id: number } | { t: "glass"; i: number; p: V3; d: V3; whole: boolean } | { t: "climb"; id: number; over: boolean; p: V3 } | { t: "land"; id: number; p: V3; v: number } | { t: "blow"; id: number; k: Blow; hit: "none" | "body" | "wall"; p: V3 } | { t: "drop"; /** 쓰러진 사람의 것 */ who?: number; gun: GunId; parts?: Parts; p: V3; yaw: number } | { t: "step"; id: number; p: V3; run: boolean; stuff: string } | { t: "hurt"; dir: number; dmg: number; armor: boolean }
   | { t: "ping"; id: number; p: V3 } | { t: "nip"; id: number } | { t: "breath"; id: number; p: V3 } | { t: "alarm"; p: V3 } | { t: "up"; id: number }
   | { t: "zap"; id: number; by: number; k: "hit" | "tick" | "again" | "snap" | "fail" | "miss"; p: V3 }
   | { t: "harm"; /** 훈련장에서 남을 맞혔다 (drill.ts) */ to: number; h: Harm } | { t: "down"; id: number; by: number } | { t: "back"; id: number } | { t: "tidy" }
   | { t: "rope"; id: number; k: "hook" | "step" | "kick"; p: V3 }
   | { t: "ui"; k: "empty" | "reload" | "swap" | "note" | "mode" | "cuff" | "clear" | "fail" | "order" | "power" | "bandage" | "rack" | "flush" | "clue" | "fan"; text?: string; id?: number; p?: V3 } | { t: "target"; i: number; p: V3; score: number; /** 함께하는 다른 사람이 맞혔다 */ far?: boolean });
-export interface Bang { x: number; y: number; z: number; vx: number; vy: number; vz: number; fuse: number; by: number; spin: number; /** can은 갈라진 최루탄 조각 */ kind: ThrowId | "can"; puff?: number; /** 40mm 한 발: 조각 셋 몫의 가스 */ big?: boolean; /** 연막을 뿜는 통 */ smoke?: boolean; /** 다발 섬광탄에 남은 발 */ more?: number }
+export interface Bang { x: number; y: number; z: number; vx: number; vy: number; vz: number; fuse: number; by: number; spin: number; /** 발밑에 온 것을 적이 보았다 */ told?: boolean; /** can은 갈라진 최루탄 조각 */ kind: ThrowId | "can"; puff?: number; /** 40mm 한 발: 조각 셋 몫의 가스 */ big?: boolean; /** 연막을 뿜는 통 */ smoke?: boolean; /** 다발 섬광탄에 남은 발 */ more?: number }
 export interface Stats { shots: number; hits: number; kills: number; bad: number; arrests: number; downs: number; civSafe: number; civHurt: number; /** 구급 키트로 살린 사람 */ saved: number; civDead: number; mates: number; time: number; bangs: number; friendly: number; freed: number; /** 동료와 민간인을 맞힌 기록 */ log: Slip[]; /** 이 사람들의 명령은 팀원이 듣지 않는다 */ revolt: number[] }
 
 const gun = (id: GunId, ammo: AmmoId, many?: number, parts?: Parts): GunState => { const T = tuned(id, parts), mags = many ?? T.mags; return { id, ammo, load: T.mag, chamber: true, mags: GUNS[id].single ? [GUNS[id].mag * mags - (parts && like(id) === "r870" && !GUNS[id].twin && !parts.shells ? 6 : 0)] : Array(mags).fill(T.mag), ...(GUNS[id].twin ? { twin: { ammo: GUNS[id].ammo.find((q) => q !== ammo)!, load: T.mag, spare: T.mag } } : {}), ...(like(id) === "r870" && GUNS[id].single && !GUNS[id].twin ? { side: parts && !parts.shells ? 0 : 6 } : {}), ...(parts ? { parts } : {}), ...(id === "gl06" ? { mags: Array(SHELLS40[ammo]! - 1).fill(1), alt: { ammo: ammo === "40cs" ? "40sp" : "40cs", n: SHELLS40[ammo === "40cs" ? "40sp" : "40cs"]! } as GunState["alt"] } : {}) }; };
@@ -103,7 +104,7 @@ export class World {
   readonly map: Built; readonly sp: Space; readonly nav: Nav; readonly rng: Rng;
   t = 0; actors: Actor[] = []; me: Actor; ev: Ev[] = []; bangs: Bang[] = []; power = true; squad: Squad; stats: Stats = { shots: 0, hits: 0, kills: 0, bad: 0, arrests: 0, downs: 0, civSafe: 0, civHurt: 0, saved: 0, civDead: 0, mates: 0, time: 0, bangs: 0, friendly: 0, freed: 0, log: [], revolt: [] }; slipT = new Map<string, number>();
   /** 사다리를 세울 수 있는 자리와, 지금 세워진 자리들 (ladder.ts) */ readonly perches: Perch[]; ladders: number[] = [];
-  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; /** 남은 투척물과 지금 고른 것 */ left: Record<ThrowId, number> = { bang: 0, multi: 0, smoke: 0, cs: 0, sting: 0, glow: 0 }; /** 바닥에 놓인 야광봉 */ glows: { x: number; y: number; z: number; a: number }[] = []; pick: ThrowId = "bang"; get bangsLeft(): number { return this.left.bang; } /** 붙여 둔 폭약과 나가 있는 로봇 */ charges: Charge[] = []; bot: Bot | null = null; /** 로봇에게 하는 조종 */ stick: { turn: number; go: number; /** 드론: 옆과 위아래, 화면을 보고 있는가 */ side?: number; up?: number; on?: boolean } = { turn: 0, go: 0 }; /** 두 손으로 다른 일을 하는 중 */ hands = false; gas = new Gas(); /** 모텔 총기 거래 */ deal: Deal | null = null; /** 옥상의 레펠 고리와 줄에 매달린 조 */ anchors: Anchor[] = []; drops: Drop[] = []; /** 이미 뒤져 본 가구 */ searched = new Set<number>(); kits = 2; /** 어깨에 멘 사람 */ haul: Haul | null = null; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { const g = this.gunOf(this.me); return !!g && g.id !== "spray" && !g.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pullD: Door | null = null; private pullT = -9; private pathT = -1; god = false;
+  phase: "play" | "clear" | "fail" = "play"; private warnT = -9; /** 남은 투척물과 지금 고른 것 */ left: Record<ThrowId, number> = { bang: 0, multi: 0, smoke: 0, cs: 0, sting: 0, frag: 0, glow: 0 }; /** 바닥에 놓인 야광봉 */ glows: { x: number; y: number; z: number; a: number }[] = []; pick: ThrowId = "bang"; get bangsLeft(): number { return this.left.bang; } /** 붙여 둔 폭약과 나가 있는 로봇 */ charges: Charge[] = []; bot: Bot | null = null; /** 로봇에게 하는 조종 */ stick: { turn: number; go: number; /** 드론: 옆과 위아래, 화면을 보고 있는가 */ side?: number; up?: number; on?: boolean } = { turn: 0, go: 0 }; /** 두 손으로 다른 일을 하는 중 */ hands = false; gas = new Gas(); /** 모텔 총기 거래 */ deal: Deal | null = null; /** 옥상의 레펠 고리와 줄에 매달린 조 */ anchors: Anchor[] = []; drops: Drop[] = []; /** 이미 뒤져 본 가구 */ searched = new Set<number>(); kits = 2; /** 어깨에 멘 사람 */ haul: Haul | null = null; /** 마실 것을 들고 있다 (쓰레기통을 쓸 수 있다) */ carrying = false; /** 든 총의 조정간. 모든 총은 단발로 시작하고, 총마다 따로 기억한다. */ get semi(): boolean { const g = this.gunOf(this.me); return !!g && g.id !== "spray" && !g.full; } set semi(v: boolean) { const g = this.gunOf(this.me); if (g && GUNS[g.id].auto) g.full = !v; } mission: boolean; trail: V3[] = []; speedK: number; private prevFire = false; private prevJump = false; failT = 0; failWhy = ""; private shoutT = -9; private pullD: Door | null = null; private pullT = -9; private pathT = -1; god = false;
   targets: { x: number; y: number; z: number; /** 보는 쪽 (소품처럼 90도씩) */ turn: number; up: number; hit: number }[] = [];
   /** 훈련장: 나를 마지막으로 맞힌 사람, 내려가 있었는가, 누군가 쓰고 있는가 (drill.ts) */ foe = -1; trained = false; used = false; private aim = false;
   /** 진압 모드인가. */ get crush(): boolean { return this.mode === "crush"; }
@@ -169,7 +170,7 @@ export class World {
     const R = this.rng, a = this.add({ side: "sus", model: k, name: "용의자", x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) });
     const big = k === "sus_heavy" || k === "sus_tank", rover = !big && R.chance(0.5), lot = (x: GunId, p: number, y: GunId, q: number, z: GunId): GunId => { const u = R.next(); return u < p ? x : u < q ? y : z; };
     const g: GunId = k === "sus_tank" ? (R.chance(0.55) ? "mp5a5" : "m4a1") : k === "sus_dealer" ? (R.chance(0.35) ? "r870" : "usp45") : k === "sus_track" ? lot("uzi", 0.45, "m10", 0.72, "usp45") : k === "sus_heavy" ? "wasr10" : k === "sus_red" ? lot("m500", 0.42, "sawn", 0.72, "knife") : k.startsWith("sus_jacket") ? (R.chance(0.7) ? "m10" : "glock17") : "glock17";
-    a.guns = [gun(g, GUNS[g].ammo[0]), null, null]; a.vest = big && R.chance(vest) ? "soft" : "none"; a.torch = false;
+    a.guns = [gun(g, GUNS[g].ammo[0], ["wasr10", "m500", "uzi", "m10"].includes(g) ? 2 : g === "sawn" ? 4 : undefined), null, null]; a.vest = big && R.chance(vest) ? "soft" : "none"; a.torch = false;
     a.brain = { mode: "calm", nerve: big ? R.range(0.55, 0.95) : R.range(0.1, 0.8), t: R.range(1, 6), think: R.next() * 0.1, notice: 0, react: 0, err: 0.09, burst: 0, press: 0, home: v3(s.x, s.y, s.z), last: null, lastT: -99, target: -1, seen: false, fake: R.chance(0.14), fakeT: 0, cops: 0, moved: 0, shotAt: -9, goal: null, rover, post: false, spray: 0, wait: 0, taker: false, grip: 0, trust: 0, talkAt: 0, warned: false, peek: false, since: 0, jolt: 0, hurtT: 0 };
     return a;
   }
@@ -328,13 +329,13 @@ export class World {
     if (!this.link && first && !G.soft && (this.bot?.air || this.seats.some((s) => s.bot?.air))) swat(this, o, first);
     if (g.ammo === "buck") for (const q of this.sp.doors) if (!this.blast.has(q.i) && dist2(o, q.def) < 5) { const l = Math.hypot(dir.x, dir.y, dir.z), h = this.sp.onLeaf(q, o, v3(dir.x / l, dir.y / l, dir.z / l), 5); if (h && this.sp.clear(o, v3(h.x - (dir.x / l) * 0.06, h.y - (dir.y / l) * 0.06, h.z - (dir.z / l) * 0.06))) this.hitDoor(q, h, "buck", a); } // 구멍으로 빠지는 산탄도 가장자리를 뜯는다
     if (this.fumes && !this.link && sparks(g.id)) { if (fumy(this, o)) ignite(this, o, a); else { const q = ends.find((n) => fumy(this, n.p)); if (q) ignite(this, q.p, a); } } // 총구의 불꽃이나 튀는 불똥이 증기에 붙는다
-    this.blast.clear(); for (const b of this.actors) if (b.jolt) this.react(b, a, first ?? o, dir, g.ammo === "buck");
+    this.faces.clear(); this.blast.clear(); for (const b of this.actors) if (b.jolt) this.react(b, a, first ?? o, dir, g.ammo === "buck");
     if (landed && a.man) this.stats.hits++; if (g.ammo === "taser" && !landed && first) zapFail(this, a, null, first);
     this.ev.push({ t: "shot", id: a.id, gun: g.id, quiet: !!G.near, from: o, to: first ?? o, ends });
     this.noise(o, G.near ? G.near * (g.ammo === "300sub" ? 0.5 : 1) : G.loud > 0.3 ? 30 + G.loud * 8 : 5, a);
     if (G.clip && g.load <= 0) { g.chamber = false; this.ev.push({ t: "ping", id: a.id, p: o }); if (!this.link && a.side === "cop") pinged(this, a); } // 빈 클립이 핑 하고 튀어 나온다
     // 가까이 스친 총알은 겁을 준다
-    if (a.side === "cop") for (const b of this.actors) if (b.brain && this.able(b) && first && dist3(b, first) < 2.2) b.brain.press += 0.05;
+    if (a.side === "cop") for (const b of this.actors) if (b.brain && this.able(b) && first && dist3(b, first) < 2.2) { b.brain.press += 0.05; if (G.auto) b.brain.pin = Math.min(this.t + 1.5, Math.max(b.brain.pin ?? 0, this.t) + (G.belt ? 0.2 : 0.06)); } // 이어지는 총알은 머리를 들지 못하게 한다
   }
   /** 최루액: 앞 3미터의 얼굴에 뿌린다. */
   private mist(a: Actor, dir: V3, o: V3): void {
@@ -346,7 +347,7 @@ export class World {
     const l = Math.hypot(dir.x, dir.y, dir.z), d = v3(dir.x / l, dir.y / l, dir.z / l); this.ev.push({ t: "shot", id: a.id, gun: g.id, quiet: false, from: o, to: o, ends: [] }); this.noise(o, 24, a); if (this.link) return;
     this.bangs.push({ x: o.x + d.x * 0.25, y: o.y + d.y * 0.25 - 0.04, z: o.z + d.z * 0.25, vx: d.x * 42, vy: d.y * 42 + 0.4, vz: d.z * 42, fuse: BURN, by: a.id, spin: 0, kind: "can", puff: this.t + 0.7, big: true });
   }
-  private mistT = -9; private gasN = 0; private blast = new Set<number>();
+  private mistT = -9; private gasN = 0; private blast = new Set<number>(); /** 이번 한 발의 산탄에 이미 얼굴을 맞은 사람 */ private faces = new Set<number>();
   /** 맞은 몸의 반응: 힘과 부위에 따라 밀리고, 움켜쥐고, 주저앉고, 총을 놓친다. */
   private react(b: Actor, a: Actor, p: V3, d: V3, buck: boolean): void {
     const F = b.jolt, D = b.bite, z = b.painZone; b.jolt = b.bite = 0; if (b.rag) { shoveRag(b.rag, p, d, Math.min(6.5, 1.3 + F / 32)); return; } if (b.hp <= 0) return;
@@ -380,6 +381,7 @@ export class World {
         p = v3(from.x + d.x * T, from.y + d.y * T, from.z + d.z * T);
         // 팔을 지난 총알은 힘을 조금 잃고 몸통으로 들어간다
         const in2 = zone === "arm" && A.pen > 5 && !(who as Actor).rag ? this.hitBody(who, from, d, lim, true, true) : null, deep = in2 && (in2.zone === "chest" || in2.zone === "belly") && in2.t > T ? in2 : null;
+        if (A.pellets > 1 && a.side === "sus") k *= clamp(1 - (dist3(o, p) - 5) * 0.055, 0.5, 1); // 적의 산탄은 5미터부터 힘이 준다
         this.wound(who, a, ammo, zone, front, k * (deep ? 0.45 : 1), p, d); if (deep && (who as Actor).hp > 0) this.wound(who, a, ammo, deep.zone, deep.front, k * 0.8, v3(from.x + d.x * deep.t, from.y + d.y * deep.t, from.z + d.z * deep.t), d); hit = true; skip.add(who.id);
         pow -= 14; k *= 0.55; if (pow <= 0 || ammo === "taser") return { p, hit };
         from = p; left -= T; continue;
@@ -497,7 +499,7 @@ export class World {
     const bag = thumps(ammo), near = dist3(this.eye(a), p) < (ammo === "40sp" ? 3 : 6);
     if (ammo === "pava") { this.powder(p); if (!b.masked) b.gas = Math.min(1.4, b.gas + (zone === "head" || zone === "chest" ? 0.24 : 0.14)); if (b.side !== "cop") this.stun(b, b.gas > 0.45 ? 1.5 : 0.35); if (b.brain) b.brain.press += 0.1; }
     if (bag && b.side !== "cop") { const pad = plated(b.vest) && (zone === "chest" || zone === "belly"); this.stun(b, (zone === "head" ? 6 : zone === "chest" || zone === "belly" ? 3.6 : 2.4) * (pad ? 0.45 : b.vest === "soft" ? 0.7 : 1) * (ammo === "40sp" ? 1.2 : 1)); if (b.brain) b.brain.press += pad ? 0.2 : 0.42; if (zone === "arm" && this.gunOf(b) && this.rng.chance(0.55)) this.disarm(b); }
-    const blunt = ammo === "butt" || ammo === "mag" || ammo === "pava" || (bag && !(near && zone === "head")); let dmg = A.dmg * k * (bag && near ? 1.7 : 1) * (blunt || bag ? (zone === "head" ? (bag ? 2.4 : 1.5) : zone === "arm" || zone === "leg" ? 0.6 : 1) : ZONE[zone]), armor = blunt;
+    const blunt = ammo === "butt" || ammo === "mag" || ammo === "pava" || (bag && !(near && zone === "head")); let dmg = A.dmg * k * (bag && near ? 1.7 : 1) * (blunt || bag ? (zone === "head" ? (bag ? 2.4 : 1.5) : zone === "arm" || zone === "leg" ? 0.6 : 1) : zone === "head" && A.pellets > 1 && a.side === "sus" ? (this.faces.has(b.id) ? 1 : 2.2) : ZONE[zone]), armor = blunt; if (zone === "head" && A.pellets > 1) this.faces.add(b.id); /* 적의 산탄은 얼굴에 튄 한 알만 크게 센다. 아니면 첫 발에 죽는 일이 너무 잦다 */
     if ((zone === "chest" || zone === "belly") && b.vest !== "none") {
       if (b.vest === "plate" && zone === "chest" && front && b.plate > 0) { armor = true; dmg *= 0.1; b.plate -= A.rifle ? 26 : 9 / Math.sqrt(A.pellets); }
       else if (b.vest === "light") { if (zone === "chest" && b.plate > 0) { b.plate -= A.rifle ? 34 : 10 / Math.sqrt(A.pellets); if (CORE.has(ammo)) dmg *= 0.82; else { armor = true; dmg *= 0.13; } } }
@@ -521,6 +523,8 @@ export class World {
     if (a.side === "cop" && !b.wronged && (helpless || (b.side === "sus" && !hostile && !this.crush && b.hp <= 0))) { b.wronged = true; this.stats.bad++; this.ev.push({ t: "ui", k: "note", text: helpless ? A.pen ? "저항하지 못하는 용의자를 쏘았다" : "저항하지 못하는 용의자를 쳤다" : "경고 없이 공격했다" }); }
     if (b.hp <= 0) this.drop(b, zone, d);
   }
+  /** 파편에 찢긴다 (frag.ts). */
+  shred(b: Actor, k: number, by: Actor | undefined, u: V3, dir: number): void { if (b.hp <= 0 || k <= 0 || (this.god && b.man)) return; if (by?.side === "cop") { b.shotT = this.t; if (b.pose === "cuffed" && !b.wronged) { b.wronged = true; this.stats.bad++; } } b.hp -= k; b.hit = 1; b.leak = Math.min(1, b.leak + k / 90); if (b.side === "cop" && k > 14) b.bleed = Math.min(3, b.bleed + 0.8); this.ev.push({ t: "body", id: b.id, p: this.chest(b), d: u, armor: false, zone: "chest", front: true, dmg: k }); if (b.man) this.ev.push({ t: "hurt", dir, dmg: k, armor: false, only: b.id }); if (b.hp <= 0) this.drop(b, "belly", u); else if (this.t - b.talkT > 1) this.cry(b, false); }
   /** 불에 덴다. 방어구는 막아 주지 못한다. */
   scorch(b: Actor, k: number): void { if (b.hp <= 0 || this.god && b === this.me) return; b.hp -= k; b.hit = 1; if (this.t - b.talkT > 2.5) this.cry(b, false); if (b.hp <= 0) { this.drop(b, "belly", v3(0, 0, 1)); } }
   private drop(b: Actor, zone: Zone, d: V3): void {
@@ -538,7 +542,7 @@ export class World {
   toss(a: Actor, dir: V3, speed = 9, kind: ThrowId = "bang"): void {
     if (this.link) { this.link("toss", [dir, speed, kind]); return; } const e = this.eye(a), s = fwd(a.yaw); this.stats.bangs += a.man && kind !== "glow" ? 1 : 0;
     const r = { x: Math.cos(a.yaw) * 0.16, z: -Math.sin(a.yaw) * 0.16 }, st = v3(e.x + r.x + s.x * 0.1, e.y - 0.08, e.z + r.z + s.z * 0.1);
-    this.bangs.push({ ...st, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, fuse: kind === "glow" ? 2.4 : kind === "sting" ? 2 : 1.55, by: a.id, spin: 0, kind });
+    this.bangs.push({ ...st, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, fuse: kind === "glow" ? 2.4 : kind === "sting" ? 2 : kind === "frag" ? 4 : 1.55, by: a.id, spin: 0, kind });
     this.ev.push({ t: "throw", id: a.id });
   }
   private stepBangs(): void {
@@ -558,7 +562,9 @@ export class World {
       }
       if (b.kind === "can" && this.t >= (b.puff ?? 0)) { b.puff = this.t + (b.big ? 0.34 : 0.75); this.gas.emit(this, b, clamp(b.fuse / 4, 0.4, 1)); }
       if (b.kind === "smoke" && b.smoke && this.t >= (b.puff ?? 0)) { b.puff = this.t + 0.42; this.gas.emit(this, b, clamp(b.fuse / 3, 0.5, 1.25), 30, true); }
+      if (b.kind === "frag" && !b.told && b.fuse < 2.9 && Math.hypot(b.vx, b.vz) < 2.5) { b.told = true; warnFrag(this, b); }
       if (b.fuse > 0) continue;
+      if (b.kind === "frag") { this.bangs.splice(i, 1); burstFrag(this, b); continue; }
       if (b.kind === "can" || b.smoke) { this.bangs.splice(i, 1); continue; }
       if (b.kind === "smoke") { b.smoke = true; b.fuse = SMOKE; b.puff = this.t; this.ev.push({ t: "split", p: v3(b.x, b.y, b.z), s: true }); this.noise(b, 9, null); continue; }
       if (b.kind === "cs") { this.bangs.splice(i, 1); this.ev.push({ t: "split", p: v3(b.x, b.y, b.z) }); this.noise(b, 12, null); const o = this.rng.range(0, 6.28); for (let k = 0; k < 3; k++) { const q = o + k * 2.094; this.bangs.push({ x: b.x, y: b.y + 0.05, z: b.z, vx: Math.cos(q) * 3.4, vy: 1.6, vz: Math.sin(q) * 3.4, fuse: BURN, by: b.by, spin: b.spin, kind: "can", puff: this.t + 0.15 + k * 0.2 }); } continue; }
@@ -667,7 +673,7 @@ export class World {
     const g = this.gunOf(a), q = g?.twin; if (!g || !q || a.swap > 0 || a.swing >= 0) return false; a.reload = 0; g.twin = { ammo: g.ammo, load: g.load, spare: g.mags[0] }; g.ammo = q.ammo; g.load = q.load; g.mags = [q.spare]; g.chamber = g.load > 0; a.cool = Math.max(a.cool, 0.55); a.lastRack = this.t; if (a === this.me) this.ev.push({ t: "ui", k: "rack" }); return true;
   }
   /** 닫힌 노리쇠로 쏘는 총은 탄창을 갈아도 약실의 한 발이 남는다. */
-  private plus(g: GunState): boolean { return !GUNS[g.id].single && !GUNS[g.id].clip && !GUNS[g.id].open && g.id !== "gl06" && g.id !== "taser7" && g.id !== "spray" && g.id !== "vks" && g.id !== "m10" && g.id !== "python" && g.id !== "knife" && g.id !== "strongarm"; }
+  private plus(g: GunState): boolean { return !GUNS[g.id].single && !GUNS[g.id].clip && !GUNS[g.id].open && g.id !== "gl06" && g.id !== "taser7" && g.id !== "spray" && g.id !== "vks" && g.id !== "sawn" && g.id !== "m10" && g.id !== "python" && g.id !== "knife" && g.id !== "strongarm"; }
   private stepGun(a: Actor): void {
     this.stepBlow(a);
     a.cool = Math.max(0, a.cool - DT); a.swap = Math.max(0, a.swap - DT);

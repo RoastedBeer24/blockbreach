@@ -1,12 +1,13 @@
 // 총마다 쥐는 자리와 장전의 차례. 손목의 자리는 대강 적고, 손바닥과 손가락은 grasp.ts가 면에 맞춘다.
 import * as THREE from "three";
 import baked from "./grasps.json";
+import { HINGE } from "../art/model/heavy";
 import { CURL, type Hold } from "./hands";
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** 왼손이 거치는 자리. cam은 카메라의 좌표, 나머지는 총의 좌표. */
 export type Spot = Hold & { cam?: boolean };
 /** 재장전: [때(0..1), 자리 이름]. mag는 탄창이 손에 붙어 있는 동안. */
-export interface Reload { left: [number, string][]; gun: [number, number, number, number, number, number, number][]; out: number; in: number; bumps: [number, number][]; /** 오른손이 손잡이를 떠나는 장전 (개런드의 작동쇠) */ right?: [number, string][]; /** 걸린 노리쇠가 닫히는 때 */ rel?: number }
+export interface Reload { left: [number, string][]; gun: [number, number, number, number, number, number, number][]; out: number; in: number; bumps: [number, number][]; /** 오른손이 손잡이를 떠나는 장전 (개런드의 작동쇠) */ right?: [number, string][]; /** 걸린 노리쇠가 닫히는 때 */ rel?: number; /** 장전 손잡이: 당기기 시작, 다 당김, 놓음, 닫힘 */ rack?: [number, number, number, number]; /** 벨트 덮개: 열기 시작, 다 열림, 닫기 시작, 닫힘 */ lid?: [number, number, number, number] }
 export interface Rig { right: Hold; left: Spot; spots: Record<string, Spot>; hip: number[]; ads: number; wet?: Reload; dry?: Reload; kick: { z: number; up: number; roll: number; x: number }; elbowL: number[]; elbowR: number[]; /** 조정간: 축 [y, z]와 안전, 단발, 연발의 각 */ sel?: { at: [number, number]; /** 안전, 단발, 연발, 3점사 */ to: [number, number, number, number?] } }
 const POUCH: Spot = { cam: true, at: [-15, -40, -10], f: [0.3, -0.2, -0.9], p: [0.6, 0.7, 0], c: CURL.mag };
 /** 집은 것이 엄지와 검지 끝에 오는 손목의 자리. at은 집은 것의 가운데. */
@@ -17,7 +18,7 @@ const PISTOL_R: Hold = { at: [2.7, -3.9, 6.4], f: [-0.17, 0.08, -0.98], p: [-0.9
 export const GRIPS: Record<string, Spot> = { vfg: { at: [-2.9, -0.6, -21.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } }, afg: { at: [-4.6, -1.6, -19.6], f: [0.52, 0.16, -0.84], p: [0.5, 0.84, 0.2], c: { ...CURL.clamp, index: [2, 52, 40, 24] } }, fold: { at: [-2.9, -4.4, -8.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } } };
 GRIPS.stub = { ...GRIPS.vfg, at: [-3, -1.6, -15] };
 /** 탄창의 크기가 다르면 쥐는 자리도 옮긴다 (cm). */
-export const BOXES: Record<string, [number, number, number]> = { d60: [-4.4, -3, 1], m20: [0, 7.2, -1.5], l33: [0, -6.4, 2.3], t20: [0, 5, 0], w8: [0, -1.2, 0.4] };
+export const BOXES: Record<string, [number, number, number]> = { d60: [-4.4, -3, 1], m20: [0, 7.2, -1.5], l33: [0, -6.4, 2.3], t20: [0, 5, 0], w8: [0, -1.2, 0.4], b200: [-0.8, -2, 0], m13: [0, 12.6, 1.8], m20d: [-4.4, 0.6, 1] };
 export const low = (s: Hold, y: number, z = 0): Spot => ({ ...s, at: [s.at[0], s.at[1] + y, s.at[2] + z] });
 GRIPS.kvfg = low(GRIPS.vfg, -2); GRIPS.gvfg = low(GRIPS.vfg, -1.2); GRIPS.tvfg = { ...GRIPS.vfg, at: [-2.9, -1.8, -11.4] };
 export const RIG: Record<string, Rig> = (() => {
@@ -95,7 +96,9 @@ export const RIG: Record<string, Rig> = (() => {
 }
 /** 40mm 발사기의 꺾이는 축(cm)과 다 꺾인 각(도). */
 export const BREAK = { at: [0, 0.9, -8.6], deg: -38 };
-const tip = (s: Spot): Spot => { const M = new THREE.Matrix4().makeRotationX((BREAK.deg * Math.PI) / 180), o = V(BREAK.at[0], BREAK.at[1], BREAK.at[2]), r = (v: number[], move: boolean) => { const q = V(v[0], v[1], v[2]); if (move) q.sub(o); q.applyMatrix4(M); if (move) q.add(o); return [q.x, q.y, q.z]; }; return { ...s, at: r(s.at, true), f: r(s.f, false), p: r(s.p, false) }; };
+/** 꺾어 장전하는 총마다의 축과 각. */
+export const BREAKS: Record<string, { at: number[]; deg: number }> = { gl06: BREAK, sawn: { at: HINGE, deg: -36 } };
+const tip = (s: Spot, B: { at: number[]; deg: number } = BREAK): Spot => { const M = new THREE.Matrix4().makeRotationX((B.deg * Math.PI) / 180), o = V(B.at[0], B.at[1], B.at[2]), r = (v: number[], move: boolean) => { const q = V(v[0], v[1], v[2]); if (move) q.sub(o); q.applyMatrix4(M); if (move) q.add(o); return [q.x, q.y, q.z]; }; return { ...s, at: r(s.at, true), f: r(s.f, false), p: r(s.p, false) }; };
 { const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig, M = RIG.m4a1, K = RIG.mp5a5;
   // P90: 탄창이 위에 누워 있고, 앞쪽 11cm는 레일 밑에 물려 있다. 뒤로 미끄러뜨려 레일에서 벗어난 다음에 들어 내린다. 끼울 때는 거꾸로다.
   // 손은 총의 왼쪽으로 돌아서 오간다 (곧장 가면 몸통을 꿰뚫는다)
@@ -126,6 +129,38 @@ const tip = (s: Spot): Spot => { const M = new THREE.Matrix4().makeRotationX((BR
   RIG.python = { ...copy(RIG.glock17), hip: [6.5, -12, -42], kick: { z: 4, up: 14.5, roll: 2.8, x: 0.5 },
     spots: { mag: knob, magLow: { ...knob, at: [knob.at[0] - 3, knob.at[1] - 3, knob.at[2] + 8] }, drum, rod: { at: [-11.8, 1.2, -15.2], f: [0.98, 0.1, 0.14], p: [-0.14, 0, 0.99], c: CURL.fist }, pouch: { ...POUCH, at: [-13, -38, -16], c: CURL.tips }, off: { ...drum, at: [-12, -3, 1], c: CURL.flat } },
     wet: { left: [[0, "left"], [0.1, "drum"], [0.18, "drum"], [0.25, "rod"], [0.3, "rod"], [0.35, "off"], [0.43, "pouch"], [0.47, "pouch"], [0.61, "magLow"], [0.7, "mag"], [0.745, "mag"], [0.8, "off"], [0.855, "drum"], [0.9, "drum"], [0.985, "left"]], gun: [[0, 0, 0, 0, 0, 0, 0], [0.1, -1.4, 3, 5, 8, 8, -8], [0.18, -1.6, 3.4, 5, 22, 8, -6], [0.25, -1.6, 4, 4, 46, 4, -2], [0.32, -1.6, 4, 4, 46, 4, -2], [0.44, -2, 3.6, 6, -2, 8, -8], [0.6, -2, 4.2, 6, -20, 8, -10], [0.76, -2, 4.2, 6, -20, 8, -10], [0.88, -1.2, 2.6, 4, 2, 5, -6], [1, 0, 0, 0, 0, 0, 0]], out: 0.28, in: 0.7, bumps: [[0.13, -0.5], [0.275, 1.1], [0.695, -1.3], [0.89, -1.1]] } }; delete RIG.python.dry;
+}
+/** 부품이 움직이는 길이(cm). open은 노리쇠가 뒤에 걸린 채 쏘는 총, hold는 다 쏘면 뒤에 걸리는 총, with는 덮개와 함께 들리는 뼈. */
+export const MOVE: Record<string, { bolt: number; open?: boolean; hold?: boolean; charge?: number; lid?: { at: [number, number]; deg: number; with: string[] } }> = {
+  vector: { bolt: 5.2, hold: true }, wasr10: { bolt: 9 }, uzi: { bolt: 5.6, open: true, charge: 6.4 }, aa12: { bolt: 7.4, open: true, charge: 9.6 }, minimi: { bolt: 6.6, open: true, charge: 8.6, lid: { at: [8.3, -20], deg: -72, with: ["t2", "exps"] } }, pkm: { bolt: 6.6, open: true, charge: 9, lid: { at: [7.1, -22], deg: -68, with: [] } },
+};
+{ // 여섯째 묶음과 일당의 총
+  const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig, M = RIG.m4a1, K = RIG.mp5a5, hookL = (x: number, y: number, z: number): Spot => ({ at: [x - 10.1, y + 1.4, z + 9.5], f: [0.72, -0.1, -0.68], p: [0.4, -0.86, 0.28], c: CURL.hook }), hookR = (x: number, y: number, z: number): Spot => ({ at: [x + 10.1, y + 1.4, z + 9.5], f: [-0.72, -0.1, -0.68], p: [-0.4, -0.86, 0.28], c: CURL.hook });
+  /** 오른손이 장전 손잡이에 다녀오는 길. */ const racks = (x: number, y: number, z: number, d: number) => ({ rack: hookR(x, y, z), racked: hookR(x, y, z + d), rackGo: { ...hookR(x + 3, y - 0.6, z + 3), c: CURL.flat } }), go = (a: number): [number, string][] => [[0, "grip"], [a, "grip"], [a + 0.05, "rackGo"], [a + 0.07, "rack"], [a + 0.085, "rack"], [a + 0.125, "racked"], [a + 0.135, "racked"], [a + 0.16, "rackGo"], [a + 0.21, "grip"], [1, "grip"]], rackAt = (a: number): [number, number, number, number] => [a + 0.085, a + 0.125, a + 0.138, a + 0.15];
+  const magK = (y: number, z: number, x = -4.3): Hold => ({ ...copy(K).spots.mag, at: [x, y, z] });
+  // Vector: 탄창이 방아쇠 바로 앞에 꽂힌다. 다 쏘면 왼쪽의 멈치를 눌러 닫는다
+  { const r = copy(RIG.mp7), mag = magK(-12.4, -7); RIG.vector = { ...r, right: copy(M).right, left: { at: [-5.4, -3, -11.2], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp }, hip: [9, -15.6, -35], ads: 20, kick: { z: 1.6, up: 0.75, roll: 0.9, x: 0.24 }, sel: { at: [2.6, 1.4], to: [0, 60, 120] }, spots: { ...r.spots, mag, magLow: low(mag, -12, 2), pouch: POUCH, catch: { ...copy(M).spots.catch, at: [-7.2, -4.6, -2] }, catchOff: { ...copy(M).spots.catchOff, at: [-10, -5.6, -0.8] } }, wet: copy(K).wet, dry: { ...r.dry!, gun: copy(K).wet!.gun, rel: 0.855 } }; }
+  // WASR-10: 앞을 걸어 뒤로 젖혀 끼운다. 다 쏴도 노리쇠가 걸리지 않아, 오른손으로 당겨 첫 발을 올린다
+  { const r = copy(K), mag = magK(-9.2, -7.4); RIG.wasr10 = { ...r, right: copy(M).right, left: { ...copy(M).left, at: [-5.6, -1.2, -17.6] }, hip: [9.4, -15, -34], ads: 15, kick: { z: 3, up: 2.9, roll: 1.9, x: 0.36 }, spots: { ...r.spots, mag, magLow: low(mag, -12, -1), ...racks(3.4, 5.2, -9.6, 9) },
+    dry: { left: [[0, "left"], [0.04, "left"], [0.13, "mag"], [0.18, "mag"], [0.27, "magLow"], [0.36, "pouch"], [0.4, "pouch"], [0.53, "magLow"], [0.61, "mag"], [0.67, "mag"], [0.8, "left"], [1, "left"]], right: go(0.7), rack: rackAt(0.7), gun: [[0, 0, 0, 0, 0, 0, 0], [0.1, -2.5, 3, 5, 10, 8, -14], [0.2, -2.5, 3.4, 5.5, 12, 9, -17], [0.42, -2.6, 2.6, 5, 9, 11, -20], [0.61, -2.4, 3.8, 5, 14, 9, -16], [0.74, -2.6, 1.4, 2, 2, 8, 9], [0.86, -2.8, 1.3, 1.6, 1, 8, 11], [1, 0, 0, 0, 0, 0, 0]], out: 0.17, in: 0.61, bumps: [[0.17, -0.5], [0.605, 1.7], [0.82, -1], [0.85, 1.4]] } }; delete RIG.wasr10.sel; }
+  // AA-12: 등의 손잡이를 왼손으로 당긴다
+  { const r = copy(K), mag = magK(-9, -9.4, -4.6), G = copy(RIG.g36c).dry!; RIG.aa12 = { ...r, right: copy(M).right, left: { ...copy(M).left, at: [-6, -1.2, -20] }, hip: [9.8, -16.6, -34], ads: 15, kick: { z: 4.4, up: 3.9, roll: 2.1, x: 0.5 }, spots: { ...r.spots, mag, magLow: low(mag, -14, 2), pull: hookL(-1.4, 10.1, -24.4), pulled: hookL(-1.4, 10.1, -14.8), pullGo: { ...hookL(-4, 10.8, -24.8), c: CURL.flat }, off: { at: [-14, 4, -14], f: [0.6, 0.02, -0.8], p: [0.9, -0.2, 0.36], c: CURL.flat } }, dry: { ...G, rack: [0.755, 0.805, 0.82, 0.84], rel: undefined } }; delete RIG.aa12.sel; }
+  // Micro Uzi: 권총처럼 감싸 쥔다. 손잡이 속 탄창이 길다. 위의 손잡이를 당긴다
+  { const r = copy(RIG.glock17), mag: Hold = { ...r.spots.mag, at: [-1.6, -26.6, 3.4] }; RIG.uzi = { ...r, hip: [6.8, -13.4, -41], ads: 38, kick: { z: 2.4, up: 4.6, roll: 2.6, x: 0.7 }, spots: { ...r.spots, mag, magLow: low(mag, -8, 1), pull: hookL(-0.9, 8, -9.6), pulled: hookL(-0.9, 8, -3.2), pullGo: { ...hookL(-4, 9.4, -9), c: CURL.flat } },
+    dry: { left: [[0, "left"], [0.06, "away"], [0.16, "pouch"], [0.25, "pouch"], [0.4, "magLow"], [0.5, "mag"], [0.56, "mag"], [0.68, "pullGo"], [0.72, "pull"], [0.74, "pull"], [0.79, "pulled"], [0.805, "pulled"], [0.84, "pullGo"], [0.97, "left"]], gun: [[0, 0, 0, 0, 0, 0, 0], [0.09, -1.5, 3.4, 5, 14, 10, -24], [0.28, -1.8, 3, 5.5, 12, 14, -28], [0.49, -1.6, 4, 5, 18, 12, -24], [0.68, -1.4, 1, 3, -6, 8, -4], [0.82, -1.4, 0.9, 2.6, -8, 8, -3], [1, 0, 0, 0, 0, 0, 0]], rack: [0.742, 0.79, 0.808, 0.82], out: 0.07, in: 0.5, bumps: [[0.07, -0.4], [0.495, 1.8], [0.79, -0.9], [0.815, 1]] } }; }
+  RIG.glock18 = { ...copy(RIG.glock17), kick: { z: 2.4, up: 7.6, roll: 2.2, x: 0.6 } }; RIG.m500 = copy(RIG.r870); { const r = copy(RIG.python); RIG.m10 = { ...r, kick: { z: 2.6, up: 9.4, roll: 2, x: 0.4 } }; }
+  // 벨트로 먹이는 총: 덮개를 열고, 상자를 떼어 새것을 달고, 벨트를 눕힌 다음 덮개를 눌러 닫는다. 비었으면 오른손으로 먼저 노리쇠를 당겨 건다
+  const belt = (g: string, left: Hold, top: [number, number], box: [number, number, number], handle: [number, number, number], d: number, o: Partial<Rig>): void => {
+    const r = copy(M), mag: Hold = { at: box, f: [0.5, 0.05, -0.86], p: [0.86, 0.34, 0.36], c: CURL.clamp }, L = MOVE[g].lid!, press: Spot = { at: [-7.8, top[0] + 4.3, top[1] + 4.9], f: [0.8, -0.15, -0.58], p: [0.2, -0.97, 0.1], c: { ...CURL.flat } }, a = (L.deg * Math.PI) / 180, y = top[0] - L.at[0], z = top[1] - L.at[1], up = [L.at[0] + y * Math.cos(a) - z * Math.sin(a), L.at[1] + y * Math.sin(a) + z * Math.cos(a)];
+    const open: Spot = { at: [-9.4, up[0] - 1, up[1] + 7.4], f: [0.72, 0.16, -0.68], p: [0.3, -0.5, -0.81], c: CURL.hook }, S: [number, string][] = [[0, "left"], [0.03, "left"], [0.09, "press"], [0.12, "press"], [0.19, "open"], [0.22, "open"], [0.31, "mag"], [0.35, "mag"], [0.43, "magLow"], [0.5, "pouch"], [0.54, "pouch"], [0.64, "magLow"], [0.71, "mag"], [0.755, "mag"], [0.815, "open"], [0.835, "open"], [0.885, "press"], [0.91, "press"], [0.985, "left"]], k = (t: number) => 0.16 + 0.84 * t;
+    const gun: Reload["gun"] = [[0, 0, 0, 0, 0, 0, 0], [0.09, -3.4, 0.5, 2, -5, 7, 9], [0.22, -4, 0.6, 3, -8, 9, 13], [0.35, -3.6, 2.9, 4, 8, 13, 1], [0.55, -3.8, 2.3, 4, 4, 13, 4], [0.71, -3.6, 3, 4, 9, 13, 1], [0.84, -4, 0.6, 3, -8, 9, 12], [0.91, -3.4, 0.3, 2, -4, 7, 8], [1, 0, 0, 0, 0, 0, 0]];
+    RIG[g] = { ...r, left, ads: 15, spots: { pouch: { ...POUCH, at: [-16, -42, -12], c: CURL.clamp }, mag, magLow: low(mag, -14, 3), press, open, ...racks(...handle, d) }, wet: { left: S, gun, out: 0.335, in: 0.71, lid: [0.12, 0.19, 0.835, 0.88], bumps: [[0.19, 0.4], [0.335, -0.6], [0.705, 1.6], [0.875, -1.3]] },
+      dry: { left: [[0, "left"], ...S.map(([t, n]): [number, string] => [k(t), n])], right: go(0.01), rack: rackAt(0.01), gun: [[0, 0, 0, 0, 0, 0, 0], [0.07, -1.2, 0.6, 1, 1, 4, 9], [0.15, -1.2, 0.5, 1.4, 1, 4, 9], ...gun.slice(1).map((q) => [k(q[0]), ...q.slice(1)] as Reload["gun"][0])], out: k(0.335), in: k(0.71), lid: [k(0.12), k(0.19), k(0.835), k(0.88)], bumps: [[0.13, -1], [k(0.19), 0.4], [k(0.335), -0.6], [k(0.705), 1.6], [k(0.875), -1.3]] }, ...o } as Rig; delete RIG[g].sel;
+  };
+  belt("minimi", { ...copy(M).left, at: [-5.7, -1.4, -21.6] }, [9.6, -4], [-12, -6.6, -6.4], [3.9, 4.7, -17.4], 8.6, { hip: [10, -17.2, -33], kick: { z: 2.3, up: 1.4, roll: 1.1, x: 0.28 } });
+  belt("pkm", { ...copy(M).left, at: [-5.5, -3, -26] }, [8.8, -4], [-11.2, -7.6, -6.6], [4.7, 3.2, -17.8], 9, { hip: [10.4, -16.2, -31], ads: 16, kick: { z: 3.4, up: 2.5, roll: 1.9, x: 0.42 } });
+  // 쌍열: 40밀리 발사기처럼 꺾는다
+  { const r = copy(RIG.gl06), left: Hold = { at: [-5.4, -2.2, -16], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp }, load = tip({ at: [-6.8, 0.2, -0.2], f: [0.46, 0.5, -0.73], p: [0.86, -0.46, 0.24], c: CURL.mag }, BREAKS.sawn); RIG.sawn = { ...r, right: { ...copy(RIG.r870).right }, left, hip: [8.6, -13.6, -35], ads: 27, kick: { z: 8.4, up: 15, roll: 4, x: 0.8 }, spots: { mag: load, magLow: { ...load, at: [load.at[0] - 3, load.at[1] + 4.6, load.at[2] + 7.4] }, open: tip(left, BREAKS.sawn), pouch: { ...POUCH, at: [-14, -38, -14] } } }; }
 }
 { const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig; RIG.r870bb = copy(RIG.r870); RIG.r870bb.kick = { z: 5, up: 7, roll: 2, x: 0.5 }; RIG.vks = copy(RIG.m4a1); RIG.vks.kick = { z: 0.7, up: 0.6, roll: 0.4, x: 0.1 }; delete RIG.vks.sel; }
 for (const r of Object.values(RIG)) if (r.wet && !r.dry) r.dry = r.wet;

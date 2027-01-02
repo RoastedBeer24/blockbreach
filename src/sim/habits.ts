@@ -65,7 +65,7 @@ export function nook(w: World, a: Actor, T: Actor): Nook | null {
 }
 /** 엄폐물에서 싸운다. 쏠 수 있는 때면 참을 돌려준다. */
 export function stepNook(w: World, a: Actor, k: Nook): boolean {
-  const s = 1 - w.ease; k.t -= DT;
+  const s = 1 - w.ease; k.t -= DT; { const p = (a.brain?.pin ?? 0) - w.t; if (p > 0.3 && k.at !== "go") { k.at = "hide"; k.t = Math.max(k.t, 0.3); } } // 제압 사격을 받는 동안에는 나오지 않는다
   if (k.at === "go") { const there = w.go(a, k.hide, 3.3, 0.2, false); a.crouch = damp(a.crouch, there ? 1 : 0, 7, DT); if (there || a.nav.fail) { k.at = "hide"; k.t = w.rng.range(0.25, 0.7); } return true; } // 뛰면서도 쏜다 (맞히기는 어렵다)
   if (k.at === "hide") { w.go(a, k.hide, 2.4, 0.12, false); a.crouch = damp(a.crouch, 1, 9, DT); if (k.t <= 0 && a.reload <= 0) { k.at = "peek"; k.t = w.rng.range(0.9, 1.7) * lerp(1.1, 0.9, clamp(s)); } return false; }
   const out = w.go(a, k.peek, 2.6, 0.12, false); a.crouch = damp(a.crouch, 0, 9, DT); if (k.t <= 0 || a.reload > 0 || a.hit > 0.6) { k.at = "hide"; k.t = w.rng.range(0.5, 1.5) * lerp(1.3, 0.8, clamp(s)) + (a.reload > 0 ? 0.6 : 0); } return out || dist2(a, k.peek) < 0.35;

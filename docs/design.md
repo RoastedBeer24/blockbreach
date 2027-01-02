@@ -138,10 +138,19 @@
 | 산탄총 | Mossberg 590M | 12게이지 / 10 | 상자 탄창을 쓰는 펌프식 |
 | 산탄총 | Kel-Tec KSG | 12게이지 / 7+7 | 관 둘에 벅샷과 슬러그, 짧음 |
 | 산탄총 | Benelli M4 | 12게이지 | 반자동 |
+| 산탄총 | AA-12 | 12게이지 / 8 | 연발, 크고 무거움 |
+| 산탄총 | Mossberg 500 | 12게이지 / 5 | 나무를 댄 펌프식 (적도 쓴다) |
+| 산탄총 | Stevens 311 (자른 것) | 12게이지 / 2 | 쌍열, 코앞에서만 셈 (적도 쓴다) |
+| 기관단총 | KRISS Vector | .45 ACP / 25 | 1분에 1200발, 거의 솟지 않음 |
+| 소총 | WASR-10 | 7.62x39mm / 30 | 단발 AK, 레일 없음 (적도 쓴다) |
+| 기관총 | FN Minimi Para | 5.56mm / 벨트 100 | 제압 사격, 무겁고 장전이 일곱 초쯤 |
+| 기관총 | PKM | 7.62x54mmR / 벨트 100 | 벽을 잘 꿰뚫음, 아주 길고 무거움 (적도 쓴다) |
 
 ### 보조무기
 
-**Glock 17** (9mm / 17), SIG P320 (9mm / 17), Staccato P (9mm / 17, 덜 튐), HK USP45 (.45 ACP / 12), Desert Eagle Mark XIX (.50 AE / 7), FN Five-seveN (5.7mm / 20), Colt M1911A1 (.45 ACP / 7), Colt Python (.357 / 6, 리볼버)
+**Glock 17** (9mm / 17), SIG P320 (9mm / 17), Staccato P (9mm / 17, 덜 튐), HK USP45 (.45 ACP / 12), Desert Eagle Mark XIX (.50 AE / 7), FN Five-seveN (5.7mm / 20), Colt M1911A1 (.45 ACP / 7), Colt Python (.357 / 6, 리볼버), Glock 18C (9mm / 17, 연발), Micro Uzi (9mm / 32, 연발), S&W Model 10 (.38 / 6, 리볼버)
+
+무기에 모드의 제한을 두지 않는다. 적이 드는 총은 나도 고를 수 있다 (정해짐).
 
 **근접**: Gerber StrongArm 나이프. `V`로 든 것에 맞춰 친다: 긴 총은 개머리판, 권총은 탄창 바닥, 나이프는 날 (정해짐).
 
@@ -154,7 +163,7 @@
 ### 비살상, 투척, 진입 도구
 
 - 비살상: **Axon TASER 7** (2회 발사, 두꺼운 옷에는 실패할 수 있음), 빈백 전용 Remington 870, PepperBall 발사기, SABRE 최루 스프레이
-- 투척: **CTS 7290 섬광탄**, Defense Technology Triple-Chaser (CS), Defense Technology Stinger (고무탄), CTS 7290-9 다발 섬광탄(두 칸), Maximum Smoke 연막탄
+- 투척: **CTS 7290 섬광탄**, Defense Technology Triple-Chaser (CS), Defense Technology Stinger (고무탄), CTS 7290-9 다발 섬광탄(두 칸), Maximum Smoke 연막탄, M67 세열 수류탄(모든 모드)
 - 실내 드론(BRINC Lemur 2): 날려 보내 미리 보고 확성기로 외친다. 적이 쏘아 떨어뜨릴 수 있다
 - 전자 귀마개(3M Peltor ComTac VI): 발소리를 키우고 총성을 줄인다. 저절로 된다
 - 구급 키트(NAR CCRK): 쓰러진 대원과 민간인을 살린다. 세 번 쓴다
@@ -208,7 +217,9 @@
 
 ### 적의 무기
 
-**Glock 17, S&W Model 10 리볼버, Mossberg 500, WASR-10 (AK 계열, 반자동), 칼**
+**Glock 17, S&W Model 10 리볼버, Mossberg 500, WASR-10 (AK 계열, 반자동), 칼**, Micro Uzi, 자른 Stevens 311. 진압 모드에는 PKM을 든 적이 하나 있다(주택은 빼고).
+
+적의 산탄총은 철컥 소리로 먼저 알리고, 5미터부터 약해진다. 첫 발에 보지도 못하고 죽는 일을 줄이려는 것이다 (정해짐).
 
 ### 새로 넣을 장비 (정해짐)
 
@@ -222,13 +233,17 @@
 5. (들어갔다, 2027-01-01) KAC SR-25 K5, HK MP5SD6, HK UMP45, Mossberg 590M, Staccato P와 위의 배율경, 탄창, 개머리판
 6. (들어갔다, 2027-01-01) M1 개런드, K2, Kel-Tec KSG, HK G36C, Desert Eagle, 톰슨 M1A1. 부품은 그 총에 실제로 달 수 있는 것만 둔다
 7. (들어갔다, 2027-01-02) 연막탄, 다발 섬광탄, 전자 귀마개, 실내 드론, 가벼운 판, 소총 방패, 탄창 주머니, FN SCAR-H, IWI Tavor X95, FN Five-seveN, Colt M1911A1, Colt Python. 적에게는 Micro Uzi, 자른 쌍열 산탄총, 방독면
-8. 미룬 것: 벽 투시 레이더(Range-R). 사용자가 일단 빼기로 했다
+8. (들어갔다, 2027-01-02) FN Minimi Para, AA-12, KRISS Vector, Glock 18C, M67, 적의 PKM. 적의 총 여섯도 내가 고를 수 있다
+9. (다음) KAC Masterkey, HK M320, 용의 숨결 탄, SOG 도끼, ASP 삼단봉
+10. (그다음) AS Val, AKS-74U, Marlin 1894, Steyr AUG A3, B&T MP9. 적에게는 SKS와 TEC-9을 주고, 둘 다 나도 쓴다
+11. 화염병은 넣지 않는다 (사용자가 정함)
+12. 미룬 것: 벽 투시 레이더(Range-R). 사용자가 일단 빼기로 했다
 
 새 총은 처음부터 부품을 따로 떼고 붙일 수 있게 만든다. 투척물은 주머니 네 칸에 섞어 담고, `4`를 길게 눌러 고른다. 문 여는 도구는 지금의 문 메뉴에 넣는다.
 
 ### 장비 창 (정해짐)
 
-전체 화면. 총과 부품이 3D로 보이고, 끼우고 빼는 모습이 보인다. 팀원마다 장비를 고르고, 구성을 저장해 둔다. 주무기는 기관단총, 소총, 산탄총, 비살상으로 묶어 보인다.
+전체 화면. 총과 부품이 3D로 보이고, 끼우고 빼는 모습이 보인다. 팀원마다 장비를 고르고, 구성을 저장해 둔다. 주무기는 기관단총, 소총, 산탄총, 기관총, 비살상으로 묶어 보인다.
 
 ### 장비 칸
 

@@ -1,13 +1,13 @@
 // 총의 부품. 자리마다 하나씩 고르고, 모두 뗄 수도 있다. 고른 것에 따라 무게, 반동, 조준, 소리가 달라진다.
 import { GUNS, KIT, VESTS, weightOf, type Crew, type Gun, type GunId, type Kit, fits870, TOOLS } from "./arms";
 /** 고를 수 있는 주무기. */
-export const MAINS: GunId[] = ["mp5a5", "mp5sd", "mp7", "ump45", "p90", "thompson", "m4a1", "hk416", "g36c", "rattler", "x95", "k2", "scarh", "sr25", "garand", "r870", "m590m", "benelli", "ksg", "r870bb", "vks", "gl06"];
+export const MAINS: GunId[] = ["mp5a5", "mp5sd", "mp7", "ump45", "p90", "vector", "thompson", "m4a1", "hk416", "g36c", "rattler", "x95", "k2", "scarh", "sr25", "garand", "wasr10", "minimi", "pkm", "r870", "m590m", "benelli", "ksg", "aa12", "m500", "sawn", "r870bb", "vks", "gl06"];
 /** 장비 창에서 묶어 보이는 갈래. */
-export const KINDS: [string, GunId[]][] = [["기관단총", ["mp5a5", "mp5sd", "mp7", "ump45", "p90", "thompson"]], ["소총", ["m4a1", "hk416", "g36c", "rattler", "x95", "k2", "scarh", "sr25", "garand"]], ["산탄총", ["r870", "m590m", "benelli", "ksg"]], ["비살상", ["r870bb", "vks", "gl06"]]];
+export const KINDS: [string, GunId[]][] = [["기관단총", ["mp5a5", "mp5sd", "mp7", "ump45", "p90", "vector", "thompson"]], ["소총", ["m4a1", "hk416", "g36c", "rattler", "x95", "k2", "scarh", "sr25", "garand", "wasr10"]], ["기관총", ["minimi", "pkm"]], ["산탄총", ["r870", "m590m", "benelli", "ksg", "aa12", "m500", "sawn"]], ["비살상", ["r870bb", "vks", "gl06"]]];
 /** 팀원이 고를 수 있는 주무기. 한 발씩 넣는 발사기는 사람만 든다. */
 export const CREWED: GunId[] = MAINS.filter((g) => g !== "gl06");
 /** 고를 수 있는 권총. */
-export const SIDES: GunId[] = ["glock17", "p320", "staccato", "fiveseven", "usp45", "m1911", "python", "deagle"];
+export const SIDES: GunId[] = ["glock17", "p320", "staccato", "fiveseven", "usp45", "m1911", "python", "deagle", "glock18", "uzi", "m10"];
 export type Slot = "rail" | "optic" | "muzzle" | "grip" | "light" | "laser" | "shells" | "mag" | "stock";
 /** 배율 조준경: 가장 낮은 배율과 높은 배율, 뒤 렌즈의 반지름(cm)과 무늬. flip이면 옆으로 젖혀 배율을 끈다. */
 export interface Scope { min: number; max: number; r: number; ret: "ring" | "chevron" | "cross"; flip?: boolean }
@@ -120,6 +120,17 @@ SLOTS.deagle = [{ slot: "optic", name: "조준경", none: { name: "기본 가늠
   { slot: "muzzle", name: "총구", none: { name: "기본 총열", note: "", bones: [] }, list: { brake: { name: "반동 제어 총열", note: "앞의 구멍으로 가스를 위로 뿜어 덜 솟는다. 더 시끄럽지는 않지만 길다.", w: 0.12, bones: ["brake"], kick: 0.8, time: 0.01, long: 1.5 } } },
   { slot: "light", name: "라이트", none: DARK, list: { x300: { name: "SureFire X300", note: "흰 빛.", w: 0.11, bones: ["light"], lamp: [0, -0.85, -16.9] }, x400: { name: "SureFire X400", note: "흰 빛과 붉은 레이저.", w: 0.14, bones: ["light", "peq"], lamp: [0, -0.85, -16.9], laser: [0, -2.9, -14] } } }];
 SLOTS.thompson = [{ slot: "mag", name: "탄창", none: { name: "기본 30발", note: "", bones: ["mag"] }, list: { t20: { name: "짧은 20발", note: "가볍고 빨리 간다. 다섯을 가져간다.", w: -0.24, bones: ["magS"], mag: 20, mags: 5, slow: 0.9, time: -0.012 } } }];
+SLOTS.vector = [{ slot: "optic", name: "조준경", none: { name: "접이식 가늠자", note: FLIP, bones: ["irUp"], sight: [0, 13, 3.4], eye: 11, ads: 1.25, time: 0.025, zoom: 0.94 }, list: { t2: { name: "Aimpoint Micro T-2", note: "작고 가벼운 붉은 점.", w: 0.13, bones: ["t2", "irDn"], sight: [0, 14.4, -6.4], glass: [2.36, 2.36, -2.4], round: true }, exps: { name: "EOTech EXPS3", note: "넓은 창과 둥근 조준 무늬. 빨리 겨누지만 무겁다.", w: 0.32, bones: ["exps", "irDn"], sight: [0, 14.48, -6], glass: [2.9, 2.5, -0.6], ring: true, time: -0.02, ads: 1.1 } } },
+  { slot: "mag", name: "탄창", none: { name: "긴 25발", note: "", bones: ["mag"] }, list: { m13: { name: "짧은 13발", note: "글록 21의 탄창. 가볍고 밑으로 나오지 않는다. 일곱을 가져간다.", w: -0.2, bones: ["magS"], mag: 13, mags: 7, slow: 0.92, time: -0.01 } } },
+  { slot: "muzzle", name: "총구", none: { name: "기본 총구", note: "", bones: [] }, list: { supp: { name: "SilencerCo Omega 45K", note: ".45는 느린 탄이라 소음기를 달면 아주 조용하다. 총이 길어진다.", w: 0.34, bones: ["supp"], kick: 0.9, time: 0.02, near: 10, long: 16.2 } } },
+  { slot: "light", name: "라이트", none: DARK, list: { m600: { name: "SureFire M600", note: "멀리 비추는 흰 빛.", w: 0.16, bones: ["light"], lamp: [3.7, 6.4, -29.4] } } }, { slot: "laser", name: "레이저", none: NO, list: { peq: { name: "Steiner OTAL-C", note: "작은 레이저. 적외선도 낸다.", w: 0.14, bones: ["peq"], laser: [-3.7, 6.5, -27.4], ir: true } } },
+  { slot: "stock", name: "개머리판", none: { name: "폄", note: "어깨에 단단히 댄다.", bones: ["stk"] }, list: { fold: { name: "접음", note: FOLD, w: 0, bones: ["stk2"], kick: 1.4, ads: 1.3, time: -0.035 } } }];
+SLOTS.minimi = [{ slot: "optic", name: "조준경", none: { name: "기본 가늠자", note: "뒤의 구멍으로 앞 기둥을 본다.", bones: [], sight: [0, 11.6, 5.6], eye: 11, ads: 1.2, time: 0.03, zoom: 0.94 }, list: { t2: { name: "Aimpoint Micro T-2", note: "작고 가벼운 붉은 점. 덮개 위의 레일에 올라가 장전할 때 함께 들린다.", w: 0.13, bones: ["t2"], sight: [0, 14.3, -9], eye: 19, glass: [2.36, 2.36, -2.4], round: true }, exps: { name: "EOTech EXPS3", note: "넓은 창과 둥근 조준 무늬. 빨리 겨누지만 무겁다.", w: 0.32, bones: ["exps"], sight: [0, 14.38, -9], eye: 19, glass: [2.9, 2.5, -0.6], ring: true, time: -0.02, ads: 1.1 } } },
+  { slot: "mag", name: "벨트", none: { name: "100발 주머니", note: "", bones: ["mag"] }, list: { b200: { name: "200발 상자", note: "플라스틱 상자에 든 200발. 한참 쏘지만 더 무겁다. 하나만 더 가져간다.", w: 1.5, bones: ["magL"], mag: 200, mags: 1, slow: 1.08, time: 0.05, hip: 1.08 } } },
+  { slot: "light", name: "라이트", none: DARK, list: { m600: { name: "SureFire M600", note: "멀리 비추는 흰 빛.", w: 0.16, bones: ["light"], lamp: [3.7, 5, -43] } } }, { slot: "laser", name: "레이저", none: NO, list: { peq: { name: "Steiner OTAL-C", note: "작은 레이저. 적외선도 낸다.", w: 0.16, bones: ["peq"], laser: [-3.7, 5, -41], ir: true } } }];
+SLOTS.aa12 = [{ slot: "mag", name: "탄창", none: { name: "8발 상자", note: "", bones: ["mag"] }, list: { m20d: { name: "20발 드럼", note: "한참 쏘지만 무겁고 갈기 느리다. 둘만 가져간다.", w: 1.1, bones: ["drum"], mag: 20, mags: 2, slow: 1.2, time: 0.05, hip: 1.06 } } }];
+SLOTS.glock18 = [{ slot: "mag", name: "탄창", none: { name: "기본 17발", note: "", bones: ["mag"] }, list: { l33: { name: "Glock 33발", note: "손잡이 밑으로 길게 나온다.", w: 0.14, bones: ["magL"], mag: 33, mags: 3, time: 0.006 } } }, of("glock17", "optic"), of("glock17", "light")];
+SLOTS.pkm = SLOTS.wasr10 = SLOTS.m500 = SLOTS.sawn = SLOTS.uzi = SLOTS.m10 = [];
 /** 처음 달려 있는 것. 총의 숫자(arms.ts)는 이 상태가 기준이다. */
 SLOTS.scarh = [of("m4a1", "optic"), { slot: "muzzle", name: "총구", none: { name: "공장 소염기", note: "기본 총구.", bones: [] }, list: { supp: { name: "AAC 762-SDN", note: S, w: 0.57, bones: ["supp"], kick: 0.86, time: 0.025, near: 19, long: 15.8 } } }, of("m4a1", "grip"),
   { slot: "light", name: "라이트", none: DARK, list: { m600: { name: "SureFire M600", note: "멀리 비추는 흰 빛.", w: 0.16, bones: ["light"], lamp: [-4.15, 5.4, -43.8] } } }, { slot: "laser", name: "레이저", none: NO, list: { peq: { name: "AN/PEQ-15", note: "보이는 레이저와, 야간투시경으로만 보이는 적외선.", w: 0.21, bones: ["peq"], laser: [-1.9, 10.7, -40.2], ir: true } } }];
@@ -147,7 +158,7 @@ export function tuned(id: GunId, p?: Parts): Gun {
 /** 안 보이는 뼈. 부품이 적히지 않은 총은 맨 총으로 그린다. */
 const gone = new Map<string, Set<string>>();
 export function hidden(id: string, p?: Parts): Set<string> {
-  const g = id as GunId, k = key(g, p); let s = gone.get(k); if (s) return s; s = new Set<string>(); for (const d of SLOTS[g] ?? []) { for (const q of Object.values(d.list)) q.bones.forEach((b) => s!.add(b)); d.none.bones.forEach((b) => s!.add(b)); } for (const q of fitted(g, p)) q.bones.forEach((b) => s!.delete(b)); if (g === "python") { s.add("mag"); s.add("shots"); } /* 장전기는 꽂는 동안에만 보인다 (view.ts) */ gone.set(k, s); return s;
+  const g = id as GunId, k = key(g, p); let s = gone.get(k); if (s) return s; s = new Set<string>(); for (const d of SLOTS[g] ?? []) { for (const q of Object.values(d.list)) q.bones.forEach((b) => s!.add(b)); d.none.bones.forEach((b) => s!.add(b)); } for (const q of fitted(g, p)) q.bones.forEach((b) => s!.delete(b)); if (g === "python" || g === "m10") { s.add("mag"); s.add("shots"); } /* 장전기는 꽂는 동안에만 보인다 (view.ts) */ gone.set(k, s); return s;
 }
 export interface Fit { sight?: [number, number, number]; eye?: number; glass?: [number, number, number]; round: boolean; ring: boolean; long: number; lamp?: [number, number, number]; laser?: [number, number, number]; ir: boolean; quiet: boolean; grip: string; scope?: Scope; /** 기본이 아닌 탄창 */ box: string }
 const fits = new Map<string, Fit>();

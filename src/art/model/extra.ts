@@ -37,22 +37,13 @@ const lemur = tool("lemur", ROT.map(([name, x, z]) => ({ name, pivot: [x, 1.6, z
 }, 4);
 // ---- 적의 총
 /** IMI Micro Uzi: 손잡이에 꽂은 32발 탄창, 접어 붙인 개머리판, 위의 장전 손잡이. */
-const uzi = tool("uzi", [{ name: "mag", pivot: [0, -8, 1.6] }, { name: "bolt", pivot: [0, 6.6, -6] }, { name: "trigger", pivot: [0, 0.4, -3.6] }], (b) => {
+const uzi = tool("uzi", [{ name: "mag", pivot: [0, -8, 1.6] }, { name: "bolt", pivot: [0, 5, -6] }, { name: "charge", pivot: [0, 6.6, -6] }, { name: "trigger", pivot: [0, 0.4, -3.6] }], (b) => {
   const { add, tube, ring, strip } = b, st = mat(G.steel, { v: 0.5, g: 0.42, w: 0.42, n: 0.12 }), ink2: RGBA = [150, 154, 158, 254];
   add("body", [-1.75, 1.5, -15.6], [1.75, 6.2, 9.6], mat(G.steel, { v: 0.5, g: 0.42, w: 0.42, n: 0.12 }, engrave([{ s: "MICRO UZI 9MM", side: -1, z: -13.4, y: 4.6, k: 0.13, c: ink2 }]))); add("body", [-1.35, 6.1, -15.4], [1.35, 6.8, 9.4], st); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) add("body", [s * 1.75 - 0.12, 2.1, -13.6 + i * 2.1], [s * 1.75 + 0.12, 3.1, -12.6 + i * 2.1], M.blued); add("body", [1.7, 3.9, -8.6], [1.86, 5.6, -3], M.hole);
-  tube("body", "z", 0, 4.2, 1.5, -17, -15.4, M.steel); tube("body", "z", 0, 4.2, 0.8, -19.6, -16.8, M.blued); tube("body", "z", 0, 4.2, 0.45, -19.7, -19.4, M.hole); tube("bolt", "y", 0, -6, 0.5, 6.7, 7.5, M.steel); tube("bolt", "y", 0, -6, 0.85, 7.4, 8.2, M.steel);
+  tube("body", "z", 0, 4.2, 1.5, -17, -15.4, M.steel); tube("body", "z", 0, 4.2, 0.8, -19.6, -16.8, M.blued); tube("body", "z", 0, 4.2, 0.45, -19.7, -19.4, M.hole); tube("charge", "y", 0, -9.6, 0.5, 6.7, 7.5, M.steel); tube("charge", "y", 0, -9.6, 0.95, 7.4, 8.2, M.ribs); add("body", [-0.5, 6.74, -10.4], [0.5, 6.84, -3], M.hole); add("bolt", [0.2, 3.95, -8.5], [1.88, 5.55, -3.1], M.bolt);
   for (const z of [-14.4, 7.6]) { add("body", [-1, 6.7, z - 0.7], [1, 7.2, z + 0.7], st); for (const x of [-0.85, 0.85]) add("body", [x - 0.16, 7.1, z - 0.6], [x + 0.16, 8.9, z + 0.6], st); } add("body", [-0.14, 7.1, -14.5], [0.14, 8.6, -14.1], M.steel);
   add("body", [-1.7, -9.2, -1.6], [1.7, 1.7, 3.6], M.stipple); add("body", [-1.5, -8.8, 3.5], [1.5, 1.2, 4.4], M.poly); add("body", [-1.85, 0.2, -12.4], [1.85, 1.9, 4], M.poly); strip("body", [[0.4, -8.6], [-1.9, -8.2], [-2.4, -6.8], [-2, -3.2], [-0.6, -1.5]], 0.36, 0.6, M.poly); strip("trigger", [[0.5, -4], [-0.7, -4.3], [-1.6, -5]], [0.55, 0.42, 0.34], 0.32, M.steel);
   add("mag", [-0.95, -20.4, -0.9], [0.95, -1, 2.7], M.blued); for (const y of [-12, -15, -18]) add("mag", [-1, y, -0.6], [1, y + 0.35, 2.4], st); add("mag", [-1.15, -21.2, -1.3], [1.15, -20.2, 3.1], M.steel);
   for (const y of [2, 4.9]) add("body", [1.8, y, -9], [2.3, y + 0.7, 9.4], M.steel); add("body", [1.8, 1.4, -10.2], [2.6, 6.2, -9], M.steel); add("body", [1.7, 1.8, 9], [2.4, 5.8, 10.2], M.steel);
 }, 5);
-/** 총열과 개머리판을 자른 쌍열 산탄총 (Stevens 311). */
-const sawn = tool("sawn", [{ name: "barrel", pivot: [0, 2.2, -14] }, { name: "trigger", pivot: [0, 0, -5] }], (b) => {
-  const { add, tube, ring, strip } = b, wd = mat(G.walnut, { v: 0.56, g: 0.26, w: 0.3, n: 0.16, long: true }), cut = mat(G.wood, { v: 0.72, g: 0.04, n: 0.2 }), st = mat(G.steel, { v: 0.62, g: 0.5, w: 0.36, n: 0.14 }), bar = mat(G.steel, { v: 0.4, g: 0.6, w: 0.4, n: 0.1 });
-  add("body", [-1.9, 0.6, -14.6], [1.9, 5.2, -1], mat(G.steel, { v: 0.62, g: 0.5, w: 0.36, n: 0.14 }, engrave([{ s: "STEVENS 311", side: -1, z: -12.6, y: 3.8, k: 0.16, c: ink }]))); add("body", [-1.5, 5.1, -13.4], [1.5, 5.8, -1.4], st); add("body", [-0.4, 5.7, -3.6], [0.4, 6.3, -0.4], M.steel); strip("body", [[4.8, -1.2], [2.6, 1]], [1.6, 2.2], 1.5, st);
-  for (const x of [-1.15, 1.15]) { tube("barrel", "z", x, 4.2, 1.12, -39.6, -13.8, bar); tube("barrel", "z", x, 4.2, 0.9, -39.72, -39.4, M.hole); tube("barrel", "z", x, 4.2, 1.16, -39.62, -39.1, M.bright); } add("barrel", [-0.3, 4.7, -39], [0.3, 5.5, -13.8], bar); tube("barrel", "y", 0, -38.2, 0.22, 5.4, 6.1, M.brass);
-  add("barrel", [-2.1, 1, -32], [2.1, 3.9, -14.8], wd); add("barrel", [-1.6, 0.4, -31], [1.6, 1.2, -15.6], wd); for (let i = 0; i < 5; i++) add("barrel", [-2.16, 1.5, -30 + i * 2.6], [2.16, 2, -28.8 + i * 2.6], mat(G.walnut, { v: 0.36, g: 0.1 }));
-  b.loft("body", [[-0.6, 5, 0.6, 1.5], [3, 3.9, -0.8, 1.45], [7, 1.9, -3.4, 1.45], [13.4, -1.4, -7.6, 1.55]], wd); add("body", [-1.5, -7.6, 12.9], [1.5, -1.4, 13.6], cut, [-18, 0, 0]); for (const z of [9, 11]) add("body", [-1.66, -6 + (11 - z) * 0.9, z], [1.66, -1 + (11 - z) * 0.9, z + 1.2], mat(G.rubber, { v: 0.6, g: 0.2 }));
-  strip("body", [[0.8, -9.4], [-1.9, -8.6], [-2.4, -7], [-2.1, -3.4], [-0.2, -1.6]], 0.4, 0.6, st); for (const z of [-4.2, -6.2]) strip("trigger", [[0.8, z], [-0.5, z - 0.3], [-1.5, z - 0.9]], [0.5, 0.42, 0.34], 0.3, M.steel); void ring;
-}, 4);
-export const extra: ModelDef[] = [ninebang, smoker, comtac, lemur, uzi, sawn];
+export const extra: ModelDef[] = [ninebang, smoker, comtac, lemur, uzi];
