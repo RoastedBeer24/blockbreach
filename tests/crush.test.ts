@@ -15,7 +15,7 @@ import { Guest } from "../src/net/guest";
 import { Host, type Start } from "../src/net/host";
 import { pipe } from "../src/net/wire";
 
-const MAPS = ["house", "motel", "cold"] as const, N = { house: [10, 12], motel: [16, 18], cold: [16, 18] }, CIV = { house: 1, motel: 0, cold: 1 };
+const MAPS = ["house", "motel", "cold", "bank"] as const, N = { house: [10, 12], motel: [16, 18], cold: [16, 18], bank: [18, 20] }, CIV = { house: 1, motel: 0, cold: 1, bank: 1 };
 const make = (id: string, s: number, level: Level = "normal", mates = 0) => new World(id, { ...KIT, mates }, s, "front", level, [], "나", "crush");
 const foes = (w: World) => w.actors.filter((a) => a.side === "sus"), civs = (w: World) => w.actors.filter((a) => a.side === "civ");
 describe("진압 모드", () => {
@@ -38,7 +38,7 @@ describe("진압 모드", () => {
   });
   it("모텔의 증거는 셋 다 놓인다", () => { for (let s = 1; s <= 25; s++) expect(make("motel", s).deal!.proofs.length).toBe(3); });
   it("첫 무전에 녹음이 있고, 기록은 따로 남는다", () => {
-    for (const k of ["crushHouse", "crushMotel", "crushCold"] as const) expect(HQ_LASTS[k]?.length).toBe(RADIO[k].length);
+    for (const k of ["crushHouse", "crushMotel", "crushCold", "crushBank"] as const) expect(HQ_LASTS[k]?.length).toBe(RADIO[k].length);
     const m: Mark = { grade: "B", points: 75, sec: 200, level: "normal", at: 1, men: 1, why: "" }; jot(keyOf("house", "crush"), m); expect(page(keyOf("house", "crush")).n).toBe(1); expect(page(keyOf("house", "normal")).n).toBe(0); for (const M of MISSIONS) expect(missionOf(M.id, "crush").log.lines.length).toBeGreaterThan(2);
   });
   it("함께하면 방장의 모드가 손님에게 그대로 간다", () => {

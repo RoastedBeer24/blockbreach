@@ -64,10 +64,16 @@ export const SURFACES: Record<string, Tex> = {
   siding_ware: (x, y) => { const u = stripe(x, 20), y4 = stripe(y, 256); return mul(h(y4 > 200 && y4 < 236 ? "#2f6b70" : "#a9b2b6"), (u < 2 ? 0.7 : u < 4 ? 0.88 : 1) + grain(x, y, 64, 43) * 0.1); },
   // 훈련용 건물: 합판을 나사로 박은 벽. 2.44미터마다 이음매
   wall_ply: (x, y) => { const u = stripe(x, 78), v = stripe(y, 156), e = Math.min(u, 77 - u), q = h(rand(Math.floor(x / 78), 5) > 0.5 ? "#a8946f" : "#a08c68"); if (u === 0 || v === 0) return mul(q, 0.55); if ((e === 3 || u === 39) && stripe(y, 26) === 13) return h("#5a5148"); return mul(q, 1 + Math.sin((y * 0.22 + grain(x, y, 64, 51) * 9 + grain(x, y, 16, 52) * 2)) * 0.04 + grain(x, y * 2, 32, 53) * 0.07 + (rand(x, y, 54) - 0.5) * 0.04 + (y < 6 ? -0.1 : 0)); },
+  // 금융 센터: 대리석 바닥, 나무 징두리 벽, 금고의 철판, 바깥의 석회암, 회색 카펫
+  floor_marble: (() => { const a = tiles("#cdc6b8", "#a59d8d", 64, 64, { alt: "#c2bbac", vary: 0.03 }); return (x: number, y: number) => { const v = Math.abs(grain(x, y, 64, 51) + grain(x, y, 32, 52) * 0.5); return mul(a(x, y), v < 0.018 ? 0.84 : 1 + grain(x, y, 32, 53) * 0.07); }; })(),
+  wall_bank: wall("#c9c0ab", { low: [66, "#6a4630"], trim: "#54361f", seed: 54 }),
+  wall_vault: (x, y) => { const u = stripe(x, 64), v = stripe(y, 64), e = Math.min(u, v); return mul(h("#7e868d"), (e === 0 ? 0.55 : e === 1 ? 1.12 : 1) + grain(x, y, 64, 55) * 0.12 + ((u === 6 || u === 58) && (v === 6 || v === 58) ? -0.35 : 0)); },
+  limestone: tiles("#bdb4a0", "#8f8775", 64, 32, { bond: true, vary: 0.07 }),
+  carpet_grey: (x, y) => mul(h("#5f6468"), 1 + (rand(x, y, 8) - 0.5) * 0.18 + (stripe(x, 32) === 0 || stripe(y, 32) === 0 ? -0.1 : 0) + ((Math.floor(x / 32) + Math.floor(y / 32)) & 1 ? 0.05 : 0)),
   roof: (x, y) => { const r = Math.floor(y / 12), u = stripe(x + (r % 2) * 8, 16), v = stripe(y, 12); return mul(h("#4a4550"), (u === 0 || v === 0 ? 0.6 : 1) + (rand(Math.floor((x + (r % 2) * 8) / 16), r, 3) - 0.5) * 0.25); },
 };
 /** 벽과 바닥의 윤기 (0 무광, 1 거울). */
-const GLOSSY: Record<string, number> = { floor_oak: 0.42, floor_ware: 0.36, wall_panel: 0.3, floor_frost: 0.5, floor_tile: 0.55, floor_vinyl: 0.5, stair: 0.35, wall_tile: 0.5, trim: 0.25, rail: 0.25, concrete: 0.12, deck: 0.08, stone: 0.1 };
+const GLOSSY: Record<string, number> = { floor_marble: 0.66, wall_vault: 0.5, limestone: 0.08, floor_oak: 0.42, floor_ware: 0.36, wall_panel: 0.3, floor_frost: 0.5, floor_tile: 0.55, floor_vinyl: 0.5, stair: 0.35, wall_tile: 0.5, trim: 0.25, rail: 0.25, concrete: 0.12, deck: 0.08, stone: 0.1 };
 export const LAYER: Record<string, number> = Object.fromEntries(Object.keys(SURFACES).map((k, i) => [k, i]));
 /** 모든 무늬를 한 줄로 이은 RGBA. */
 export function paintSurfaces(used: Set<string>): { size: number; depth: number; data: Uint8Array } {

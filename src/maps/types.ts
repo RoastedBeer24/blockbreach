@@ -33,6 +33,8 @@ export interface MapDef {
   sus: Spot[];
   civ: Spot[];
   sky: number;
+  /** 한낮: 해가 창으로 들고, 비가 오지 않으며, 땅 위에서는 불이 꺼져도 밝다 */
+  day?: boolean;
   /** 등의 세기와 벽에서 되튀는 빛 (unlit.ts). 없으면 그대로 */
   mood?: { lamp: number; bounce: number };
   /** 임무의 세기: 용의자 수, 소총수가 나올 확률, 그가 방탄조끼를 입을 확률, 인질극 확률, 쉬움 0..1 */

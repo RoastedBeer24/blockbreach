@@ -3,9 +3,9 @@ import { GUNS, KIT } from "../src/sim/arms";
 import { clueNear, facts, readClue } from "../src/sim/clues";
 import { World } from "../src/sim/world";
 
-const make = (map: "house" | "motel", s: number) => new World(map, { ...KIT, mates: 0 }, s, "front");
+const make = (map: "house" | "motel" | "bank", s: number) => new World(map, { ...KIT, mates: 0 }, s, "front");
 describe("현장의 단서", () => {
-  for (const map of ["house", "motel"] as const) it(`${map}: 가구 위나 바닥에 놓이고, 다가가 바라보면 읽힌다`, () => {
+  for (const map of ["house", "motel", "bank"] as const) it(`${map}: 가구 위나 바닥에 놓이고, 다가가 바라보면 읽힌다`, () => {
     for (let s = 1; s <= 10; s++) {
       const w = make(map, s), m = w.me; expect(w.clues.length).toBeGreaterThanOrEqual(4);
       for (const [i, c] of w.clues.entries()) {

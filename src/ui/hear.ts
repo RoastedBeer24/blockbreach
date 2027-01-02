@@ -41,7 +41,7 @@ export class Ears {
   private near0(e: V3): number | null { for (const [x, z] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) { const r = this.w.sp.room(e.x + x, e.y - 1, e.z + z), q = this.w.sp.room(e.x - x, e.y - 1, e.z - z); if (r >= 0 && q >= 0) return this.rt[r]; } return null; }
 }
 /** 면 1제곱미터가 소리를 얼마나 먹는가. */
-const soft = (m: string): number => (/carpet/.test(m) ? 0.34 : /tile|bath/.test(m) ? 0.03 : /concrete|raw|steel|metal|stone|panel_cold|cold|epoxy/.test(m) ? 0.035 : /oak|wood|lino/.test(m) ? 0.08 : /ceil/.test(m) ? 0.13 : 0.075);
+const soft = (m: string): number => (/carpet/.test(m) ? 0.34 : /tile|bath/.test(m) ? 0.03 : /marble|limestone|vault|concrete|raw|steel|metal|stone|panel_cold|cold|epoxy/.test(m) ? 0.035 : /oak|wood|lino/.test(m) ? 0.08 : /ceil/.test(m) ? 0.13 : 0.075);
 /** 방의 울림: 부피를 먹는 면으로 나눈다 (세이빈). 살림이 많을수록 짧다. */
 export function ringOf(w: World, i: number): number {
   const R = w.map.def.rooms[i]; let A = 0, P = 0; for (const [a, b, c, d] of R.rects) { A += (c - a) * (d - b); P += 2 * (c - a + d - b) * (R.rects.length > 1 ? 0.8 : 1); } const stuff = w.map.def.props.filter((q) => w.sp.room(q.x, (q.y ?? 0) + 0.2, q.z) === i), cloth = stuff.filter((q) => /sofa|bed|rug|curtain|armchair|laundry|linen|towel|coats/.test(q.m)).length;

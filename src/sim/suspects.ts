@@ -3,6 +3,7 @@ import { airOut } from "./gas";
 import { GUNS } from "./arms";
 import { setWedge } from "./tools";
 import { crawl, nestNear } from "./duty";
+import { stays } from "./bank";
 import { rouse, stepJob, type Job } from "./deal";
 import { parley, prey, seize, stepHostage } from "./hostage";
 import { nook, plight, rise, stepCalm, stepNook, type Habit, type Nook } from "./habits";
@@ -72,7 +73,7 @@ function flee(w: World, a: Actor): void {
 function look(w: World, a: Actor, b: Brain): void {
   // 보이는 경찰을 찾는다. 어두우면 가까이만, 손전등은 멀리서도 보인다
   const out = w.roomOf(a) < 0; let who: Actor | null = null, d0 = 1e9; b.cops = 0;
-  for (const c of w.cops()) { const d = dist3(a, c); if (d > 20) continue; const far = out || w.roomOf(c) < 0 ? 20 : sightOf(w, c), dark = w.power && w.roomOf(a) >= 0 && w.roomOf(c) < 0 && !w.sp.doors.some((q) => dist3(c, v3(q.def.x, q.def.y, q.def.z)) < 1); if (d > (dark ? (w.lit(c) ? 6 : 3.5) : w.lit(c) || w.aglow(c) ? Math.max(far, 13) : c.laser === "vis" ? Math.max(far, 8) : far)) continue; /* 밝은 안에서는 어두운 바깥이 잘 보이지 않는다 */ if (!w.sees(a, c, b.mode === "calm" ? 0.95 : 1.35, 20)) continue; b.cops++; if (d < d0) (d0 = d), (who = c); if (d < 9 && w.lit(c) && w.inFov(c, a.x, a.z, 0.13)) { b.err = Math.min(0.13, b.err + (w.power ? 0.006 : 0.016)); if (w.rng.chance(w.power ? 0.01 : 0.05)) w.say(a, "dazzle"); } if (c.laser === "vis" && w.inFov(c, a.x, a.z, 0.045)) b.press += 0.012; }
+  for (const c of w.cops()) { const d = dist3(a, c); if (d > 20) continue; const far = out || w.roomOf(c) < 0 ? 20 : sightOf(w, c), dark = w.power && !w.map.def.day && w.roomOf(a) >= 0 && w.roomOf(c) < 0 && !w.sp.doors.some((q) => dist3(c, v3(q.def.x, q.def.y, q.def.z)) < 1); if (d > (dark ? (w.lit(c) ? 6 : 3.5) : w.lit(c) || w.aglow(c) ? Math.max(far, 13) : c.laser === "vis" ? Math.max(far, 8) : far)) continue; /* 밝은 안에서는 어두운 바깥이 잘 보이지 않는다 */ if (!w.sees(a, c, b.mode === "calm" ? 0.95 : 1.35, 20)) continue; b.cops++; if (d < d0) (d0 = d), (who = c); if (d < 9 && w.lit(c) && w.inFov(c, a.x, a.z, 0.13)) { b.err = Math.min(0.13, b.err + (w.power ? 0.006 : 0.016)); if (w.rng.chance(w.power ? 0.01 : 0.05)) w.say(a, "dazzle"); } if (c.laser === "vis" && w.inFov(c, a.x, a.z, 0.045)) b.press += 0.012; }
   if (b.mode === "calm") { const o = w.actors.find((q) => q !== a && (q.side === "sus" || q.side === "cop") && q.hp <= 0 && Math.abs(q.y - a.y) < 1 && dist2(q, a) < 9 && w.sees(a, q, 1.1)); if (o) hearSuspect(w, a, o, 15, null); }
   if (!who) { b.seen = false; b.notice = Math.max(0, b.notice - 0.06); return; }
   b.notice += 0.1 * (b.mode === "calm" ? 2.6 + (1 - w.ease) * 1.2 : 8) * clamp(6 / (d0 + 1.5), 0.35, 2.4) * (who.crouch > 0.5 ? 0.75 : 1);
@@ -121,6 +122,7 @@ export function stepSuspect(w: World, a: Actor): void {
       if (b.flank) { a.aiming = true; if (!b.goal || w.go(a, b.goal, 3.1, 0.4) || a.nav.fail || b.t <= 0 || b.seen) { b.flank = false; b.mode = "fight"; b.goal = null; b.react = 0.15; } return; }
       a.aiming = true; if (b.wait > 0) { b.wait -= DT; w.halt(a); const p = b.last ? door(w, a, b.last) : null; if (p) w.aimAt(a, p, 3); return; }
       const next = a.nav.path[a.nav.i]; if (next && next.door >= 0 && dist2(a, next) < 1.2 && b.goal && !b.post && !b.rush) { b.post = true; b.wait = w.rng.range(0.5, 1.3); return; }
+      if (b.goal && stays(w, a, b.goal)) b.goal = null; // 금고의 일당은 챙기기 전에는 위로 나서지 않는다
       if (!b.goal || w.go(a, b.goal, b.rush ? 3.2 : 1.9, 0.8) || a.nav.fail || b.t <= 0) { b.mode = "alert"; b.t = w.rng.range(10, 18); b.goal = null; b.post = false; ambush(w, a); }
       return;
     }
@@ -151,7 +153,7 @@ export function stepSuspect(w: World, a: Actor): void {
     if (knife) { if (b.react > 0) { w.halt(a); w.aimAt(a, w.chest(T)); return; } w.go(a, T, 3.8, 0.75); w.aimAt(a, w.chest(T), 8); if (dist2(a, T) < 1.05 && a.cool <= 0 && w.strike(a)) a.cool = 0.95; return; }
     if (b.think === 0.1) flank(w, a, T);
     if (a.reload > 0 && !b.goal && b.moved > 0.2) { b.moved = 0; cover(w, a, T, true); }
-    b.spray = 0; const off = w.aimAt(a, v3(T.x, T.y + w.eyeH(T) * 0.8, T.z), 5.5 + (1 - w.ease) * 3); b.err = damp(b.err, 0.033 + w.ease * 0.014 + a.arms * 0.03 + dist3(a, T) * 0.0014 + a.gas * 0.06 + a.bloom + (w.power ? 0 : 0.02), 0.9, DT);
+    b.spray = 0; const off = w.aimAt(a, v3(T.x, T.y + w.eyeH(T) * 0.8, T.z), 5.5 + (1 - w.ease) * 3); b.err = damp(b.err, 0.033 + w.ease * 0.014 + a.arms * 0.03 + dist3(a, T) * 0.0014 + Math.max(0, dist3(a, T) - 9) * 0.007 + /* 먼 데서는 눈에 띄게 빗나간다 */ a.gas * 0.06 + a.bloom + (w.power ? 0 : 0.02), 0.9, DT);
     // 엄폐물이 있으면 붙어서 내다보며 쏘고, 없으면 멈추지 않고 옆으로 비키며 쏜다
     if (b.nook && (b.nook.foe !== T.id || (b.nook.at !== "go" && w.sp.clear(v3(a.x, a.y + 0.75, a.z), w.eye(T)) && b.nook.at === "hide" && b.nook.t < 0.2))) b.nook = null;
     if (!b.nook && w.t > (b.nookT ?? 0)) { b.nookT = w.t + w.rng.range(1.2, 2.2); b.nook = w.rng.chance(0.72 + (1 - w.ease) * 0.26) ? nook(w, a, T) : null; if (b.nook) b.goal = null; }

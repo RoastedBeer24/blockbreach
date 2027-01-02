@@ -16,7 +16,7 @@ describe("긴장과 떨림", () => {
   it("떨림이 쌓여 조준이 흘러가지 않는다", () => { const w = new World("house", { ...KIT, mates: 0 }, 3); w.god = true; w.tense = 1; for (let i = 0; i < 900; i++) { w.tense = 1; w.step({ ...(IDLE as object), ads: true, yaw: w.me.yaw } as never); w.ev.length = 0; expect(Math.abs(w.me.kickP)).toBeLessThan(0.012); expect(Math.abs(w.me.kickY)).toBeLessThan(0.012); } for (let i = 0; i < 120; i++) { w.step({ ...(IDLE as object), yaw: w.me.yaw } as never); w.ev.length = 0; } expect(Math.abs(w.me.kickP)).toBeLessThan(1e-4); });
 });
 describe("출동의 앞뒤", () => {
-  for (const m of ["house", "motel", "cold"]) it(`${m}: 정문 시작 자리에서는 안의 사람이 보이지 않는다`, () => {
+  for (const m of ["house", "motel", "cold", "bank"]) it(`${m}: 정문 시작 자리에서는 안의 사람이 보이지 않는다`, () => {
     for (let s = 1; s <= 6; s++) { const w = new World(m, { ...KIT }, s); w.god = true; const l = w.actors.filter((a) => a.side !== "cop" && !a.nest); for (let i = 0; i < 300; i++) { w.step({ ...(IDLE as object), yaw: w.me.yaw } as never); w.ev.length = 0; if (i % 20) continue; for (const b of l) expect(b.hp > 0 && w.sp.clear(w.eye(w.me), w.chest(b)), `${m} ${s} ${b.id}`).toBe(false); } }
   }, 60000);
   it("일하는 중에는 차로 떠나는 안내가 없고, 끝나면 나온다", () => { const w = new World("house", { ...KIT, mates: 0 }, 1), i = w.map.def.uses.findIndex((u) => u.k === "van"), u = w.map.def.uses[i], a = w.me; Object.assign(a, { x: u.x + 1.2, y: 0, z: u.z, pitch: -0.1 }); a.yaw = Math.atan2(-(u.x - a.x), -(u.z - a.z)); const at = () => { const f = w.focus(); return f.k === "use" && f.id === i; }; expect(at()).toBe(false); w.phase = "clear"; expect(at()).toBe(true); });

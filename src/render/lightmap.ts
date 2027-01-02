@@ -18,5 +18,6 @@ export const VOLS: Record<string, VolDef> = {
   house: { x: -8, y: 0.05, z: -7, nx: 118, ny: 19, nz: 99, s: 0.33 },
   motel: { x: -6, y: 0.05, z: -5, nx: 133, ny: 36, nz: 88, s: 0.33 },
   cold: { x: -7.5, y: 0.05, z: -6.5, nx: 150, ny: 24, nz: 117, s: 0.36 },
+  bank: { x: -8.5, y: -2.93, z: -6.5, nx: 150, ny: 29, nz: 120, s: 0.4 },
   hq: { x: -2.8, y: -2.93, z: -14.2, nx: 84, ny: 19, nz: 106, s: 0.33 },
 };

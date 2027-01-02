@@ -40,8 +40,8 @@ export function giveGround(w: World, a: Actor): boolean {
 const LIT = new WeakMap<World, Map<number, { x: number; y: number; z: number; power: number }[]>>();
 /** 그 자리가 얼마나 밝은가 0..1. 같은 방의 등만 본다 (그리는 빛과 같은 세기를 쓴다). */
 export function bright(w: World, p: V3): number {
-  if (!w.power) return 0; const D = w.map.def; let M = LIT.get(w); if (!M) { M = new Map(); for (const l of D.lamps) { const r = w.sp.room(l.x, l.y - 1, l.z), q = M.get(r); if (q) q.push(l); else M.set(r, [l]); } LIT.set(w, M); }
+  const D = w.map.def; if (D.day && p.y > -1) return 1; /* 한낮의 땅 위는 어디나 밝다 */ if (!w.power) return 0; let M = LIT.get(w); if (!M) { M = new Map(); for (const l of D.lamps) { const r = w.sp.room(l.x, l.y - 1, l.z), q = M.get(r); if (q) q.push(l); else M.set(r, [l]); } LIT.set(w, M); }
   let s = 0; for (const l of M.get(w.roomOf(p as Actor)) ?? []) s += (l.power * 4.4 * (D.mood?.lamp ?? 1)) / ((l.x - p.x) ** 2 + (l.y - p.y - 1.2) ** 2 + (l.z - p.z) ** 2 + 1.1); return clamp(s / 0.14);
 }
 /** 안에서 그 사람이 보이는 거리 (미터). 어두운 데 선 사람은 가까워야 보인다. */
-export const sightOf = (w: World, c: Actor): number => (w.power ? lerp(6.5, 20, Math.sqrt(bright(w, c))) : 5.5);
+export const sightOf = (w: World, c: Actor): number => (w.power || (w.map.def.day && c.y > -1) ? lerp(6.5, 20, Math.sqrt(bright(w, c))) : 5.5);

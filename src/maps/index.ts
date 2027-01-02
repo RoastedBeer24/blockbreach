@@ -1,5 +1,6 @@
 import { box, type Box } from "../sim/math";
 import raw from "./prop-solids.json";
+import { bankMap } from "./bank";
 import { coldMap } from "./cold";
 import { houseMap } from "./house";
 import { motelMap } from "./motel";
@@ -12,13 +13,14 @@ export const MAPS: Record<string, MapDef> = {
   house: unlit(houseMap, { lamp: 0.4, bounce: 0.36 }, ["garage", "bed2", "bath", "closet"]),
   motel: unlit(motelMap, { lamp: 0.4, bounce: 0.36 }, ["r102", "r202", "r204", "r301", "r305", "b101", "b202", "b204", "b301", "b303", "b305", "laundry", "store"]),
   cold: unlit(coldMap, { lamp: 0.4, bounce: 0.36 }, ["records", "locker", "plant", "boss"]),
+  bank: unlit(bankMap, { lamp: 0.42, bounce: 0.5 }, ["locker", "plant", "files"]),
   hq: unlit(hqMap, { lamp: 0.6, bounce: 0.46 }),
 };
 const SOLIDS = raw as unknown as Record<string, number[][]>;
 /** 총알과 소리가 만나는 재질. 적지 않은 것은 나무다. */
-const STUFF: Record<string, Stuff> = Object.fromEntries((["metal:stove fridge washer car van patrol ambulance shelf_metal locker gun_rack tool_chest filing vending toolbox grill bike ammo_crate range_booth street_lamp garage_door breaker hood trash_can switchgear boiler roof_ac water_tank roof_vent dish anchor dumpster ice_machine motel_sign linen_rack cart key_rack rack_a rack_b rack_c rack_d forklift reefer conveyor evap dock_door railing stair_rail safe bollard bay_lamp", "cloth:sofa sofa_dark armchair bed_double bed_single rug rug_small curtain", "ceramic:toilet bathtub vanity counter_sink", "soil:hedge plant tree"] as const).flatMap((l) => { const [s, n] = l.split(":"); return n.split(" ").map((m) => [m, s as Stuff]); }));
+const STUFF: Record<string, Stuff> = Object.fromEntries((["metal:stove fridge washer car van patrol ambulance shelf_metal locker gun_rack tool_chest filing vending toolbox grill bike ammo_crate range_booth street_lamp garage_door breaker hood trash_can switchgear boiler roof_ac water_tank roof_vent dish anchor dumpster ice_machine motel_sign linen_rack cart key_rack rack_a rack_b rack_c rack_d forklift reefer conveyor evap dock_door railing rail_bank vault_door deposit_a deposit_b cash_cart atm server_rack count_table seats queue_post cash_truck stair_rail safe bollard bay_lamp", "cloth:sofa sofa_dark armchair bed_double bed_single rug rug_small curtain", "ceramic:toilet bathtub vanity counter_sink", "soil:hedge plant tree planter"] as const).flatMap((l) => { const [s, n] = l.split(":"); return n.split(" ").map((m) => [m, s as Stuff]); }));
 /** 걸을 때 걸리지 않는 것 (바닥에 깔리거나 벽 위에 걸린 것). */
-const LOW = new Set(["rug", "rug_small", "ceiling_lamp", "tube_lamp", "picture_a", "picture_b", "picture_c", "lamp_wall", "curtain", "outlet", "switch", "vent", "smoke_alarm", "wall_clock", "towel", "paper_roll", "coats", "extinguisher", "exit_sign", "sign_brief", "sign_armory", "sign_range", "sign_garage", "sign_train", "poster_safety", "poster_team", "poster_map", "whiteboard", "pipes", "kettle", "toaster", "pizza", "bottles", "papers", "shoes", "doormat", "laptop", "gamepad", "teddy", "blocks", "mugs", "files", "ladder", "board", "brief_screen", "register", "key_rack", "aircon", "office_sign", "floor_1", "floor_2", "floor_3", "floor_r", "bay_lamp", "dock_1", "dock_2", "dock_3", "sign_freeze", "sign_chill", "sign_cold", ...["101", "102", "201", "202", "203", "204", "205", "301", "302", "303", "304", "305"].map((n) => `no_${n}`)]);
+const LOW = new Set(["rug", "rug_small", "ceiling_lamp", "tube_lamp", "picture_a", "picture_b", "picture_c", "lamp_wall", "curtain", "outlet", "switch", "vent", "smoke_alarm", "wall_clock", "towel", "paper_roll", "coats", "extinguisher", "exit_sign", "sign_brief", "sign_armory", "sign_range", "sign_garage", "sign_train", "poster_safety", "poster_team", "poster_map", "whiteboard", "chartboard", "pipes", "kettle", "toaster", "pizza", "bottles", "papers", "shoes", "doormat", "laptop", "gamepad", "teddy", "blocks", "mugs", "files", "ladder", "board", "brief_screen", "register", "key_rack", "aircon", "office_sign", "floor_1", "floor_2", "floor_3", "floor_r", "bay_lamp", "dock_1", "dock_2", "dock_3", "sign_freeze", "sign_chill", "sign_cold", "sign_bank", "sign_vault", "sign_teller", "sign_loans", "sign_atm", "sign_staff", "pendant_lamp", ...["101", "102", "201", "202", "203", "204", "205", "301", "302", "303", "304", "305"].map((n) => `no_${n}`)]);
 /** 창 하나의 유리판. 넓은 창은 가운데 살을 두고 둘로 나눈다. */
 export const FRAME = 0.045;
 export function panes(w: WindowDef): Box[] {

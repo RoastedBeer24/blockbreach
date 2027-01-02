@@ -103,7 +103,7 @@ export class Space {
   before(d: Door, p: { x: number; z: number }, y: number): V3 { const s = this.side(d, p.x, p.z) * 0.14; return d.def.axis === "x" ? { x: d.def.x, y, z: d.def.z + s } : { x: d.def.x - s, y, z: d.def.z }; }
   /** 벽이나 문짝이나 성한 유리가 사이를 막는가. 가구는 팔을 뻗어 넘을 수 있으니 세지 않는다. skip은 세지 않을 문, slack은 끝에서 봐줄 거리(벽에 붙은 것). */
   walled(a: V3, b: V3, skip?: Door, slack = 0.03): boolean {
-    const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z); if (l < 0.05) return false; const d = { x: x / l, y: y / l, z: z / l }; let s = 0;
+    const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z); if (l < 0.05) return false; const d = { x: x / l, y: y / l, z: z / l }; let s = 0; for (const g of this.glass) if (!g.broken) { const B = g.b, h = rayBox(a.x, a.y, a.z, d.x, d.y, d.z, box(B.x0 - 0.06, B.y0 - 0.06, B.z0 - 0.06, B.x1 + 0.06, B.y1 + 0.06, B.z1 + 0.06), l); if (h && h[0] > 0.02 && h[0] < l - 0.14) return true; } // 창틀의 좁은 틈으로도 손이 나가지 않는다
     for (let i = 0; i < 12; i++) { const left = l - slack - s; if (left <= 0) return false; const h = this.ray({ x: a.x + d.x * s, y: a.y + d.y * s, z: a.z + d.z * s }, d, left, true); if (!h) return false; if (h.door ? h.door !== skip : h.solid?.prop === undefined || /door|shutter/.test(this.map.def.props[h.solid.prop].m)) return true; s += Math.max(h.out, h.t) + 0.005; } return false;
   }
   blocked(x: number, y: number, z: number, r: number, h: number): boolean {

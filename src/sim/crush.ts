@@ -13,6 +13,7 @@ export const MODES: Record<Mode, { name: string; note: string }> = {
 const CAST: Record<string, { n: [number, number]; heavy: number; vest: number; ease: number; save?: { model: string; name: string } }> = {
   house: { n: [10, 12], heavy: 0.1, vest: 0.35, ease: 1.7, save: { model: "civ_woman", name: "마라 헤일" } },
   motel: { n: [16, 18], heavy: 0.16, vest: 0.55, ease: 1.2 },
+  bank: { n: [18, 20], heavy: 0.16, vest: 0.55, ease: 0.8, save: { model: "civ_man", name: "지점장" } },
   cold: { n: [16, 18], heavy: 0.16, vest: 0.55, ease: 0.8, save: { model: "worker_a", name: "지게차 기사" } },
 };
 const PLAIN = ["sus_hood", "sus_jacket", "sus_red", "sus_hood_b", "sus_jacket_b", "sus_track"];

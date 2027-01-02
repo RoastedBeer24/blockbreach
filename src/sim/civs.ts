@@ -26,6 +26,8 @@ export function stepCiv(w: World, a: Actor): void {
   if (a.gas > 0.28 && a.stun <= 0) { const p = airOut(w, a); if (p) { c.k = "bolt"; c.to = p; c.t = 7; a.nav.fail = false; return; } }
   // 조용해지고 가까이에 경찰만 보이면, 용기 있는 이는 달려온다
   if (a.pose === "cower" && c.brave > 0.55 && !armed) { const q = w.cops().find((b) => dist3(a, b) < 6.5 && dist3(a, b) > 2 && w.sees(a, b, 3.2)); if (q && !w.actors.some((b) => w.t - b.lastShot < 2.5 && dist3(a, b) < 14)) { c.t += DT; if (c.t > 1.4 + (1 - c.brave) * 2) { c.k = "run"; c.t = 6; c.to = v3(q.x, q.y, q.z); c.brave = 0; a.nav.fail = false; w.say(a, "runTo", true); return; } } else c.t = 0; }
+  // 모여 앉은 인질: 코앞에서 총소리가 나면 몇은 놀라 달린다. 경찰이 외치면 멈춘다 (world.shout)
+  if (a.kept && a.pose === "cower" && !c.jumped && w.actors.some((b) => w.t - b.lastShot < 0.1 && dist2(a, b) < 11 && Math.abs(a.y - b.y) < 2)) { c.jumped = true; const b = w.actors.find((q) => w.t - q.lastShot < 0.1)!; if (w.rng.chance(0.3 - w.ease * 0.12)) { const to = refuge(w, a, b); if (to) { c.k = "bolt"; c.to = to; c.t = 7; a.nav.fail = false; w.say(a, "bolt", true); return; } } }
   if (a.pose !== "stand") { a.pitch = damp(a.pitch, 0, 4, DT); return; }
   const near = w.cops().find((c) => dist2(a, c) < 5 && w.sees(a, c, 3.2));
   if (near) { a.yaw = turnTo(a.yaw, yawTo(a.x, a.z, near.x, near.z), DT * 5); if (w.rng.chance(0.004)) w.say(a, "civ"); }

@@ -21,6 +21,16 @@ export function castClues(w: World): void {
     if (arms.length) put("clue_case", 4.75, 0.4, 10.75, 2, "빈 총 가방", "스펀지의 홈이 소총 모양이다. 탄창 자리 셋도 비어 있다.", `소총을 든 자가 ${arms.length}명`);
     return;
   }
+  if (S.id === "bank") {
+    const low = sus.filter((a) => a.y < -1).length, hid = R.pick(civ.filter((a) => !a.kept)) ?? civ[0], T = w.sp.doors.filter((d) => d.trap), names = T.map((d) => (d.def.name ?? "").replace(/문$/, "").trim()).join(", "), at = (a: (typeof civ)[0]) => w.roomName(w.roomOf(a), a.y);
+    put("clue_note", 36.2, 0.9, 17.0, 3, "반쯤 적은 쪽지", w.crush ? "지점장의 글씨다. “다른 사람들은 내보냈습니다. 저만 남으라고 합니다.”" : `지점장의 글씨다. “${low}명이 지하로 내려갔습니다. 나머지는 위에 있습니다. 금고 번호를 말했습니다. 죄송합니다.”`, w.crush ? "남은 인질은 1명" : `지하에 있는 일당: ${low}명`);
+    put("clue_photo", 16.5, 1.0, 0.75, 0, "경비원의 순찰표", "세 시 순찰까지 표시가 있다. 그 아래에 급히 적었다. “손님인 줄 알았다. 다섯이 한꺼번에 가방을 열었다.”");
+    if (hid) put("clue_phone", 31, 0.8, 3.2, 1, "울리는 전화기", `문자가 떠 있다. “${at(hid)}에 있어. 아직 못 봤어. 전화하지 마.”`, `${at(hid)}에 사람이 있다`);
+    if (!w.crush) put("clue_cash", 22.1, 3.8, 11.1, 2, "떨어진 시간표", "손으로 그린 표다. “0분 정문. 5분 금고. 마치면 모두 객장에 모인다.” 마지막 줄에 동그라미가 쳐 있다.", "금고의 일당은 일을 마치면 객장으로 올라온다");
+    if (T.length) put("clue_kit", 11.6, 0.9, 0.9, 0, "함정을 만들고 남은 것", `경보기 상자와 낚싯줄. 상자에 ${names}라고 갈겨써 놓았다.`, `함정이 걸린 문: ${names}`, { traps: true });
+    if (arms.length) put("clue_case", 8.9, 0, 7.5, 1, "빈 총 가방", "복도에 던져 둔 가방. 홈이 연발총 모양이다.", `연발총을 든 자가 ${arms.length}명`);
+    return;
+  }
   if (S.id === "cold") {
     const n = civ.length, vest = sus.filter((a) => inVest(a)).length, hid = R.pick(civ), T = w.sp.doors.filter((d) => d.trap), names = T.map((d) => (d.def.name ?? "").replace(" 문", "")).join(", ");
     if (w.crush) put("clue_note", 22.6, 1.3, 19.2, 0, "오늘 밤의 근무표", "이름 여섯 개 가운데 다섯은 퇴근 칸에 줄이 그어져 있다. 지게차 기사의 칸만 비었다.", "안에 남은 직원은 1명"); else put("clue_note", 22.6, 1.3, 19.2, 0, "오늘 밤의 근무표", `이름 ${n === 5 ? "다섯" : "여섯"} 개가 적혀 있다. 퇴근 칸은 모두 비었다. 아무도 나가지 못했다.`, `안에 남은 직원은 ${n}명`);

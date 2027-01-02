@@ -149,7 +149,7 @@ export class Stage {
   private cabin: THREE.Group | null = null; private street: Street | null = null;
   async boarding(): Promise<void> {
     if (!this.cabin) { const m = await loadModel("cabin"), g = new THREE.Group(), q = new THREE.Mesh(geometry(m), modelMaterial(textureOf(m), 0, { shine: true })); q.frustumCulled = false; q.position.set(...RIDE_AT); g.add(q); this.street = await Street.make(RIDE_AT, this.glowTex); g.add(this.street.root); this.cabin = g; this.scene.add(g); g.visible = false; }
-    this.street!.start(!!this.out?.rain, this.out?.seed ?? 0); this.cabin.visible = true; await this.ready(this.cabin); this.cabin.visible = false;
+    this.street!.start(!!this.out?.rain, this.out?.seed ?? 0, !!this.world?.map.def.day); this.cabin.visible = true; await this.ready(this.cabin); this.cabin.visible = false;
   }
   /** crew의 첫째가 나다. bump는 덜컹거림, t는 달린 시간, slow는 멈춰 가는 정도(1이 달림). */
   ride(w: World, crew: Actor[], eye: { yaw: number; pitch: number }, dt: number, t: number, slow: number): void {
@@ -158,7 +158,7 @@ export class Stage {
     const seen = this.level.seen; this.actors(w2, 1, dt, t); void seen; for (const a of crew) { const m = this.men.get(a.id); if (m) m.shade.visible = false; }
     // 천장의 붉은 등과, 창으로 스쳐 가는 가로등
     const P = shared.uFlashP.value, F = shared.uFlashC.value, B = shared.uFlashB.value, Y = shared.uFlashY.value, was = shared.uFlashN.value, S = this.street!, pass = (S.step(dt, t, slow), S.pass); for (let i = 0; i < 3; i++) { B[i].set(-1e4, -1e4, 1e4, 1e4); Y[i].set(-1e4, 1e4); } P[0].set(RIDE_AT[0], RIDE_AT[1] + 1.85, RIDE_AT[2] - 0.7, 3.6); F[0].setRGB(0.95, 0.3, 0.2).multiplyScalar(0.42); P[1].set(RIDE_AT[0], RIDE_AT[1] + 1.85, RIDE_AT[2] + 1, 3.4); F[1].copy(F[0]); P[2].set(RIDE_AT[0], RIDE_AT[1] + 1.6, RIDE_AT[2] + 2.6, 4.6); F[2].setRGB(0.9, 0.72, 0.46).multiplyScalar(pass * 0.8); F[2].r += S.beacon.r * 0.16; F[2].g += S.beacon.g * 0.16; F[2].b += S.beacon.b * 0.16; shared.uFlashN.value = 3; const spots = shared.uSpotN.value, shade = shared.uShN.value, fog = shared.uFog.value.w; shared.uSpotN.value = shared.uShN.value = 0; shared.uFog.value.w = 0;
-    this.gl.setRenderTarget(null); this.gl.clear(); this.gl.render(this.scene, c); C.visible = false; this.out = out; shared.uFlashN.value = was; for (let i = 0; i < 3; i++) P[i].set(0, -99, 0, 0.01); shared.uSpotN.value = spots; shared.uShN.value = shade; shared.uFog.value.w = fog; for (const f of [...hide, ...all]) f(); this.eyeSet = false;
+    if (S.day) { F[2].setRGB(0.95, 0.92, 0.84).multiplyScalar(1.1); this.gl.setClearColor(0xa9c6e2); } this.gl.setRenderTarget(null); this.gl.clear(); this.gl.render(this.scene, c); this.gl.setClearColor(0x05070c); C.visible = false; this.out = out; shared.uFlashN.value = was; for (let i = 0; i < 3; i++) P[i].set(0, -99, 0, 0.01); shared.uSpotN.value = spots; shared.uShN.value = shade; shared.uFog.value.w = fog; for (const f of [...hide, ...all]) f(); this.eyeSet = false;
   }
   private world: World | null = null; /** 바깥의 모습 */ out: Outside | null = null;
   frame(w: World, k: number, dt: number, look: { x: number; y: number }, act: Act, t: number): void {
@@ -181,7 +181,7 @@ export class Stage {
     if (this.eyes && this.eyes.hp > 0) { const b = this.eyes, q = 1 - Math.exp(-14 * dt), s = b.lean * 0.36; if (this.eyesOf !== b.id) { this.eyesOf = b.id; this.eyesAt = [b.yaw, b.pitch]; } this.eyesAt[0] = wrap(this.eyesAt[0] + wrap(b.yaw - this.eyesAt[0]) * q); this.eyesAt[1] += (b.pitch - this.eyesAt[1]) * q; c.position.set(lerp(b.px, b.x, k) + Math.cos(b.yaw) * s, lerp(b.py, b.y, k) + w.eyeH(b), lerp(b.pz, b.z, k) - Math.sin(b.yaw) * s); c.rotation.set(this.eyesAt[1], this.eyesAt[0], 0, "YXZ"); f = this.fov; }
     if (Math.abs(c.fov - f) > 0.01) { c.fov = f; c.updateProjectionMatrix(); } c.updateMatrixWorld(true);
     { // 냉동실의 찬 김: 방에 들어서면 뿌예지고, 나오면 걷힌다. 김은 그 자리의 밝기만큼만 희다
-      const R = w.map.def.rooms[w.sp.room(c.position.x, c.position.y, c.position.z)]?.fog ?? 0, F = shared.uFog.value; this.mist = damp(this.mist, R, R > this.mist ? 3.2 : 5, dt || 1); const k = Math.min(1, this.mist * 7), L = Math.min(0.42, 0.02 + ambient(c.position.x, c.position.y, c.position.z) * 0.5 + (w.lit(w.me) ? 0.035 : 0)); F.set(lerp(0.02, 0.8 * L, k), lerp(0.032, 0.92 * L, k), lerp(0.06, L, k), 0.012 + this.mist); }
+      const R = w.map.def.rooms[w.sp.room(c.position.x, c.position.y, c.position.z)]?.fog ?? 0, F = shared.uFog.value; this.mist = damp(this.mist, R, R > this.mist ? 3.2 : 5, dt || 1); const k = Math.min(1, this.mist * 7), L = Math.min(0.42, 0.02 + ambient(c.position.x, c.position.y, c.position.z) * 0.5 + (w.lit(w.me) ? 0.035 : 0)); if (w.map.def.day) F.set(0.42, 0.5, 0.6, 0.0035); /* 낮의 먼 곳은 옅은 하늘빛이다 */ else F.set(lerp(0.02, 0.8 * L, k), lerp(0.032, 0.92 * L, k), lerp(0.06, L, k), 0.012 + this.mist); }
     this.power = damp(this.power, powered(w), 9, dt); this.view.monitor.aim(dead || this.robot || this.back3 > 0.3 ? null : this.spy, dt, t); this.level.update(c, this.power, this.view.monitor.head ? this.view.monitor.cam : null); this.flashK = Math.max(0, a.blind);
     this.night(w, dt); this.actors(w, k, dt, t);
     // ---- 날아가는 섬광탄

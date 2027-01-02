@@ -20,10 +20,11 @@ function png(w: number, h: number, rgb: Uint8Array): Buffer {
   const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }
+/** 해가 있는 쪽: 남쪽 하늘, 조금 동쪽. 낮인 맵(MapDef.day)에서만 쓴다 */ const SUN = ((v: number[]) => v.map((q) => q / Math.hypot(...v)))([0.34, 0.66, 0.67]);
 const only = process.argv.slice(2);
 for (const id of Object.keys(MAPS)) {
   if (only.length && !only.includes(id)) continue;
-  const t0 = Date.now(), m = builtMap(id), V = VOLS[id], R = new Rng(7), D = m.def, S = 0.1, LAMP = 4.4 * (D.mood?.lamp ?? 1), BOUNCE = D.mood?.bounce ?? 0.62;
+  const t0 = Date.now(), m = builtMap(id), V = VOLS[id], R = new Rng(7), D = m.def, S = 0.1, LAMP = 4.4 * (D.mood?.lamp ?? 1), BOUNCE = D.mood?.bounce ?? 0.62, /* 하늘이 보인다고 치는 거리 */ FAR = D.day ? 46 : 14;
   // 막힌 칸
   const gx = Math.ceil((V.nx * V.s) / S) + 4, gy = Math.ceil((V.ny * V.s) / S) + 14, gz = Math.ceil((V.nz * V.s) / S) + 4, ox = V.x - 0.2, oy = Math.min(-0.4, V.y - 0.45), oz = V.z - 0.2, grid = new Uint8Array(gx * gy * gz);
   const mark = (b: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }) => {
@@ -50,6 +51,7 @@ for (const id of Object.keys(MAPS)) {
   /** 등에서 바로 오는 빛. n이 없으면 사방에서 받는다. */
   const direct = (x: number, y: number, z: number, n: number[] | null, o: number[], rays: number) => {
     o[0] = o[1] = o[2] = 0;
+    if (D.day) { const c = n ? SUN[0] * n[0] + SUN[1] * n[1] + SUN[2] * n[2] : 0.55; if (c > 0) { let v = 0; for (let r = 0; r < rays; r++) { const a = SUN[0] + R.range(-0.012, 0.012), b = SUN[1], e = SUN[2] + R.range(-0.012, 0.012), L = Math.hypot(a, b, e); if (cast(x, y, z, a / L, b / L, e / L, 70) >= 70) v++; } o[2] += (v / rays) * c * 1.25; } }
     for (const l of D.lamps) {
       const X = l.x - x, Y = l.y - y, Z = l.z - z, d2 = X * X + Y * Y + Z * Z; if (d2 > 260) continue;
       const d = Math.sqrt(d2), c = n ? (X * n[0] + Y * n[1] + Z * n[2]) / d : 0.55; if (c <= 0) continue;
@@ -63,8 +65,8 @@ for (const id of Object.keys(MAPS)) {
     let W = 0; const s = [0, 0, 0];
     for (let i = R.int(0, every - 1); i < DIR.length; i += every) {
       const q = DIR[i], c = n ? q[0] * n[0] + q[1] * n[1] + q[2] * n[2] : 0.5; if (c <= 0.02) continue;
-      W += c; const t = cast(x, y, z, q[0], q[1], q[2], 14);
-      if (t >= 14) { s[2] += c * (q[1] > 0 ? 0.75 : 0.12) * D.sky; continue; }
+      W += c; const t = cast(x, y, z, q[0], q[1], q[2], FAR);
+      if (t >= FAR) { s[2] += c * (q[1] > 0 ? 0.75 : 0.12) * D.sky; continue; }
       sample(v, x + q[0] * Math.max(0, t - 0.2), y + q[1] * Math.max(0, t - 0.2), z + q[2] * Math.max(0, t - 0.2), tmp); const k = BOUNCE * c * Math.min(1, 0.25 + t / 0.8); s[0] += tmp[0] * k; s[1] += tmp[1] * k; s[2] += tmp[2] * k;
     }
     if (W) for (let k = 0; k < 3; k++) o[k] = s[k] / W;

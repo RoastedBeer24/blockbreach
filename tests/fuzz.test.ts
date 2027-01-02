@@ -25,7 +25,7 @@ function wild(seed: number, ticks: number, map = "house"): string {
     w.step(i);
     for (const a of w.actors) {
       if (![a.x, a.y, a.z, a.yaw, a.pitch, a.hp].every(Number.isFinite)) throw new Error(`숫자가 깨졌다: ${a.name} ${t}`);
-      if (a.y < -0.5) throw new Error(`바닥으로 꺼졌다: ${a.name} ${a.x},${a.y},${a.z} (${t})`);
+      if (a.y < Math.min(...(w.map.def.floors ?? [0])) - 0.5) throw new Error(`바닥으로 꺼졌다: ${a.name} ${a.x},${a.y},${a.z} (${t})`);
     }
     w.ev.length = 0;
   }
@@ -36,5 +36,6 @@ describe("아무 입력", () => {
   for (const s of [1, 2, 3, 4, 5, 6, 7, 8]) it(`씨앗 ${s}`, () => { wild(s, 4000); }, 40000);
   for (const s of [21, 22, 23, 24]) it(`모텔, 씨앗 ${s}`, () => { wild(s, 4000, "motel"); }, 40000);
   for (const s of [41, 42, 43, 44]) it(`냉동 창고, 씨앗 ${s}`, () => { wild(s, 4000, "cold"); }, 60000);
+  for (const s of [61, 62, 63, 64]) it(`금융 센터, 씨앗 ${s}`, () => { wild(s, 4000, "bank"); }, 60000);
   it("같은 입력에는 같은 결과가 나온다", () => { expect(wild(11, 1500)).toBe(wild(11, 1500)); expect(wild(31, 900, "motel")).toBe(wild(31, 900, "motel")); expect(wild(51, 900, "cold")).toBe(wild(51, 900, "cold")); }, 40000);
 });

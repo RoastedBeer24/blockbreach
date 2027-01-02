@@ -4,19 +4,19 @@ import * as THREE from "three";
 import { geometry, loadModel, textureOf } from "./models";
 
 const LEN = 96, GAP = 48, LOW = -0.72; /** 가로등의 자리: x, 처음 z */ const POLES: [number, number][] = [[4.5, 12], [-8.1, 36]], HIGH = 5.1;
-const U = { uD: { value: 0 }, uBend: { value: 0 }, uBase: { value: new THREE.Vector3() }, uWet: { value: 0 }, uBrake: { value: 0 }, uTail: { value: new THREE.Vector4(0, 0, 18, 0) }, uBeacon: { value: new THREE.Color(0, 0, 0) } };
-const LIT = /* glsl */ `uniform vec3 uBase, uBeacon; uniform vec4 uTail; uniform float uD, uWet, uBrake; varying vec3 vW, vN;
+const U = { uD: { value: 0 }, uBend: { value: 0 }, uBase: { value: new THREE.Vector3() }, uWet: { value: 0 }, uDay: { value: 0 }, uBrake: { value: 0 }, uTail: { value: new THREE.Vector4(0, 0, 18, 0) }, uBeacon: { value: new THREE.Color(0, 0, 0) } };
+const LIT = /* glsl */ `uniform vec3 uBase, uBeacon; uniform vec4 uTail; uniform float uD, uWet, uBrake, uDay; varying vec3 vW, vN;
   float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1131, 0.0973)); p += dot(p, p.yzx + 33.3); return fract((p.x + p.y) * p.z); }
   vec3 pole(int k, float z) { float x = k == 0 ? ${POLES[0][0].toFixed(1)} : ${POLES[1][0].toFixed(1)}, o = k == 0 ? ${POLES[0][1].toFixed(1)} : ${POLES[1][1].toFixed(1)}; return vec3(x + (k == 0 ? -1.1 : 1.1), ${HIGH.toFixed(2)}, z - (mod(z - uD - o + ${(GAP / 2).toFixed(1)}, ${GAP.toFixed(1)}) - ${(GAP / 2).toFixed(1)})); }
   vec3 lit(vec3 p, vec3 n) {
-    vec3 s = vec3(0.016, 0.021, 0.036) * (0.7 + 0.3 * n.y);
+    vec3 s = vec3(0.016, 0.021, 0.036) * (0.7 + 0.3 * n.y); if (uDay > 0.5) return vec3(0.62, 0.72, 0.9) * (0.8 + 0.35 * n.y) + vec3(2.3, 2.1, 1.75) * max(0.0, dot(n, normalize(vec3(0.5, 0.7, -0.4))));
     for (int k = 0; k < 2; k++) { vec3 v = pole(k, p.z) - p; float q = dot(v, v), d = sqrt(q); v /= d; s += vec3(1.0, 0.74, 0.44) * (0.3 + 0.7 * max(0.0, dot(v, n))) * smoothstep(0.05, 0.75, v.y) * 15.0 / (q + 9.0); }
     { vec3 v = vec3(uTail.x, 0.9, uTail.y + 2.0) - p; float q = dot(v, v); s += uBeacon * (0.3 + 0.7 * max(0.0, dot(normalize(v), n))) * 7.0 / (q + 7.0); }
     { vec3 v = p - vec3(uTail.x, 0.0, uTail.y - 1.0); float d = length(v); v /= d; s += vec3(1.0, 0.96, 0.86) * uTail.z * smoothstep(0.84, 0.99, -v.z) * (0.25 + 0.75 * max(0.0, -dot(v, n))) * 9.0 / (d * d * 0.5 + 9.0); }
     { vec3 v = vec3(0.0, 0.1, 2.3) - p; float q = dot(v, v); s += vec3(1.0, 0.05, 0.02) * (0.05 + uBrake * 0.5) * (0.4 + 0.6 * max(0.0, dot(normalize(v), n))) * 2.5 / (q + 1.5); }
     return s;
   }
-  vec3 done(vec3 c, float d) { c = mix(c, vec3(0.011, 0.014, 0.025), 1.0 - exp(-d * 0.011)); c *= 1.5; c = c * (1.0 + c * 0.18) / (1.0 + c * 0.62); return pow(max(c, 0.0), vec3(1.0 / 2.2)); }`;
+  vec3 done(vec3 c, float d) { c = mix(c, mix(vec3(0.011, 0.014, 0.025), vec3(0.36, 0.5, 0.66), uDay), 1.0 - exp(-d * (0.011 - 0.006 * uDay))); c *= 1.5; c = c * (1.0 + c * 0.18) / (1.0 + c * 0.62); return pow(max(c, 0.0), vec3(1.0 / 2.2)); }`;
 const bendy = `uniform float uBend; uniform vec3 uBase; varying vec3 vW, vN; vec4 put(vec3 p) { vW = p; float z = max(0.0, p.z); p.x += uBend * z * z; return projectionMatrix * viewMatrix * vec4(p + uBase, 1.0); }`;
 /** 상자로 지은 거리. 색은 꼭짓점에, 빛은 셰이더가 셈한다. kind: 0 여느 것, 1 빛나는 것, 2 길 */
 const blocks = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms: U, vertexShader: `attribute vec3 tone; attribute float kind; varying vec3 vC, vP; varying float vK; ${bendy} void main() { vC = tone; vK = kind; vP = position; vN = normal; vec3 p = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = put(p); }`,
@@ -75,7 +75,8 @@ export class Street {
   }
   private spot(color: number): THREE.Sprite { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.renderOrder = 4; this.root.add(s); return s; }
   private seat(s: THREE.Sprite, x: number, y: number, z: number, size: number, k: number): void { s.visible = k > 0.01 && z > 1; s.position.set(this.base[0] + x + this.bend * z * z, this.base[1] + y, this.base[2] + z); s.scale.setScalar(size); (s.material as THREE.SpriteMaterial).opacity = Math.min(1, k); }
-  start(rain: boolean, seed: number): void { this.d = 31 + (seed % 7) * GAP * 0.9; this.v = 1; this.back = 19; this.glass.uniforms.uRain.value = rain ? 1 : 0; U.uWet.value = rain ? 1 : 0; }
+  /** 한낮의 거리인가 */ day = false;
+  start(rain: boolean, seed: number, day = false): void { this.day = day; U.uDay.value = day ? 1 : 0;  this.d = 31 + (seed % 7) * GAP * 0.9; this.v = 1; this.back = 19; this.glass.uniforms.uRain.value = rain ? 1 : 0; U.uWet.value = rain ? 1 : 0; }
   /** slow: 달리는 정도 (1이 달림, 0이 섬). */
   step(dt: number, t: number, slow: number): void {
     const was = this.v; this.v = slow; const v = 13 * slow; this.d = (this.d + v * dt) % (LEN * 4); const d = this.d, stop = slow < 0.98 && slow < was + 1e-6 ? 1 : 0;
@@ -85,8 +86,8 @@ export class Street {
     const lit = slow > 0.9 ? 1 : 0, f = (t * 1.9) % 1, a = f < 0.5 ? (f * 8) % 1 < 0.55 ? 1 : 0.15 : 0, b = f >= 0.5 ? (f * 8) % 1 < 0.55 ? 1 : 0.15 : 0; U.uTail.value.set(x, z, 1, 0); this.beacon.setRGB(a * 1.1 + b * 0.05, a * 0.06 + b * 0.16, a * 0.05 + b * 1.3).multiplyScalar(lit); U.uBeacon.value.copy(this.beacon);
     for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; this.seat(this.lights[i], x + s * 0.66, 0.0, z - 2.32, 1.15, 0.95); this.seat(this.blue[i], x + s * 0.3, 0.84, z - 0.05, 1.7, lit * (i ? b : a)); }
     for (const q of this.gone) { q.z += (v + q.v - 13 * 0.35) * dt; if (q.z > 190) { q.z = -30 - Math.random() * 60; } q.g.position.set(-3.7, 0, q.z); q.g.visible = q.z > 0; q.s.forEach((s, i) => this.seat(s, -3.7 + (i ? 0.62 : -0.62), 0.1, q.z - 2.3, 0.55, 0.85)); }
-    let n = 0; for (const [k, [px, o]] of POLES.entries()) for (let i = -1; i < 3; i++) { const lz = ((o + d) % GAP) + i * GAP; this.seat(this.lamps[n++], px + (k ? 1.1 : -1.1), HIGH + 0.05, lz, 1.7 + lz * 0.012, 0.8); }
+    let n = 0; for (const [k, [px, o]] of POLES.entries()) for (let i = -1; i < 3; i++) { const lz = ((o + d) % GAP) + i * GAP; this.seat(this.lamps[n++], px + (k ? 1.1 : -1.1), HIGH + 0.05, lz, 1.7 + lz * 0.012, this.day ? 0 : 0.8); }
     // 가로등 하나가 스물네 걸음마다 창으로 들이비친다
-    const q = (d + 24 * 4 - 12) % 24; this.at = q; this.pass = Math.exp(-(((q - 4.5) / 3) ** 2)) * (0.15 + 0.85 * slow); const G = this.glass.uniforms; G.uT.value = t; (G.uGlow.value as THREE.Color).setRGB(0.5, 0.38, 0.24).multiplyScalar(this.pass).add(new THREE.Color().copy(this.beacon).multiplyScalar(0.16));
+    const q = (d + 24 * 4 - 12) % 24; this.at = q; this.pass = Math.exp(-(((q - 4.5) / 3) ** 2)) * (0.15 + 0.85 * slow); if (this.day) this.pass = 1; const G = this.glass.uniforms; G.uT.value = t; (G.uGlow.value as THREE.Color).setRGB(0.5, 0.38, 0.24).multiplyScalar(this.pass).add(new THREE.Color().copy(this.beacon).multiplyScalar(0.16));
   }
 }

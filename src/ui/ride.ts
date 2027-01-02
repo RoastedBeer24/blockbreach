@@ -9,8 +9,8 @@ import type { Hud } from "./hud";
 
 const SEATS: [number, number][] = [[1, 0.75], [-1, -0.95], [-1, 0.0], [-1, 0.95], [1, -0.55]];
 /** 상황실이 알려 줄 만한 참말 하나. */
-export function intel(w: World): Call { const l = w.actors.filter((a) => a.side === "sus" && a.hp > 0), up = l.filter((a) => a.y > 2).length, c: Call[] = []; if (l.some((a) => a.guns.some((g) => g && (g.id === "wasr10" || g.id === "m4a1")))) c.push("rideLong"); if (!up) c.push("rideDown"); else if (up * 2 >= l.length) c.push("rideUp"); return c.length ? c[(w.seed >>> 3) % c.length] : "rideNear"; }
-export const START: Record<string, Call> = { house: "startHouse", motel: "startMotel", cold: "startCold" };
+export function intel(w: World): Call { const l = w.actors.filter((a) => a.side === "sus" && a.hp > 0), up = l.filter((a) => a.y > 2).length, c: Call[] = []; if (l.some((a) => a.guns.some((g) => g && (g.id === "wasr10" || g.id === "m4a1")))) c.push("rideLong"); if (!up && l.every((a) => a.y > -1)) c.push("rideDown"); else if (up * 2 >= l.length) c.push("rideUp"); return c.length ? c[(w.seed >>> 3) % c.length] : "rideNear"; }
+export const START: Record<string, Call> = { house: "startHouse", motel: "startMotel", cold: "startCold", bank: "startBank" };
 export class Ride {
   t = 0; yaw: number; pitch = -0.08; readonly crew: Actor[]; private cues: { at: number; f: () => void }[] = []; readonly len: number; private out = 0; done = false;
   constructor(w: World, private snd: Sound, hud: Hud, rain: boolean) {

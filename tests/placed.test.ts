@@ -18,7 +18,7 @@ function sane(w: World, air: Map<number, number>, T: string): void {
   for (const a of w.actors) { if (a.hp <= 0 || a.side !== "cop") continue; expect(Number.isFinite(a.x + a.y + a.z), T).toBe(true); const up = a.rung === undefined && !a.rope && !a.climb && a.y - w.sp.ground(a.x, a.y, a.z, 0.2) > 0.5, n = up ? (air.get(a.id) ?? 0) + 1 : 0; air.set(a.id, n); expect(n, `${T} ${a.name} 공중에 떠 있다 ${a.x.toFixed(1)},${a.y.toFixed(1)},${a.z.toFixed(1)}`).toBeLessThan(75); }
 }
 describe("설치한 장비", () => {
-  for (const map of ["house", "motel", "cold"]) for (const seed of [1, 2, 3]) it(`${map} ${seed}: 마구 놓고 빼고 터뜨려도 말이 된다`, () => {
+  for (const map of ["house", "motel", "cold", "bank"]) for (const seed of [1, 2, 3]) it(`${map} ${seed}: 마구 놓고 빼고 터뜨려도 말이 된다`, () => {
     const R = new Rng(seed * 991), tool = (["ladder", "charge", "ladder"] as ToolId[])[seed - 1], w = make(map, tool, seed, 4), m = w.me, air = new Map<number, number>(); let T = "", mz = 0, jump = false, yaw = 0; const near = (x: number, y: number, z: number) => { const n = w.nav.near(x, y, z, 3); if (n >= 0 && m.rung === undefined && !m.rope && !m.climb) Object.assign(m, { x: w.nav.x[n], y: w.nav.y[n], z: w.nav.z[n] }); return n >= 0; };
     for (let t = 0; t < 60 * 100; t++) {
       if (t % 30 === 0) { const d = R.pick(w.sp.doors.filter((q) => !q.broken).concat(w.sp.doors[0])), p = R.pick(w.perches), k = R.int(0, 11); mz = R.int(-1, 1); jump = false; yaw = R.range(-3, 3); T = `${map} ${seed} t${t} 일${k}`;

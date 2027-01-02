@@ -30,7 +30,7 @@ import { hasKit, left, savable, treat, TREAT } from "./sim/medic";
 import { blow, botNear, force, plant, risk, setWedge, takeBot, throwBot, type Force } from "./sim/tools";
 import { patience, tension } from "./sim/hostage";
 import { DRINKS } from "./art/model/drinks";
-import { DT, IDLE, stat, World, type Input, LAMP } from "./sim/world";
+import { DT, IDLE, stat, World, type Input, LAMP, storey } from "./sim/world";
 import { lay, lift as hoist } from "./sim/haul";
 import { Bench } from "./render/bench";
 import { Armory } from "./ui/armory";
@@ -143,7 +143,7 @@ function order(c: Cmd, label: string, at?: { x: number; y: number; z: number }):
 const doorAt = (i: number) => { const d = w.sp.doors[i].def; return { x: d.x, y: d.y + 1.3, z: d.z }; };
 const room = (i: number) => { const d = w.sp.doors[i], r = beyond(w, d, ownSide(w, d, w.me)); return w.roomName(r); };
 /** 고리에서 내려갈 수 있는 창들. */
-const dropAt = (i: number): WheelItem[] => { const A = w.anchors[i], at = { x: A.x, y: A.top + 1, z: A.z }, F = w.map.def.floors!; return A.holes.flatMap((h, n) => { const f = F.indexOf(h.y) + 1; return [{ label: `${f}층 창 옆에 매달려 대기`, run: () => order({ k: "rope", anchor: i, hole: n, how: "in" }, "레펠", at) }, ...(w.left.bang ? [{ label: `${f}층 창에 대기, 섬광탄 넣고 돌입`, run: () => order({ k: "rope", anchor: i, hole: n, how: "bang" }, "레펠", at) }] : [])]; }); };
+const dropAt = (i: number): WheelItem[] => { const A = w.anchors[i], at = { x: A.x, y: A.top + 1, z: A.z }, F = w.map.def.floors!; return A.holes.flatMap((h, n) => { const f = storey(F, h.y); return [{ label: `${f} 창 옆에 매달려 대기`, run: () => order({ k: "rope", anchor: i, hole: n, how: "in" }, "레펠", at) }, ...(w.left.bang ? [{ label: `${f} 창에 대기, 섬광탄 넣고 돌입`, run: () => order({ k: "rope", anchor: i, hole: n, how: "bang" }, "레펠", at) }] : [])]; }); };
 function quick(a: Aim | null): { label: string; run: () => void } | null {
   if (!a) return null; if (a.k === "cuff") { const b = w.actors[a.id]; return { label: b.side === "sus" ? "체포해" : "민간인을 보호해", run: () => order({ k: "cuff", id: a.id }, "체포", w.chest(b)) }; }
   if (a.k === "snipe") return { label: "틈이 나면 쏴", run: () => order({ k: "snipe", id: a.id }, "저격", w.eye(w.actors[a.id])) };

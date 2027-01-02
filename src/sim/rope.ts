@@ -105,7 +105,7 @@ function crash(w: World, a: Actor, H: Hole, P: number): void {
 // ---- 팀원
 /** 고른 팀원에게 이 고리로 그 층의 창 옆까지 내려가 기다리게 한다. */
 export function sendDrop(w: World, l: Actor[], A: Anchor, to: Hole, how: Drop["how"]): boolean {
-  if (laddered(w, A)) return false;
+  if (!A || !to || laddered(w, A)) return false;
   const who = l.filter((a) => a.hp > 0 && !a.rope).sort((p, q) => dist3(p, v3(A.x, A.top, A.z)) - dist3(q, v3(A.x, A.top, A.z))).slice(0, 2 - w.actors.filter((q) => q.hp > 0 && q.rope?.a === A).length); if (!who.length) return false;
   const g: Drop = { a: A, to, ids: who.map((a) => a.id), how, hold: true, stage: "go", t: 0 }; w.drops.push(g); who.forEach((a, i) => { a.order = { k: "rope", g, lat: i ? -1 : 1 }; }); if (who.length === 1 && w.me.rope?.a === A) (who[0].order as { lat: number }).lat = w.me.rope.lat > 0 ? -1 : 1; return true;
 }
