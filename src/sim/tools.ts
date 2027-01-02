@@ -1,6 +1,8 @@
 // 진입 도구: 방탄 방패가 막는 자리, 문을 여는 네 가지 방법, 정찰 로봇.
+import { shieldy } from "./arms";
 import { slip } from "./friend";
 import { inDrill } from "./drill";
+import { launch, reachable, stepDrone } from "./drone";
 import { clamp, damp, dist2, dist3, fwd, near, v3, wrap, yawTo, type V3 } from "./math";
 import { CELL_U, type Door } from "./space";
 import { hearSuspect } from "./suspects";
@@ -9,12 +11,12 @@ import { DT, type Actor, type World } from "./world";
 // ---- 방패
 /** 방패의 크기 (미터). 그림의 크기(art/model/entry.ts)와 같다. */
 /** 방패를 세우고 앉으면 머리까지 들어가게 더 웅크린다 0..1. */
-export const tuck = (a: Actor): number => (a.gear === "shield" && a.hp > 0 ? a.guard : 0);
+export const tuck = (a: Actor): number => (shieldy(a.gear) && a.hp > 0 ? a.guard : 0);
 export const PLATE = { half: 0.255, top: 0.13, tall: 0.86, z: -0.5, x: -0.055, back: 0.36 };
 export interface Rect { x0: number; x1: number; y0: number; y1: number; z: number }
 /** 든 방패나 등에 멘 방패가 가리는 네모 (몸의 좌표). 총알은 그림이 있는 데서만 막힌다. */
 export function plateOf(w: World, a: Actor): Rect | null {
-  if (a.gear !== "shield" || a.hp <= 0 || a.climb || a.rung !== undefined || a.seat) return null; const P = PLATE, L = a.lean * 0.34;
+  if (!shieldy(a.gear) || a.hp <= 0 || a.climb || a.rung !== undefined || a.seat) return null; const P = PLATE, L = a.lean * 0.34;
   if (a.guard > 0.5) { const y = w.eyeH(a) + P.top - (1 - a.guard) * 0.5; return { x0: P.x - P.half + L, x1: P.x + P.half + L, y0: Math.max(0.03, y - P.tall), y1: y, z: P.z }; }
   if (a.guard > 0.05 || a.pose !== "stand") return null; const y = 1.56 - 0.3 * a.crouch; return { x0: -P.half + L * 0.7, x1: P.half + L * 0.7, y0: y - P.tall, y1: y, z: P.back };
 }
@@ -25,7 +27,7 @@ export function onPlate(r: Rect, X: number, Y: number, Z: number, dx: number, dy
 }
 /** 방패를 들 수 있는 때: 한 손으로 쓰는 것을 들었을 때. 두 손이 필요하면 등에 멘다. 사람은 들기로 했을 때만 든다 (raised). */
 export function stepGuard(w: World, a: Actor): void {
-  if (a.gear !== "shield") { a.guard = 0; return; }
+  if (!shieldy(a.gear)) { a.guard = 0; return; }
   const one = (!a.man || !!a.raised) && (a.slot === 1 || a.slot === 2) && a.hp > 0 && a.pose === "stand" && !a.climb && a.rung === undefined && !a.seat && a.cuffer < 0 && !a.tool && !(a === w.me && (w.haul || w.hands)) && a.order?.k !== "mend";
   a.guard = near(a.guard, !one ? 0 : a.run ? 0.72 : a.reload > 0 ? 0.55 : 1, DT * (one ? 3.4 : 4.4));
 }
@@ -83,12 +85,12 @@ export function gust(w: World, d: Door, from: number, p: V3, ajar: boolean, by: 
 export function shedCharges(w: World): void { for (const c of w.charges) if (w.sp.doors[c.door].broken) { const a = w.actors[c.by]; w.charges = w.charges.filter((q) => q !== c); if (a?.gear === "charge") a.gearN++; if (a?.man) w.ev.push({ t: "ui", k: "note", text: "문이 부서져 폭약이 떨어졌다. 다시 챙겼다", only: a.id }); } }
 
 // ---- 정찰 로봇
-export interface Bot { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; /** 날아가며 구른 정도 */ spin: number; fly: boolean; /** 두 바퀴가 구른 정도 */ l: number; r: number; v: number; hum: number; eye: number; heard: number }
+export interface Bot { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; /** 날아가며 구른 정도 */ spin: number; fly: boolean; /** 두 바퀴가 구른 정도 */ l: number; r: number; v: number; hum: number; eye: number; heard: number; /** 나는 드론 (drone.ts) */ air?: boolean; /** 맞아 떨어졌다 */ out?: boolean }
 const R = 0.1, H = 0.14;
-export function throwBot(w: World, a: Actor, dir: V3, speed: number): void { if (w.link) { w.link("robot", [dir, speed]); return; } if (a.gearN <= 0 || w.bot) return; a.gearN--; const e = w.eye(a); w.bot = { x: e.x + Math.cos(a.yaw) * 0.14, y: e.y - 0.1, z: e.z - Math.sin(a.yaw) * 0.14, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, yaw: a.yaw, spin: 0, fly: true, l: 0, r: 0, v: 0, hum: 0, eye: 0, heard: -9 }; w.ev.push({ t: "throw", id: a.id }); }
+export function throwBot(w: World, a: Actor, dir: V3, speed: number): void { if (w.link) { w.link("robot", [dir, speed]); return; } if (a.gear === "drone") return void launch(w, a); if (a.gearN <= 0 || w.bot) return; a.gearN--; const e = w.eye(a); w.bot = { x: e.x + Math.cos(a.yaw) * 0.14, y: e.y - 0.1, z: e.z - Math.sin(a.yaw) * 0.14, vx: dir.x * speed, vy: dir.y * speed + 1.1, vz: dir.z * speed, yaw: a.yaw, spin: 0, fly: true, l: 0, r: 0, v: 0, hum: 0, eye: 0, heard: -9 }; w.ev.push({ t: "throw", id: a.id }); }
 /** 떨어질 때까지는 구르고, 멈추면 바로 서서 조종을 따른다. turn은 왼쪽이 +, go는 앞이 +. */
 export function stepBot(w: World, turn: number, go: number): void {
-  const b = w.bot; if (!b) return;
+  const b = w.bot; if (!b) return; if (b.air) return stepDrone(w, b);
   if (b.fly) {
     b.vy -= 9.81 * DT; b.spin += Math.hypot(b.vx, b.vy, b.vz) * DT * 6; let left = DT;
     for (let n = 0; n < 3 && left > 1e-5; n++) {
@@ -108,7 +110,7 @@ export function stepBot(w: World, turn: number, go: number): void {
   if ((b.eye += DT) > 0.3) { b.eye = 0; if (w.t - b.heard > 4) for (const a of w.actors) if (a.brain && w.able(a) && dist3(a, b) < 5 && w.inFov(a, b.x, b.z, 0.9) && w.sp.clear(w.eye(a), v3(b.x, b.y + 0.1, b.z))) { b.heard = w.t; hearSuspect(w, a, v3(b.x, b.y + 1, b.z), 9, null); } }
 }
 /** 로봇을 주울 수 있는 자리에 있는가. */
-export function botNear(w: World): boolean { const b = w.bot, m = w.me; if (!b || b.fly || m.hp <= 0) return false; return dist2(m, b) < 1.5 && Math.abs(m.y - b.y) < 0.8 && Math.abs(wrap(yawTo(m.x, m.z, b.x, b.z) - m.yaw)) < 0.7 && m.pitch < -0.25 && !w.sp.walled(w.eye(m), v3(b.x, b.y + 0.12, b.z)); }
+export function botNear(w: World): boolean { const b = w.bot, m = w.me; if (!b || b.fly || b.out || m.hp <= 0) return false; if (b.air) return reachable(w, b); return dist2(m, b) < 1.5 && Math.abs(m.y - b.y) < 0.8 && Math.abs(wrap(yawTo(m.x, m.z, b.x, b.z) - m.yaw)) < 0.7 && m.pitch < -0.25 && !w.sp.walled(w.eye(m), v3(b.x, b.y + 0.12, b.z)); }
 export function takeBot(w: World): void { if (w.link) { w.link("takeBot", []); w.bot = null; return; } if (!w.bot) return; w.bot = null; w.me.gearN++; }
 /** 쐐기를 박거나 뺀다. 문 밑에 괴는 것이라 박은 쪽에서만 뺄 수 있다. */
 export function setWedge(w: World, d: Door, by: Actor, on: boolean, but?: number): boolean {

@@ -1,15 +1,15 @@
 // 입은 것: 고른 방탄복, 헬멧, 탄창 주머니, 섬광탄만 그린다. 모델에는 모두 들어 있고, 입지 않은 것은 크기를 0으로 접는다.
 import * as THREE from "three";
 import { JOINTS, WEAR } from "../art/model/people";
-import { like, type VestId } from "../sim/arms";
+import { like, type VestId, plated } from "../sim/arms";
 
 /** 탄창 주머니의 모양을 빌려 오는 총. */
-const pouchOf = (m: string): string => (m === "mp7" || m === "ump45" || m === "thompson" ? "mp5a5" : m === "m590m" || m === "garand" ? "m4a1" : like(m));
+const pouchOf = (m: string): string => (m === "mp7" || m === "ump45" || m === "thompson" ? "mp5a5" : m === "m590m" || m === "garand" || m === "x95" ? "m4a1" : like(m));
 export interface Worn { vest: VestId; helmet: boolean; /** 방탄 면갑 */ face?: boolean; /** 주무기: 탄창 주머니가 따라간다 */ main: string; bangs: number }
 /** 이 뼈를 그리는가. */
 export function wears(name: string, o: Worn): boolean {
-  const v = o.vest; if (name === "plate" || name === "soft") return v === name; if (name === "bare") return v === "none"; if (name === "helm") return o.helmet; if (name === "visor") return !!o.face; if (name === "hair") return !o.helmet;
-  if (name.startsWith("p_")) return v === "plate" && name === `p_${pouchOf(o.main)}`; if (name.startsWith("s_")) return v !== "plate" && name === `s_${pouchOf(o.main)}`; if (name.startsWith("bang")) return +name[4] < o.bangs; return true;
+  const v = o.vest; if (name === "plate") return plated(v); if (name === "soft") return v === name; if (name === "bare") return v === "none"; if (name === "helm") return o.helmet; if (name === "visor") return !!o.face; if (name === "hair") return !o.helmet;
+  if (name.startsWith("p_")) return plated(v) && name === `p_${pouchOf(o.main)}`; if (name.startsWith("s_")) return !plated(v) && name === `s_${pouchOf(o.main)}`; if (name.startsWith("bang")) return +name[4] < o.bangs; return true;
 }
 const HOST = WEAR.map((b) => JOINTS.findIndex((j) => j.name === b.parent));
 /** 뼈의 행렬을 채운다. hide는 가릴 뼈(앉아서 내려다볼 때의 윗몸). */

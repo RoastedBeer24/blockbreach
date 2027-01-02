@@ -1,6 +1,7 @@
 // 진압 모드: 적이 많고 함정과 숨은 척하는 적이 없다. 시민은 구하는 것이 임무의 목표인 맵에 한 명만 있다.
 import type { Spot } from "../maps/types";
 import { GUNS } from "./arms";
+import { hood } from "./bank";
 import { dist3, v3 } from "./math";
 import type { World } from "./world";
 
@@ -25,7 +26,7 @@ export function castCrush(w: World, first: string[] = []): void {
   const l = R.shuffle([...D.sus]), key = (s: Spot) => `${s.room}${s.y}`, far = (s: Spot) => w.actors.every((a) => a.side === "cop" || dist3(a, s) > 1.1); let left = first.length * 2;
   for (const k of kinds) {
     const ok = l.filter(far), own = left-- > 0 ? ok.filter((s) => first.includes(s.room)) : [], s = (own.length ? own : ok.length ? ok : l).reduce((a, b) => ((used.get(key(b)) ?? 0) < (used.get(key(a)) ?? 0) ? b : a)); l.splice(l.indexOf(s), 1); used.set(key(s), (used.get(key(s)) ?? 0) + 1);
-    const a = w.enlist(s, k, C.vest); a.brain!.fake = a.brain!.fake && R.chance(0.5); if (!l.length) break;
+    const a = w.enlist(s, k, C.vest); a.brain!.fake = a.brain!.fake && R.chance(0.5); if (D.id === "bank" && R.chance(0.3)) hood(a); if (!l.length) break;
   }
   if (!C.save) return; const s = R.pick(D.civ.filter((q) => w.actors.every((a) => a.side === "cop" || dist3(a, q) > 0.9))), c = w.add({ side: "civ", model: C.save.model, name: C.save.name, x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) }); c.pose = "cower"; c.torch = false;
   // 같은 방의 권총을 든 적이 방패로 삼을 수 있다

@@ -17,9 +17,9 @@ const PISTOL_R: Hold = { at: [2.7, -3.9, 6.4], f: [-0.17, 0.08, -0.98], p: [-0.9
 export const GRIPS: Record<string, Spot> = { vfg: { at: [-2.9, -0.6, -21.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } }, afg: { at: [-4.6, -1.6, -19.6], f: [0.52, 0.16, -0.84], p: [0.5, 0.84, 0.2], c: { ...CURL.clamp, index: [2, 52, 40, 24] } }, fold: { at: [-2.9, -4.4, -8.2], f: [0.2, 0.06, -0.98], p: [0.95, -0.06, 0.22], c: { ...CURL.trigger, index: [2, 74, 84, 46], thumb: [12, 40, 0, -20, -8] } } };
 GRIPS.stub = { ...GRIPS.vfg, at: [-3, -1.6, -15] };
 /** 탄창의 크기가 다르면 쥐는 자리도 옮긴다 (cm). */
-export const BOXES: Record<string, [number, number, number]> = { d60: [-4.4, -3, 1], m20: [0, 7.2, -1.5], l33: [0, -6.4, 2.3], t20: [0, 5, 0] };
+export const BOXES: Record<string, [number, number, number]> = { d60: [-4.4, -3, 1], m20: [0, 7.2, -1.5], l33: [0, -6.4, 2.3], t20: [0, 5, 0], w8: [0, -1.2, 0.4] };
 export const low = (s: Hold, y: number, z = 0): Spot => ({ ...s, at: [s.at[0], s.at[1] + y, s.at[2] + z] });
-GRIPS.kvfg = low(GRIPS.vfg, -2); GRIPS.gvfg = low(GRIPS.vfg, -1.2);
+GRIPS.kvfg = low(GRIPS.vfg, -2); GRIPS.gvfg = low(GRIPS.vfg, -1.2); GRIPS.tvfg = { ...GRIPS.vfg, at: [-2.9, -1.8, -11.4] };
 export const RIG: Record<string, Rig> = (() => {
   const m4Mag: Hold = { at: [-4.2, -9.6, -3.6], f: [0.36, 0.22, -0.9], p: [0.93, 0, 0.36], c: CURL.mag }, m4L: Hold = { at: [-5.4, 0.9, -20.4], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp };
   const mpMag: Hold = { at: [-4.1, -8.8, -5.2], f: [0.34, 0.16, -0.92], p: [0.94, 0, 0.32], c: CURL.mag }, mpL: Hold = { at: [-5.6, -0.4, -16.4], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp };
@@ -110,6 +110,22 @@ const tip = (s: Spot): Spot => { const M = new THREE.Matrix4().makeRotationX((BR
   RIG.gl06 = { right: { ...copy(M).right, at: [2.8, -4.4, 6.2] }, left, hip: [9.2, -14.8, -35], ads: 20, elbowL: [-30, -46, 6], elbowR: [27, -40, 16], kick: { z: 7.5, up: 9, roll: 3, x: 0.6 },
     spots: { mag: load, magLow: { ...load, at: [load.at[0] - 3, load.at[1] + 4.6, load.at[2] + 7.4] }, open: tip(left), pouch: { ...POUCH, at: [-14, -38, -14] } },
     wet: { left: [[0, "left"], [0.06, "left"], [0.14, "open"], [0.19, "open"], [0.28, "mag"], [0.33, "mag"], [0.42, "magLow"], [0.52, "pouch"], [0.57, "pouch"], [0.7, "magLow"], [0.78, "mag"], [0.82, "mag"], [0.89, "open"], [0.95, "left"], [1, "left"]], gun: [[0, 0, 0, 0, 0, 0, 0], [0.08, -1.4, 1, 5, 9, 7, 6], [0.2, -2.6, 2.4, 9, 20, 12, 9], [0.55, -2.8, 2, 9, 17, 14, 7], [0.8, -2.6, 2.4, 9, 20, 12, 9], [0.95, -1, 1, 3, 4, 4, 2], [1, 0, 0, 0, 0, 0, 0]], out: 0.32, in: 0.78, bumps: [[0.13, -0.7], [0.78, -0.6], [0.945, 1.8]] } };
+}
+{ // 다섯째 묶음
+  const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig, K = RIG.mp5a5;
+  { const r = copy(RIG.sr25); RIG.scarh = { ...r, left: { ...r.left, at: [-5.6, 0.2, -23] }, hip: [9.6, -16.6, -35], kick: { z: 4.6, up: 4.6, roll: 2.6, x: 0.55 }, sel: { at: [3.1, 0.6], to: [0, 45, 90] } }; }
+  RIG.fiveseven = { ...copy(RIG.glock17), kick: { z: 1.9, up: 6.2, roll: 1.4, x: 0.3 } }; RIG.m1911 = { ...copy(RIG.glock17), kick: { z: 3.5, up: 12.4, roll: 2.6, x: 0.5 } };
+  // X95: 탄창이 손잡이 뒤에 있다. 총을 앞으로 내밀고 기울여 왼손이 겨드랑이 쪽으로 들어간다. 다 쏜 뒤에는 탄창 바로 뒤의 멈치를 엄지로 민다
+  const mag: Hold = { at: [-4.3, -10.4, 20.6], f: [0.36, 0.2, -0.91], p: [0.93, 0, 0.36], c: CURL.mag }, gun: Reload["gun"] = [[0, 0, 0, 0, 0, 0, 0], [0.13, -3.4, 3, 11, 9, 12, -17], [0.26, -4, 3.9, 15, 13, 14, -23], [0.5, -4.2, 3.3, 15, 10, 16, -25], [0.72, -4, 4.2, 15, 15, 14, -23], [0.88, -2.8, 2.6, 9, 8, 9, -13], [1, 0, 0, 0, 0, 0, 0]];
+  RIG.x95 = { ...copy(K), left: { at: [-5.5, -1.3, -10.6], f: [0.62, 0.05, -0.78], p: [0.1, 0.99, 0.06], c: CURL.clamp }, hip: [9.2, -16.2, -37], ads: 20, kick: { z: 2.2, up: 1.6, roll: 1.2, x: 0.28 }, sel: { at: [2.4, 1], to: [0, 90, 180] },
+    spots: { mag, magLow: low(mag, -11, 1), side: { at: [-12, -7, 8], f: [0.5, 0.1, -0.86], p: [0.9, 0.1, 0.36], c: CURL.flat }, pouch: { ...POUCH, at: [-14, -40, -9] }, tap: { at: [-3.4, -21.6, 9.6], f: [0.44, 0.3, -0.84], p: [0.36, 0.92, 0.14], c: CURL.slap }, catch: { at: [-5.8, -9.4, 25.2], f: [0.4, 0.5, -0.77], p: [0.86, -0.1, 0.44], c: { ...CURL.mag, thumb: [16, 30, 0, 4, 4] } } },
+    wet: { left: [[0, "left"], [0.04, "left"], [0.11, "side"], [0.19, "mag"], [0.25, "mag"], [0.35, "magLow"], [0.47, "pouch"], [0.51, "pouch"], [0.67, "magLow"], [0.76, "mag"], [0.82, "mag"], [0.9, "side"], [0.985, "left"]], gun, out: 0.24, in: 0.76, bumps: [[0.24, -0.5], [0.755, 1.6]] },
+    dry: { left: [[0, "left"], [0.035, "left"], [0.1, "side"], [0.17, "mag"], [0.22, "mag"], [0.31, "magLow"], [0.41, "pouch"], [0.45, "pouch"], [0.59, "magLow"], [0.67, "mag"], [0.73, "mag"], [0.79, "catch"], [0.83, "catch"], [0.9, "side"], [0.985, "left"]], gun, out: 0.21, in: 0.67, rel: 0.81, bumps: [[0.21, -0.5], [0.665, 1.6], [0.81, 1]] } };
+  // 파이슨: 왼손으로 약실을 밀어 젖히고, 총구를 들어 앞의 막대를 눌러 여섯 탄피를 쏟고, 총구를 숙여 장전기로 여섯 발을 한꺼번에 꽂는다
+  const drum: Spot = { at: [-9.2, -1.4, 0.2], f: [0.56, 0.3, -0.77], p: [0.82, 0.3, 0.48], c: { ...CURL.mag, thumb: [20, 30, 0, 10, 8] } }, knob = pinchAt([-3, 2, 0.4], [0.5, 0.5, -0.7], [0.72, -0.4, 0.5]);
+  RIG.python = { ...copy(RIG.glock17), hip: [6.5, -12, -42], kick: { z: 4, up: 14.5, roll: 2.8, x: 0.5 },
+    spots: { mag: knob, magLow: { ...knob, at: [knob.at[0] - 3, knob.at[1] - 3, knob.at[2] + 8] }, drum, rod: { at: [-11.8, 1.2, -15.2], f: [0.98, 0.1, 0.14], p: [-0.14, 0, 0.99], c: CURL.fist }, pouch: { ...POUCH, at: [-13, -38, -16], c: CURL.tips }, off: { ...drum, at: [-12, -3, 1], c: CURL.flat } },
+    wet: { left: [[0, "left"], [0.1, "drum"], [0.18, "drum"], [0.25, "rod"], [0.3, "rod"], [0.35, "off"], [0.43, "pouch"], [0.47, "pouch"], [0.61, "magLow"], [0.7, "mag"], [0.745, "mag"], [0.8, "off"], [0.855, "drum"], [0.9, "drum"], [0.985, "left"]], gun: [[0, 0, 0, 0, 0, 0, 0], [0.1, -1.4, 3, 5, 8, 8, -8], [0.18, -1.6, 3.4, 5, 22, 8, -6], [0.25, -1.6, 4, 4, 46, 4, -2], [0.32, -1.6, 4, 4, 46, 4, -2], [0.44, -2, 3.6, 6, -2, 8, -8], [0.6, -2, 4.2, 6, -20, 8, -10], [0.76, -2, 4.2, 6, -20, 8, -10], [0.88, -1.2, 2.6, 4, 2, 5, -6], [1, 0, 0, 0, 0, 0, 0]], out: 0.28, in: 0.7, bumps: [[0.13, -0.5], [0.275, 1.1], [0.695, -1.3], [0.89, -1.1]] } }; delete RIG.python.dry;
 }
 { const copy = (r: Rig): Rig => JSON.parse(JSON.stringify(r)) as Rig; RIG.r870bb = copy(RIG.r870); RIG.r870bb.kick = { z: 5, up: 7, roll: 2, x: 0.5 }; RIG.vks = copy(RIG.m4a1); RIG.vks.kick = { z: 0.7, up: 0.6, roll: 0.4, x: 0.1 }; delete RIG.vks.sel; }
 for (const r of Object.values(RIG)) if (r.wet && !r.dry) r.dry = r.wet;

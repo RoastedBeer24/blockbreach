@@ -4,6 +4,7 @@ import { GUNS } from "./arms";
 import { setWedge } from "./tools";
 import { crawl, nestNear } from "./duty";
 import { stays } from "./bank";
+import { gawk } from "./drone";
 import { rouse, stepJob, type Job } from "./deal";
 import { parley, prey, seize, stepHostage } from "./hostage";
 import { nook, plight, rise, stepCalm, stepNook, type Habit, type Nook } from "./habits";
@@ -12,7 +13,7 @@ import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./m
 import { DT, type Actor, type World } from "./world";
 
 export interface Brain {
-  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 방패에 막힌 발 */ foiled?: number; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number; /** 모텔: 소리를 듣고 하는 일 */ job?: Job; /** 평온할 때 하는 일 */ habit?: Habit; /** 숨으러 가는 가구 */ den?: { prop: number; k: "closet" | "bed"; at: V3 } | null; /** 막으러 가는 문과 하고 있는 때 */ bar?: { door: number; t: number } | null; barred?: boolean; /** 붙어 싸우는 엄폐물과, 다시 찾아볼 때 */ nook?: Nook | null; nookT?: number; /** 처지가 이보다 나빠지면 손을 든다 */ grit?: number; /** 항복을 거절한 때의 처지 */ held?: number; /** 놀란 정도: 2면 끝까지 마음을 놓지 않는다 */ wary?: number; /** 도우러 가거나 물러날지 다시 살피는 때 */ helpT?: number; backT?: number; /** 뛰어서 간다 */ rush?: boolean }
+  mode: "calm" | "alert" | "look" | "fight" | "hide" | "flee" | "take" | "hostage"; nerve: number; t: number; think: number; notice: number; react: number; err: number; burst: number; press: number; home: V3; last: V3 | null; lastT: number; target: number; seen: boolean; fake: boolean; fakeT: number; cops: number; moved: number; /** 드론을 본 지 얼마나 되었는가 */ bug?: number; shotAt: number; goal: V3 | null; /** 집 안을 돌아다니는가 */ rover: boolean; /** 매복할 자리로 가는 중 */ post: boolean; /** 벽이나 문 너머로 더 쏠 발 */ spray: number; wait: number; /** 인질을 잡을 생각이 있는가 */ taker: boolean; /** 인질극의 긴장 0..1 */ grip: number; trust: number; talkAt: number; warned: boolean; /** 방패에 막힌 발 */ foiled?: number; /** 머리를 내밀고 있는가 */ peek: boolean; /** 붙잡은 때 */ since: number; /** 물러서 준 덕에 늘어난 시간 */ more?: number; /** 시간이 다 되어 간다고 알린 횟수 */ told?: number; /** 옆으로 돌아가는 중 */ flank?: boolean; /** 다음에 놀랄 수 있는 때 */ jolt: number; /** 맞고 난 뒤 아직 마음을 정하지 않았다 */ hurtT: number; /** 모텔: 소리를 듣고 하는 일 */ job?: Job; /** 평온할 때 하는 일 */ habit?: Habit; /** 숨으러 가는 가구 */ den?: { prop: number; k: "closet" | "bed"; at: V3 } | null; /** 막으러 가는 문과 하고 있는 때 */ bar?: { door: number; t: number } | null; barred?: boolean; /** 붙어 싸우는 엄폐물과, 다시 찾아볼 때 */ nook?: Nook | null; nookT?: number; /** 처지가 이보다 나빠지면 손을 든다 */ grit?: number; /** 항복을 거절한 때의 처지 */ held?: number; /** 놀란 정도: 2면 끝까지 마음을 놓지 않는다 */ wary?: number; /** 도우러 가거나 물러날지 다시 살피는 때 */ helpT?: number; backT?: number; /** 뛰어서 간다 */ rush?: boolean }
 const up = (w: World, a: Actor) => !!w.gunOf(a);
 
 export function hearSuspect(w: World, a: Actor, p: V3, radius: number, by: Actor | null): void {
@@ -111,7 +112,7 @@ export function stepSuspect(w: World, a: Actor): void {
   // 들켰다 싶으면 곁의 민간인을 붙잡으러 간다
   if (b.think === 0.1 && b.mode !== "calm" && b.mode !== "take" && b.mode !== "flee" && a.reload <= 0 && (b.taker || (b.press > 0.25 && w.rng.chance(0.01)))) { const c = prey(w, a); if (c && !w.cops().some((q) => dist3(q, c) < dist3(a, c))) { b.mode = "take"; b.target = c.id; b.t = 6; b.goal = null; b.post = false; } }
   if (b.job && stepJob(w, a)) return;
-  const g = w.gunOf(a), knife = g?.id === "knife"; if (g && g.load <= 0 && a.reload <= 0) w.startReload(a);
+  const g = w.gunOf(a), knife = g?.id === "knife"; if (g && g.load <= 0 && a.reload <= 0) w.startReload(a); if ((w.bot?.air || w.seats.length) && gawk(w, a)) return;
   a.crouch = damp(a.crouch, (b.mode === "hide" || (b.mode === "alert" && !b.post && b.nerve < 0.75)) && !b.seen ? 1 : a.reload > 0 && b.mode === "fight" ? 1 : 0, 5, DT);
   switch (b.mode) {
     case "calm": {

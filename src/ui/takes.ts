@@ -15,7 +15,7 @@ export const load = (ac: BaseAudioContext): Promise<void> => (job ??= (moreSound
 export function take(key: string): Take | null { const l = bank.get(key); if (!l) return null; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === last.get(key)) i = (i + 1) % l.length; last.set(key, i); return l[i]; }
 /** 끝과 처음을 x초 겹쳐 이음매 없이 도는 소리를 만든다. */
 export function seam(ac: BaseAudioContext, b: AudioBuffer, skip: number, x: number): AudioBuffer | null { const r = b.sampleRate, s = Math.round(r * skip), m = Math.round(r * x), n = b.length - s * 2 - m; if (n < m) return null; const out = ac.createBuffer(b.numberOfChannels, n, r); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c), q = out.getChannelData(c); q.set(d.subarray(s, s + n)); for (let i = 0; i < m; i++) { const a = i / m; q[i] = d[s + i] * Math.sqrt(a) + d[s + n + i] * Math.sqrt(1 - a); } } return out; }
-export function loop(ac: BaseAudioContext, key: string): AudioBuffer | null { const k = bank.get(key)?.[0]; return k ? seam(ac, k.b, 0.1, 1.5) : null; }
+export function loop(ac: BaseAudioContext, key: string): AudioBuffer | null { if (key === "drone" && !bank.get(key)) return whirr(ac); const k = bank.get(key)?.[0]; return k ? seam(ac, k.b, 0.1, 1.5) : null; }
 /** 이어 도는 음악. */
 export async function tune(ac: BaseAudioContext, key: string): Promise<AudioBuffer | null> { const s = (moreMusic ? await moreMusic().catch(() => MUSIC) : MUSIC)[key]; return s ? seam(ac, await ac.decodeAudioData(bytes(s)), 0, 4) : null; }
 /** 더빙. 수가 많아 미리 풀지 않고 말할 때 푼다 (한마디에 몇 밀리초). 최근 것 몇십 개만 쥐고 있는다. */
@@ -24,3 +24,5 @@ export function line(ac: BaseAudioContext, who: Voice | "hq" | "chief", c: strin
   const side = who === "hq" || who === "chief" ? null : /^s\d$/.test(who) ? "sus" : who === "man" || who === "woman" || who === "elder" ? "civ" : "cop", key = [who, ...(side ? STAND[side] : [])].map((v) => `${v}/${c}`).find((k) => said[k]); if (!key) return null;
   let p = lips.get(key); if (p) { lips.delete(key); lips.set(key, p); return p; } p = ac.decodeAudioData(bytes(said[key])).then((b) => b, () => null); lips.set(key, p); if (lips.size > 40) lips.delete(lips.keys().next().value!); return p;
 }
+/** 날개 넷의 윙윙거림: 조금씩 어긋난 네 음과 바람 소리. 녹음이 있으면 그것을 쓴다. */
+function whirr(ac: BaseAudioContext): AudioBuffer { const r = ac.sampleRate, n = r * 2, b = ac.createBuffer(1, n, r), d = b.getChannelData(0), F = [178, 183.5, 190, 195.5]; let lp = 0; for (let i = 0; i < n; i++) { const t = i / r; let s = 0; for (const f of F) { const p = (t * f) % 1; s += (p * 2 - 1) * 0.16 + Math.sin(t * f * 12.566) * 0.1 + Math.sin(t * f * 6.283 * 7) * 0.035; } lp += (Math.random() * 2 - 1 - lp) * 0.35; d[i] = (s + lp * 0.3) * 0.5; } return b; }

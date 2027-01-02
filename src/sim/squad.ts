@@ -1,5 +1,5 @@
 // 팀원 AI와 명령. 명령은 전체, 조, 한 명 단위로 내린다.
-import { GUNS, like, fits870 } from "./arms";
+import { GUNS, like, fits870, shieldy } from "./arms";
 import { clamp, damp, dist2, dist3, fwd, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import type { Door } from "./space";
 import { blow, force, NEEDS, plant, risk, standoff, workAt, WORK, type Force } from "./tools";
@@ -52,8 +52,8 @@ export function command(w: World, c: Cmd): boolean {
   const slots = stackSlots(w, d, side, l.length), who: Actor[] = []; for (const p of slots) { const q = l.filter((a) => !who.includes(a)).sort((a, b) => dist3(a, p) - dist3(b, p))[0]; if (q) who.push(q); } if (!who.length) { w.say(l[0], "cant", true); return false; } // 자리마다 가까운 사람을 세워 서로 엇갈리지 않게 한다
   for (const a of l) if (!who.includes(a)) a.order = { k: "hold", p: v3(a.x, a.y, a.z), yaw: a.yaw };
   // 방패를 든 사람이 앞에 서고, 문은 도구를 가진 사람이 맡는다
-  const lead = who.findIndex((a) => a.gear === "shield"); if (lead > 0) [who[0], who[lead]] = [who[lead], who[0]];
-  if (g.how in NEEDS) { const q = who.find((a) => able(a, g.how as Force)); if (q) g.worker = q.id; else { g.how = "open"; w.say(who[0], "cant", true); } } g.worker ??= (who.find((a) => a.gear !== "shield") ?? who[0]).id;
+  const lead = who.findIndex((a) => shieldy(a.gear)); if (lead > 0) [who[0], who[lead]] = [who[lead], who[0]];
+  if (g.how in NEEDS) { const q = who.find((a) => able(a, g.how as Force)); if (q) g.worker = q.id; else { g.how = "open"; w.say(who[0], "cant", true); } } g.worker ??= (who.find((a) => !shieldy(a.gear)) ?? who[0]).id;
   g.ids = who.map((a) => a.id);
   who.forEach((a, i) => { const p = slots[i]; a.order = { k: "stack", p, yaw: yawTo(p.x, p.z, d.def.x, d.def.z), g }; });
   w.squad.groups.push(g); w.say(who[0], "stack", true);
@@ -235,7 +235,7 @@ export function stepOfficer(w: World, a: Actor): void {
       w.halt(a); a.aiming = false; a.crouch = damp(a.crouch, 1, 6, DT); a.pitch = damp(a.pitch, -0.2, 4, DT); if (T || !calmAt(w, a)) { a.order = o.back; return; } o.t += DT; if (o.t > 3) { a.kits--; a.bleed = a.leak = 0; a.legs *= 0.4; a.arms *= 0.4; a.hp = Math.min(100, a.hp + 30); a.order = o.back; } return;
     }
     case "follow": {
-      const mates = w.actors.filter((b) => b.side === "cop" && b !== w.me && b.hp > 0 && b.order?.k === "follow").sort((p, q) => +(q.gear === "shield") - +(p.gear === "shield")), i = mates.indexOf(a), me = w.me;
+      const mates = w.actors.filter((b) => b.side === "cop" && b !== w.me && b.hp > 0 && b.order?.k === "follow").sort((p, q) => +(shieldy(q.gear)) - +(shieldy(p.gear))), i = mates.indexOf(a), me = w.me;
       // 내가 지나온 길을 줄지어 따른다
       let need = 1.15 + i * 0.85, p: V3 | null = null, prev: V3 = me;
       for (let q = w.trail.length - 1; q >= 0; q--) { const c = w.trail[q], d = dist3(prev, c); if (need <= d) { const k = need / d; p = v3(prev.x + (c.x - prev.x) * k, prev.y + (c.y - prev.y) * k, prev.z + (c.z - prev.z) * k); break; } need -= d; prev = c; }
@@ -272,7 +272,7 @@ export function stepOfficer(w: World, a: Actor): void {
 }
 /** 인질범의 머리가 드러나는 자리로 돌아가, 곧은 사선이 나면 쏜다. */
 function snipe(w: World, a: Actor, o: Extract<Order, { k: "snipe" }>): void {
-  const b = w.actors[o.id], g = w.gunOf(a); if (b.hp <= 0 || b.grab < 0) { if (a.slot && a.gear !== "shield") { a.slot = 0; a.swap = 0.5; } a.order = o.back; return; }
+  const b = w.actors[o.id], g = w.gunOf(a); if (b.hp <= 0 || b.grab < 0) { if (a.slot && !shieldy(a.gear)) { a.slot = 0; a.swap = 0.5; } a.order = o.back; return; }
   if (g && (like(g.id) === "r870" || GUNS[g.id].soft) && a.slot !== 1) { a.slot = 1; a.swap = 0.5; } a.aiming = true; const at = w.eye(b), e = w.eye(a), off = w.aimAt(a, at, 6);
   if (dist2(a, b) < 9 && w.clearShot(e, at, a, b)) { w.halt(a); o.t += DT; if (o.t > 0.7 && off < 0.012 && a.swap <= 0) w.pull(a, at, 0.004); return; }
   o.t = 0; o.w += DT;

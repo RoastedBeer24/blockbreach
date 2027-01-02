@@ -9,6 +9,8 @@ import type { Actor, World } from "./world";
 /** 금고의 일당: 누구인지, 언제 올라오는지, 지금 어디까지 왔는지 (0 챙기는 중, 1 곧 나온다, 2 올라온다) */
 export interface Heist { crew: number[]; at: number; stage: 0 | 1 | 2; to: V3[] }
 const DOWN = new Set(["vhall", "vault", "boxes", "count"]);
+/** 방독면을 쓴 적: 최루탄과 최루액이 듣지 않는다. */
+export const hood = (a: Actor): void => { a.mask = a.masked = true; };
 export function castBank(w: World): void {
   const R = w.rng, D = w.map.def, T = D.tune!, n = R.int(T.sus[0], T.sus[1]), below = R.int(3, 4); w.setEase(T.ease);
   const clear = (s: Spot, d = 1.1) => w.actors.every((a) => a.side === "cop" || dist3(a, s) > d), take = (l: Spot[], ok: (s: Spot) => boolean, cap = 1): Spot | undefined => { const used = (s: Spot) => w.actors.filter((a) => a.brain && w.roomOf(a) >= 0 && D.rooms[w.roomOf(a)].id === s.room).length, i = l.findIndex((s) => ok(s) && clear(s) && used(s) < cap); return i < 0 ? undefined : l.splice(i, 1)[0]; };
@@ -20,6 +22,7 @@ export function castBank(w: World): void {
   // 나머지는 위층과 직원의 방을 돈다
   for (let i = up.length + crew.length; i < n; i++) { const s = take(spots, (q) => q.room !== "lobby" && !DOWN.has(q.room)); if (!s) break; w.enlist(s, plain(), T.vest); }
   layTraps(w, w.sp.doors.filter((d) => /뒷문|차고 안문|창구 뒷문|지하 동쪽 계단문|지하 북쪽 계단문|옥상 문/.test(d.def.name ?? "")), 0.1 + (1 - w.ease) * 0.2);
+  { const l = R.shuffle(w.actors.filter((a) => a.brain && !/tank|heavy/.test(a.model))), k = R.int(2, 3); l.slice(0, k).forEach(hood); w.actors.filter((a) => a.model === "sus_heavy").slice(0, 1).forEach(hood); } // 몇은 방독면을 쓰고 왔다
   // 인질: 여섯쯤은 객장 바닥에, 하나나 둘은 지하에, 나머지는 들키지 않고 숨어 있다
   const cs = R.shuffle([...D.civ]), m = R.int(8, 10), deep = R.int(1, 2), who = R.shuffle(["civ_man", "civ_woman", "civ_man_b", "civ_woman_b", "civ_elder", "clerk", "civ_woman", "civ_man_b", "civ_woman_b", "civ_man"]);
   const seat = (s: Spot, name: string, kept: boolean) => { const a = w.add({ side: "civ", model: who.pop()!, name, x: s.x, y: s.y, z: s.z, yaw: R.range(-3, 3) }); a.pose = kept || R.chance(0.7) ? "cower" : "stand"; a.torch = false; a.kept = kept; return a; };

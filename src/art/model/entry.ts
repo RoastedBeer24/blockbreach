@@ -24,6 +24,16 @@ const shield = tool("batshield", [], (b) => {
   add("body", [-9, -1.4, -6.7], [-6.2, 1.4, 1.3], M.aluDark); add("body", [6.2, -1.4, -6.7], [9, 1.4, 1.3], M.aluDark); tube("body", "x", 0, 0, 1.55, -6.6, 6.6, M.ribs); tube("body", "x", 0, 0, 1.2, -8.6, 8.6, M.steel);
   add("body", [5.6, 10.4, -6.7], [11.4, 13, -6.45], M.white); write(add as never, "IIIA", 8.5, 12.5, 0.32, -6.42, M.hole, true); write(add as never, "BATSHIELD", -7, 12.4, 0.26, -6.55, mat(G.white, { v: 0.5, g: 0.1 }), true); strip("body", [[-24, -5.4], [-30, -4.4], [-36, -5.4]], 0.5, 1.6, pad);
 }, 2.2);
+/** 소총 방패 (Safariland Assault II VP): 한 장으로 누른 두꺼운 판. 크기와 창의 자리는 위의 방패와 같다. */
+const bunker = tool("bunker", [], (b) => {
+  const { add, tube } = b, skin = mat(G.alu, { v: 0.58, g: 0.12, w: 0.24, n: 0.16 }), pad = mat(G.poly, { v: 0.34, g: 0.04, n: 0.16 }), edge = mat(G.rubber, { v: 0.62, g: 0.08, w: 0.2 }), S = SHIELD, [x0, y0, x1, y1] = S.win;
+  add("body", [x0, S.low + 1.2, -9.6], [x1, y0, -5.8], skin); add("body", [x0, y1, -9.6], [x1, S.top - 1, -5.8], skin); for (const s of [-1, 1]) { const p = (a: number, c: number, y: number, q: number, z0: number, z1: number, m: ReturnType<typeof mat>) => add("body", [s > 0 ? a : -c, y, z0], [s > 0 ? c : -a, q, z1], m); const inner = s > 0 ? x1 : -x0; p(inner, 24.4, S.low + 1.2, 13, -9.6, -5.8, skin); p(inner, 19, 13, S.top - 1, -9.6, -5.8, skin); p(24.2, 25.6, S.low, 13.4, -10, -5.4, edge); p(18.8, 20, 13, S.top, -10, -5.4, edge); p(18.8, 25.6, 12.4, 13.8, -10, -5.4, edge); }
+  add("body", [-25.4, S.low, -10], [25.4, S.low + 1.5, -5.4], edge); add("body", [-19.8, S.top - 1.2, -10], [19.8, S.top, -5.4], edge);
+  for (const [a, c] of [[[x0 - 2.2, y0 - 2.4, -10.8], [x1 + 2.2, y0, -5]], [[x0 - 2.2, y1, -10.8], [x1 + 2.2, y1 + 2, -5]], [[x0 - 2.2, y0, -10.8], [x0, y1, -5]], [[x1, y0, -10.8], [x1 + 2.2, y1, -5]]] as [[number, number, number], [number, number, number]][]) add("body", a, c, M.aluDark); for (const x of [-15, -5, 7, 17]) for (const y of [y0 - 1.2, y1 + 1]) tube("body", "z", x, y, 0.7, -11.1, -10.6, M.steel);
+  write(add as never, "POLICE", 0, 7, 1.75, -9.66, mat(G.white, { v: 0.78, g: 0.1, w: 0.05 })); for (const y of [-14, -26, -38]) add("body", [-22, y, -9.9], [22, y + 1.1, -9.5], mat(G.alu, { v: 0.42, g: 0.1 })); add("body", [-5, -23.4, -12.6], [5, -18.6, -9.6], M.poly); tube("body", "z", 0, -21, 1.9, -13.2, -12.4, M.lens);
+  add("body", [-15, S.low + 5, -5.9], [15, -6, -4.8], pad); add("body", [-6, -22, -5], [6, -8, -2.8], mat(G.poly, { v: 0.44, g: 0.05, n: 0.14 })); for (const y of [-19, -11.6]) { add("body", [-7.6, y - 1.7, -5], [-6, y + 1.7, -1.4], pad); add("body", [6, y - 1.7, -5], [7.6, y + 1.7, -1.4], pad); }
+  add("body", [-9, -1.4, -5.9], [-6.2, 1.4, 1.3], M.aluDark); add("body", [6.2, -1.4, -5.9], [9, 1.4, 1.3], M.aluDark); tube("body", "x", 0, 0, 1.55, -6.6, 6.6, M.ribs); tube("body", "x", 0, 0, 1.2, -8.6, 8.6, M.steel); add("body", [5.6, 9, -5.9], [13, 11.4, -5.65], M.white); write(add as never, "LEVEL III", 9.2, 10.9, 0.2, -5.6, M.hole, true);
+}, 2.2);
 const halligan = tool("halligan", [], (b) => {
   const { add, tube, strip } = b, st = mat(G.steel, { v: 0.62, g: 0.5, w: 0.5, n: 0.12 }), pol = mat(G.bright, { v: 0.42, g: 0.7, w: 0.3 });
   tube("body", "z", 0, 0, 1.15, -34, 18, mat(G.steel, { v: 0.62, g: 0.5, w: 0.4, n: 0.1, long: true }, engrave([{ s: "PRO-BAR 30", side: -1, z: -20, y: 0.4, k: 0.18, c: ink }]))); for (let i = 0; i < 8; i++) tube("body", "z", 0, 0, 1.32, -8 + i * 1.8, -7 + i * 1.8, M.rubber);
@@ -97,4 +107,4 @@ const ladderFold = tool("climb_fold", [], (b) => {
   for (let i = 0; i < 12; i++) { const y = -32 + i * 5.7; add("body", [-18.6, y - 1.5, -1.9], [18.6, y + 1.5, 1.9], alu); for (const s of [-1, 1]) { add("body", [s > 0 ? 16.4 : -23.4, y - 2.5, -3.3], [s > 0 ? 23.4 : -16.4, y + 2.5, 3.3], collar); add("body", [s > 0 ? 13.4 : -16.2, y - 1, 1.6], [s > 0 ? 16.2 : -13.4, y + 0.6, 3], thumb); } }
   for (const x of [-9, 6]) { add("body", [x, -33, 1.9], [x + 3, 33, 2.5], M.stipple); add("body", [x, -33, -2.5], [x + 3, 33, -1.9], M.stipple); } add("body", [-3, 31.6, -1], [3, 36, 1], M.stipple);
 }, 3);
-export const entry: ModelDef[] = [ladder, ladderFold, shield, halligan, picks, pickset, charge, clicker, slugs, robot, trip, medkit];
+export const entry: ModelDef[] = [ladder, ladderFold, shield, bunker, halligan, picks, pickset, charge, clicker, slugs, robot, trip, medkit];

@@ -58,6 +58,7 @@ export const LINES = {
   aside: ["문 앞에서 비켜! 터뜨린다!", "정면 비워! 폭파 대기!"],
   bang: ["섬광탄 투척!", "섬광탄! 눈 감아!"],
   gas: ["최루탄 투척!", "가스 들어간다! 방독면 써!"],
+  smoke: ["연막 친다!", "연막 올라간다. 지금 움직여."],
   choke: ["콜록! 콜록콜록!", "눈이… 눈이 안 떠져!", "숨을 못 쉬겠어!"],
   enter: ["진입! 진입!", "들어간다!", "가! 가! 가!"],
   clear: ["방 확보!", "이상 무!", "깨끗하다.", "비었다. 다음.", "구석까지 봤다. 이상 없다."],
@@ -99,6 +100,8 @@ export const LINES = {
   chatHouse: ["금고는 아직이야?", "이 집 사람들 조용히 시켜.", "창가에 서지 마.", "이웃이 본 거 아니야?"],
   chatMotel: ["살 사람은 언제 온대?", "상자 건드리지 말랬지.", "솔은 어디 있어?", "옆방 손님이 자꾸 쳐다봐."],
   chatCold: ["트럭은 몇 시에 와?", "얼어 죽겠네. 문 좀 닫아.", "직원들 다 센 거 맞아?", "위에서 잘 보고 있어?"],
+  drone: ["저건 또 뭐야?", "드론이다! 쏴 버려!"],
+  shrug: ["가스? 소용없어!", "우리도 방독면 있어!"],
   chatBank: ["아래는 얼마나 남았대?", "저 사람들 잘 지켜봐.", "금고는 거의 비웠어.", "밖에 경찰이 깔렸어."],
   thanks: ["고맙습니다… 고맙습니다…", "살았다… 정말 살았어요?", "와 줘서 고마워요."],
   freedCiv: ["숨을… 숨을 못 쉬겠어요…", "저 사람이 절 쏘려고 했어요…"],
@@ -174,7 +177,7 @@ export const RADIO = {
 export type Call = keyof typeof RADIO;
 export type Line = keyof typeof LINES;
 /** 팀원의 말이 급한 정도. 3은 남의 말을 끊고, 1과 2는 차례를 기다리고, 0은 바쁘면 하지 않는다. */
-export const RANK: Partial<Record<Line, number>> = { ffHit: 3, ffStop: 3, ffCiv: 3, ffZap: 3, muzzle: 2, refuse: 3, zapped: 3, contact: 3, blast: 3, aside: 3, pick: 2, pry: 2, slug: 3, charge: 2, bang: 3, gas: 3, noShot: 3, shout: 3, ram: 2, locked: 2, reload: 2, cover: 2, down: 2, enter: 2, ready: 2, rope: 2, hang: 2, clear: 2, notClear: 3, standoff: 3, clearAll: 2, cant: 2, cuffed: 1, secured: 1, bind: 1, care: 1, mend: 1, open: 1, stack: 1, yes: 1, snipe: 1, follow: 0, wait: 0, unseen: 0, ajar: 0, manDown: 3, freed: 2, gives: 2, dark: 1, hurtYou: 1, ack: 1, proof: 1, quiet: 0, nice: 0 };
+export const RANK: Partial<Record<Line, number>> = { ffHit: 3, ffStop: 3, ffCiv: 3, ffZap: 3, muzzle: 2, refuse: 3, zapped: 3, contact: 3, blast: 3, aside: 3, pick: 2, pry: 2, slug: 3, charge: 2, bang: 3, gas: 3, smoke: 3, noShot: 3, shout: 3, ram: 2, locked: 2, reload: 2, cover: 2, down: 2, enter: 2, ready: 2, rope: 2, hang: 2, clear: 2, notClear: 3, standoff: 3, clearAll: 2, cant: 2, cuffed: 1, secured: 1, bind: 1, care: 1, mend: 1, open: 1, stack: 1, yes: 1, snipe: 1, follow: 0, wait: 0, unseen: 0, ajar: 0, manDown: 3, freed: 2, gives: 2, dark: 1, hurtYou: 1, ack: 1, proof: 1, quiet: 0, nice: 0 };
 /** 한마디에 걸리는 시간(초). */
 export const span = (text: string) => 0.3 + text.length * 0.085;
 /** 녹음까지 헤아린 길이. c는 갈래.번호 */

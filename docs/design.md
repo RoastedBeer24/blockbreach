@@ -121,6 +121,8 @@
 | 기관단총 | HK MP7A1 | 4.6mm / 40 | 작고 관통력이 좋음 |
 | 기관단총 | HK MP5SD6 | 9mm / 30 | 총열을 감싼 소음기, 늘 조용하고 조금 약함 |
 | 기관단총 | HK UMP45 | .45 ACP / 25 | 느리고 묵직함 |
+| 소총 | IWI Tavor X95 | 5.56mm / 30 | 탄창이 손잡이 뒤, 아주 짧고 장전이 느림 |
+| 소총 | FN SCAR-H | 7.62mm / 20 | 연발, 세고 크게 튐 |
 | 저격소총 | KAC SR-25 K5 | 7.62mm / 20 | 반자동, 배율경, 방 안에서는 느림 |
 | 기관단총 | FN P90 | 5.7mm / 50 | 위에 얹은 50발 탄창 |
 | 발사기 | B&T GL06 | 40mm / 1 | 스펀지탄과 최루탄, 한 발씩 |
@@ -131,7 +133,7 @@
 
 ### 보조무기
 
-**Glock 17** (9mm / 17), SIG P320 (9mm / 17), Staccato P (9mm / 17, 덜 튐), HK USP45 (.45 ACP / 12), Desert Eagle Mark XIX (.50 AE / 7)
+**Glock 17** (9mm / 17), SIG P320 (9mm / 17), Staccato P (9mm / 17, 덜 튐), HK USP45 (.45 ACP / 12), Desert Eagle Mark XIX (.50 AE / 7), FN Five-seveN (5.7mm / 20), Colt M1911A1 (.45 ACP / 7), Colt Python (.357 / 6, 리볼버)
 
 **근접**: Gerber StrongArm 나이프. `V`로 든 것에 맞춰 친다: 긴 총은 개머리판, 권총은 탄창 바닥, 나이프는 날 (정해짐).
 
@@ -144,7 +146,9 @@
 ### 비살상, 투척, 진입 도구
 
 - 비살상: **Axon TASER 7** (2회 발사, 두꺼운 옷에는 실패할 수 있음), 빈백 전용 Remington 870, PepperBall 발사기, SABRE 최루 스프레이
-- 투척: **CTS 7290 섬광탄**, Defense Technology Triple-Chaser (CS), Defense Technology Stinger (고무탄)
+- 투척: **CTS 7290 섬광탄**, Defense Technology Triple-Chaser (CS), Defense Technology Stinger (고무탄), CTS 7290-9 다발 섬광탄(두 칸), Maximum Smoke 연막탄
+- 실내 드론(BRINC Lemur 2): 날려 보내 미리 보고 확성기로 외친다. 적이 쏘아 떨어뜨릴 수 있다
+- 전자 귀마개(3M Peltor ComTac VI): 발소리를 키우고 총성을 줄인다. 저절로 된다
 - 구급 키트(NAR CCRK): 쓰러진 대원과 민간인을 살린다. 세 번 쓴다
 - 진입 도구: **파성추, 문 쐐기**, 정찰 카메라(특수 장비: 문 밑의 판과 늘어나는 봉), 할리건 바, 자물쇠 따개, 폭파 장약
 
@@ -154,6 +158,8 @@
 |---|---|---|
 | **소프트 아머 IIIA** | 권총탄의 힘을 크게 줄임 (적이 입으면 9mm JHP 7발, FMJ 5발쯤) | 가벼움 |
 | **플레이트 캐리어 + IV 플레이트** (Crye JPC 2.0) | 소총탄까지, 판이 덮는 가슴과 등만 | 무거움 |
+| 가벼운 판 (Spartan Elaphros III) | AK의 소총탄까지, 강철심 탄에는 뚫림 | 중간 |
+| 소총 방패 (Safariland Assault II VP) | 소총탄, 철갑탄은 뚫림 | 아주 무거움 |
 | **헬멧** (Ops-Core FAST SF) | 권총탄과 파편, 소총탄은 뚫림 | 조금 무거움 |
 
 - 고른 방탄복, 헬멧, 탄창 주머니, 섬광탄이 몸에 그대로 보인다. 장비 창에서 앞뒤 모습을 보며 고른다 (정해짐).
@@ -207,7 +213,8 @@
 4. (들어갔다, 2027-01-01) B&T GL06, FN P90, 구급 키트(NAR CCRK), 접이식 사다리(Xtend+Climb 785P)
 5. (들어갔다, 2027-01-01) KAC SR-25 K5, HK MP5SD6, HK UMP45, Mossberg 590M, Staccato P와 위의 배율경, 탄창, 개머리판
 6. (들어갔다, 2027-01-01) M1 개런드, K2, Kel-Tec KSG, HK G36C, Desert Eagle, 톰슨 M1A1. 부품은 그 총에 실제로 달 수 있는 것만 둔다
-7. 미룬 것: FN Five-seveN, 벽 투시 레이더(Range-R). 사용자가 일단 빼기로 했다
+7. (들어갔다, 2027-01-02) 연막탄, 다발 섬광탄, 전자 귀마개, 실내 드론, 가벼운 판, 소총 방패, 탄창 주머니, FN SCAR-H, IWI Tavor X95, FN Five-seveN, Colt M1911A1, Colt Python. 적에게는 Micro Uzi, 자른 쌍열 산탄총, 방독면
+8. 미룬 것: 벽 투시 레이더(Range-R). 사용자가 일단 빼기로 했다
 
 새 총은 처음부터 부품을 따로 떼고 붙일 수 있게 만든다. 투척물은 주머니 네 칸에 섞어 담고, `4`를 길게 눌러 고른다. 문 여는 도구는 지금의 문 메뉴에 넣는다.
 

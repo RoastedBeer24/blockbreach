@@ -28,6 +28,7 @@ const CASE: Record<string, [number, number, number[]][]> = {
   big: [[-25.5, 3.9, BRASS], [-18, 3.9, BRASS], [-14, 5.7, BRASS], [23, 6, BRASS], [23.5, 5, RIM], [25, 6, RIM], [25.6, 6, PRIMER]],
   small: [[-15, 2.4, BRASS], [-12, 2.4, BRASS], [-9, 3.9, BRASS], [14, 4, BRASS], [14.4, 3.3, RIM], [15.4, 4, PRIMER]], fat: [[-11.4, 5.9, BRASS], [9.6, 6, BRASS], [9.9, 5, RIM], [11, 6, RIM], [11.4, 6, PRIMER]],
   long: [[-31.5, 4.3, BRASS], [-23, 4.3, BRASS], [-18, 5.6, BRASS], [28, 6, BRASS], [28.6, 5, RIM], [30.4, 6, RIM], [31, 6, PRIMER]], fifty: [[-16.3, 6.9, BRASS], [13.6, 6.9, BRASS], [14, 5.6, RIM], [15.6, 6.5, RIM], [16.2, 6.5, PRIMER]],
+  wheel: [[-16.5, 4.8, BRASS], [15, 4.8, BRASS], [15.2, 5.6, RIM], [16.5, 5.6, PRIMER]],
   shell: [[-33, 9.2, RED], [-31, 9.9, RED], [18, 10.1, RED], [18.3, 10.4, BRASS], [30, 10.4, BRASS], [30.3, 11.2, RIM], [32, 11.2, RIM]],
 };
 function caseGeometry(rows: [number, number, number[]][]): THREE.BufferGeometry {
@@ -35,7 +36,7 @@ function caseGeometry(rows: [number, number, number[]][]): THREE.BufferGeometry 
   for (let i = 0; i < rows.length - 1; i++) quad(rows[i][0], rows[i][1], rows[i + 1][0], rows[i + 1][1], rows[i][2]); const f = rows[0], b = rows[rows.length - 1]; quad(f[0], 0.01, f[0], f[1], DARK, -1); quad(b[0], b[1], b[0], b[1] * 0.45, RIM, 1); quad(b[0], b[1] * 0.45, b[0], 0.01, PRIMER, 1);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("tone", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
-export const CASING: Partial<Record<string, keyof typeof CASE>> = { m4a1: "rifle", mp5a5: "nine", glock17: "nine", wasr10: "ak", r870: "shell", r870bb: "shell", m500: "shell", hk416: "rifle", rattler: "rifle", mp7: "small", p90: "small", benelli: "shell", p320: "nine", usp45: "fat", sr25: "big", mp5sd: "nine", ump45: "fat", m590m: "shell", staccato: "nine", garand: "long", k2: "rifle", ksg: "shell", g36c: "rifle", deagle: "fifty", thompson: "fat" };
+export const CASING: Partial<Record<string, keyof typeof CASE>> = { m4a1: "rifle", mp5a5: "nine", glock17: "nine", wasr10: "ak", r870: "shell", r870bb: "shell", m500: "shell", uzi: "nine", hk416: "rifle", rattler: "rifle", mp7: "small", p90: "small", benelli: "shell", p320: "nine", usp45: "fat", sr25: "big", mp5sd: "nine", ump45: "fat", m590m: "shell", staccato: "nine", garand: "long", k2: "rifle", ksg: "shell", g36c: "rifle", deagle: "fifty", thompson: "fat", scarh: "big", x95: "rifle", fiveseven: "small", m1911: "fat" };
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; s: THREE.Vector3; t: number; rest: boolean; /** 처음 크기의 배수: 눈앞의 총에서 나온 것은 크게 보이다 제 크기로 */ grow: number }
 /** 튀고 구르다 바닥에 남는 작은 것들. */
 class Loose {

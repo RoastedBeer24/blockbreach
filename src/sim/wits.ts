@@ -1,5 +1,6 @@
 // 팀원의 눈치: 명령이 없어도 하는 일. 맞으면 그쪽을 보며 숨고, 적이 사라진 자리를 지키고, 방에 들어서면 흩어져 구석을 보고, 열린 옆방을 확인하고, 닫힌 문에 미리 붙는다.
 // 닫힌 문은 스스로 열지 않는다. "대기"나 자리를 정해 준 사람은 그 자리를 지킨다.
+import { shieldy } from "./arms";
 import { clamp, damp, dist2, dist3, turnTo, v3, wrap, yawTo, type V3 } from "./math";
 import { beyond, calmAt, relieve, stackSlots, unseen, type Breach } from "./squad";
 import { DT, type Actor, type World } from "./world";
@@ -72,8 +73,8 @@ export function initiative(w: World, dt: number): void {
     for (const d of w.sp.doors) {
       if (Math.abs(d.def.y - me.y) > 1 || S.auto.has(d.i)) continue; const open = Math.abs(d.to) > 0.5 || d.broken, L = dist2(d.def, me); if (L > (open ? 5.5 : 2.6)) continue; const side = w.sp.side(d, me.x, me.z), n = beyond(w, d, side); if (n < 0 || S.seen.has(n) || S.hot.has(n) || beyond(w, d, -side) !== r) continue;
       if (open ? F.still < 2.6 || l.length < 2 : F.still < 2 || (d.trap?.known ?? false)) continue; const many = open ? 2 : Math.min(3, l.length), P = stackSlots(w, d, side, many); if (P.length < Math.min(2, many)) continue; S.auto.add(d.i);
-      const who: Actor[] = []; for (const p of P) { const a = l.filter((q) => !who.includes(q)).sort((x, y) => dist2(x, p) - dist2(y, p))[0]; if (a) who.push(a); } const lead = who.findIndex((a) => a.gear === "shield"); if (lead > 0) [who[0], who[lead]] = [who[lead], who[0]];
-      const g: Breach = { door: d, side, ids: who.map((a) => a.id), how: "open", hold: !open, stage: "stack", t: 0, room: n, tries: 0, own: me.id }; g.worker = (who.find((a) => a.gear !== "shield") ?? who[0]).id; who.forEach((a, i) => { a.order = { k: "stack", p: P[i], yaw: yawTo(P[i].x, P[i].z, d.def.x, d.def.z), g }; }); S.groups.push(g); w.say(who[0], open ? "ajar" : "stack", true); break;
+      const who: Actor[] = []; for (const p of P) { const a = l.filter((q) => !who.includes(q)).sort((x, y) => dist2(x, p) - dist2(y, p))[0]; if (a) who.push(a); } const lead = who.findIndex((a) => shieldy(a.gear)); if (lead > 0) [who[0], who[lead]] = [who[lead], who[0]];
+      const g: Breach = { door: d, side, ids: who.map((a) => a.id), how: "open", hold: !open, stage: "stack", t: 0, room: n, tries: 0, own: me.id }; g.worker = (who.find((a) => !shieldy(a.gear)) ?? who[0]).id; who.forEach((a, i) => { a.order = { k: "stack", p: P[i], yaw: yawTo(P[i].x, P[i].z, d.def.x, d.def.z), g }; }); S.groups.push(g); w.say(who[0], open ? "ajar" : "stack", true); break;
     }
   }
   // 스스로 붙은 문에서 이끄는 사람이 멀어지거나 직접 열고 들어가면 도로 따라간다

@@ -33,7 +33,7 @@ export function state(w: World, slow: boolean, was: O | null): O {
     glass: w.sp.glass.map((q) => [q.broken, plain(q.hits)]), bangs: plain(w.bangs), glows: plain(w.glows), charges: plain(w.charges), ladders: [...w.ladders], bot: plain(w.bot ?? w.seats.find((s) => s.bot)?.bot ?? null), botBy: w.bot ? w.me.id : w.seats.find((s) => s.bot)?.me.id ?? -1,
     clues: w.clues.map((c) => c.read), searched: [...w.searched], deal: D ? { known: D.known, hint: [...D.hint], proofs: plain(D.proofs) } : null,
     seen: [...w.squad.seen], groups: g.map((q) => ({ d: q.door.i, side: q.side, hold: q.hold, stage: q.stage, set: !!q.set, ids: [...q.ids], worker: q.worker ?? -1 })), drops: w.drops.map((q) => ({ a: q.a.i, to: q.a.holes.indexOf(q.to), hold: q.hold, stage: q.stage, ids: [...q.ids], how: q.how })),
-    puffs: slow || !was ? w.gas.puffs.map((p) => [r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz), r2(p.t), r2(p.life), r2(p.r), p.room, p.seed, r2(p.k), r2(p.low)]) : was.puffs,
+    puffs: slow || !was ? w.gas.puffs.map((p) => [r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz), r2(p.t), r2(p.life), r2(p.r), p.room, p.seed, r2(p.k), r2(p.low), p.s ? 1 : 0]) : was.puffs,
   };
 }
 /** 그 손님만의 것. */
@@ -61,7 +61,7 @@ export function apply(w: World, s: O, d: O): void {
   if (has("clues")) (s.clues as boolean[]).forEach((r, i) => (w.clues[i].read = r)); if (has("searched")) for (const i of s.searched as number[]) w.searched.add(i);
   if (has("deal") && w.deal) { const q = s.deal as O; w.deal.known = q.known as boolean; w.deal.hint = new Set(q.hint as string[]); (q.proofs as O[]).forEach((p, i) => Object.assign(w.deal!.proofs[i], p)); }
   if (has("seen")) w.squad.seen = new Set(s.seen as number[]); if (has("groups")) w.squad.groups = (s.groups as O[]).map((q) => ({ ...q, door: w.sp.doors[q.d as number], how: "open", t: 0, room: 0, tries: 0 })) as unknown as typeof w.squad.groups; if (has("drops")) w.drops = (s.drops as O[]).map((q) => { const A = w.anchors[q.a as number]; return { ...q, a: A, to: A.holes[q.to as number], t: 0 }; }) as unknown as typeof w.drops;
-  if (has("puffs")) { w.gas.puffs.length = 0; for (const p of s.puffs as number[][]) w.gas.puffs.push({ x: p[0], y: p[1], z: p[2], vx: p[3], vz: p[4], t: p[5], life: p[6], r: p[7], room: p[8], seed: p[9], k: p[10], low: p[11] }); }
+  if (has("puffs")) { w.gas.puffs.length = 0; for (const p of s.puffs as number[][]) w.gas.puffs.push({ x: p[0], y: p[1], z: p[2], vx: p[3], vz: p[4], t: p[5], life: p[6], r: p[7], room: p[8], seed: p[9], k: p[10], low: p[11], ...(p[11 + 1] ? { s: true } : {}) }); }
 }
 function body(w: World, a: Actor, s: O, c: O, mine: boolean): void {
   const q = a as unknown as O; for (const k of HOST) if (k in c) q[k] = c[k] === null ? (undefined as unknown as J) : c[k];
@@ -78,11 +78,11 @@ function body(w: World, a: Actor, s: O, c: O, mine: boolean): void {
 export function applyPurse(w: World, p: O): void { if (p.left) w.left = { ...(p.left as unknown as World["left"]) }; if (typeof p.kits === "number") w.kits = p.kits; if ("haul" in p) { const h = p.haul as O | null; if (!h) w.haul = null; else if (w.haul && w.haul.id === h.id && !w.haul.to === !h.to) w.haul.t = Math.max(w.haul.t, h.t as number); else w.haul = h as unknown as World["haul"]; } }
 
 /** 손님이 방장에게 알리는 제 몸. */
-export function self(w: World): O { const a = w.me, q = a as unknown as O, o: O = {}; for (const k of OWN) o[k] = typeof q[k] === "number" ? r3(q[k] as number) : q[k] ?? null; o.guns = plain(a.guns); o.climb = plain(a.climb); o.rope = rope(a); o.hands = w.hands; o.stick = w.bot ? [w.stick.turn, w.stick.go, r3(w.bot.yaw)] : null; return o; }
+export function self(w: World): O { const a = w.me, q = a as unknown as O, o: O = {}; for (const k of OWN) o[k] = typeof q[k] === "number" ? r3(q[k] as number) : q[k] ?? null; o.guns = plain(a.guns); o.climb = plain(a.climb); o.rope = rope(a); o.hands = w.hands; o.stick = w.bot ? [w.stick.turn, w.stick.go, r3(w.bot.yaw), w.stick.side ?? 0, w.stick.up ?? 0, w.stick.on ? 1 : 0] : null; return o; }
 /** 방장이 받은 손님의 몸을 옮겨 적는다. s는 온전한 것, c는 이번에 달라진 것. */
 export function wear(w: World, a: Actor, s0: O, c: O): void {
   const d: O = {}; for (const k in c) d[k] = s0[k];
   if (a.hp <= 0) return; const q = a as unknown as O, num = (v: J) => typeof v !== "number" || Number.isFinite(v); const f = (a.far ??= { x: a.x, y: a.y, z: a.z, yaw: a.yaw, pitch: a.pitch }), P = new Set<string>(["x", "y", "z", "yaw", "pitch"]); for (const k of OWN) if (k in d && num(d[k])) { if (P.has(k)) (f as unknown as O)[k] = d[k]; else q[k] = d[k] === null ? (undefined as unknown as J) : d[k]; }
   if ("guns" in d) a.guns = structuredClone(d.guns) as unknown as Actor["guns"]; if ("climb" in d) a.climb = (structuredClone(d.climb) as unknown as Actor["climb"]) ?? null; if ("rope" in d) { const r = d.rope as O | null, A = r && w.anchors[r.a as number]; a.rope = r && A ? { ...(r as unknown as NonNullable<Actor["rope"]>), a: A, to: (r.to as number) >= 0 ? A.holes[r.to as number] : undefined } : undefined; }
-  const s = w.seats.find((o) => o.me === a); if (s) { if ("hands" in d) s.hands = !!d.hands; if (Array.isArray(d.stick) && s.bot) { s.stick.turn = d.stick[0] as number; s.stick.go = d.stick[1] as number; if (!s.bot.fly) s.bot.yaw = d.stick[2] as number; } const l = s.trail[s.trail.length - 1]; if (!l || Math.hypot(l.x - a.x, l.y - a.y, l.z - a.z) > 0.35) { s.trail.push({ x: a.x, y: a.y, z: a.z }); if (s.trail.length > 60) s.trail.shift(); } }
+  const s = w.seats.find((o) => o.me === a); if (s) { if ("hands" in d) s.hands = !!d.hands; if (Array.isArray(d.stick) && s.bot) { s.stick.turn = d.stick[0] as number; s.stick.go = d.stick[1] as number; s.stick.side = (d.stick[3] as number) ?? 0; s.stick.up = (d.stick[4] as number) ?? 0; s.stick.on = !!d.stick[5]; if (!s.bot.fly) s.bot.yaw = d.stick[2] as number; } const l = s.trail[s.trail.length - 1]; if (!l || Math.hypot(l.x - a.x, l.y - a.y, l.z - a.z) > 0.35) { s.trail.push({ x: a.x, y: a.y, z: a.z }); if (s.trail.length > 60) s.trail.shift(); } }
 }
