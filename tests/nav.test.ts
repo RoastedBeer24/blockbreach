@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { v3 } from "../src/sim/math";
 import { World } from "../src/sim/world";
-for (const id of ["house", "hq", "motel", "cold", "bank"]) describe(id, () => {
+for (const id of ["house", "hq", "motel", "cold", "bank", "dye"]) describe(id, () => {
   const w = new World(id);
   it("모든 방에 걸어서 갈 수 있다", () => {
     const bad: string[] = [];
@@ -15,7 +15,7 @@ for (const id of ["house", "hq", "motel", "cold", "bank"]) describe(id, () => {
   });
   it("서는 자리가 모두 비어 있다", () => {
     const bad: string[] = [];
-    for (const s of [...w.map.def.sus, ...w.map.def.civ, ...w.map.def.spawn, ...(w.map.def.roof ?? [])]) { const n = w.nav.near(s.x, s.y, s.z, 1); if (n < 0 || Math.hypot(w.nav.x[n] - s.x, w.nav.z[n] - s.z) > 0.25) bad.push(`${s.x},${s.z},${s.y}`); }
+    for (const s of [...w.map.def.sus, ...w.map.def.civ, ...w.map.def.spawn, ...(w.map.def.roof ?? []), ...Object.values(w.map.def.starts ?? {}).flat()]) { const n = w.nav.near(s.x, s.y, s.z, 1); if (n < 0 || Math.hypot(w.nav.x[n] - s.x, w.nav.z[n] - s.z) > 0.25) bad.push(`${s.x},${s.z},${s.y}`); }
     expect(bad).toEqual([]);
   });
 });

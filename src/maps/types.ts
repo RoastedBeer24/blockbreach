@@ -2,7 +2,7 @@
 import type { Box } from "../sim/math";
 
 export type Stuff = "brick" | "plaster" | "wood" | "metal" | "glass" | "cloth" | "stone" | "soil" | "ceramic";
-export interface RoomDef { id: string; name: string; rects: [number, number, number, number][]; y: number; h: number; wall: string; floor: string; ceil: string; /** 찬 김: 1미터마다 가려지는 정도 */ fog?: number }
+export interface RoomDef { id: string; name: string; rects: [number, number, number, number][]; y: number; h: number; wall: string; floor: string; ceil: string; /** 찬 김: 1미터마다 가려지는 정도 */ fog?: number; /** 불이 붙는 증기가 차 있다 (fumes.ts) */ fumes?: boolean }
 /** axis: 문이 놓인 벽이 뻗은 쪽. "x"면 벽이 x로 뻗고 문은 z로 지난다. */
 export interface DoorDef { x: number; z: number; y: number; axis: "x" | "z"; w?: number; h?: number; model: string; locked?: boolean; name?: string; shut?: boolean }
 export interface WindowDef { x: number; z: number; y: number; axis: "x" | "z"; w: number; h: number; sill: number; bare?: boolean }
@@ -30,11 +30,15 @@ export interface MapDef {
   spawn: { x: number; y: number; z: number; yaw: number }[];
   /** 옥상에서 시작할 때의 자리 */
   roof?: MapDef["spawn"];
+  /** 더 고를 수 있는 시작 자리 */
+  starts?: Record<string, MapDef["spawn"]>;
   sus: Spot[];
   civ: Spot[];
   sky: number;
   /** 한낮: 해가 창으로 들고, 비가 오지 않으며, 땅 위에서는 불이 꺼져도 밝다 */
   day?: boolean;
+  /** 비 갠 새벽: 동쪽 하늘이 밝아 오고 비가 오지 않는다 */
+  dawn?: boolean;
   /** 등의 세기와 벽에서 되튀는 빛 (unlit.ts). 없으면 그대로 */
   mood?: { lamp: number; bounce: number };
   /** 임무의 세기: 용의자 수, 소총수가 나올 확률, 그가 방탄조끼를 입을 확률, 인질극 확률, 쉬움 0..1 */

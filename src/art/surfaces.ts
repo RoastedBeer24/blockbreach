@@ -70,10 +70,19 @@ export const SURFACES: Record<string, Tex> = {
   wall_vault: (x, y) => { const u = stripe(x, 64), v = stripe(y, 64), e = Math.min(u, v); return mul(h("#7e868d"), (e === 0 ? 0.55 : e === 1 ? 1.12 : 1) + grain(x, y, 64, 55) * 0.12 + ((u === 6 || u === 58) && (v === 6 || v === 58) ? -0.35 : 0)); },
   limestone: tiles("#bdb4a0", "#8f8775", 64, 32, { bond: true, vary: 0.07 }),
   carpet_grey: (x, y) => mul(h("#5f6468"), 1 + (rand(x, y, 8) - 0.5) * 0.18 + (stripe(x, 32) === 0 || stripe(y, 32) === 0 ? -0.1 : 0) + ((Math.floor(x / 32) + Math.floor(y / 32)) & 1 ? 0.05 : 0)),
+  // 염색공장: 물든 바닥, 칠이 벗겨진 벽, 이끼 낀 배수로, 그을린 벽돌, 젖은 마당
+  floor_dye: (x, y) => { const a = grain(x, y, 64, 61), b = grain(x, y, 64, 62), c = h("#77736c"), k = 1 + grain(x, y, 32, 63) * 0.3 + (rand(x, y, 64) - 0.5) * 0.06; const t: C3 = a > 0.13 ? h("#7c3a34") : b > 0.14 ? h("#35506f") : a < -0.16 ? h("#8a7430") : c, m = a > 0.13 ? Math.min(0.6, (a - 0.13) * 6) : b > 0.14 ? Math.min(0.6, (b - 0.14) * 6) : a < -0.16 ? Math.min(0.5, (-0.16 - a) * 6) : 0; return [0, 1, 2].map((i) => (c[i] * (1 - m) + t[i] * m) * k) as C3; },
+  wall_dye: (() => { const a = tiles("#a9aca4", "#83867f", 32, 16, { bond: true, vary: 0.08 }); return (x: number, y: number) => { const p = grain(x, y, 64, 65); return y < 84 ? (p > 0.1 ? a(x, y) : mul(h("#4f6f66"), 1 + grain(x, y, 32, 66) * 0.16 + (y > 80 ? -0.2 : 0))) : mul(a(x, y), 1 + p * 0.25); }; })(),
+  wall_plant: wall("#b8b6a4", { low: [70, "#5d7a6e"], trim: "#3f5149", seed: 67 }), wall_dorm: wall("#c2b795", { low: [58, "#8b9a86"], trim: "#6a5a42", seed: 68 }),
+  wall_lab: (x, y) => { const u = stripe(x, 96), f = Math.sin(x * 0.19 + grain(x, y, 64, 69) * 9); return mul(h("#c8cfca"), (u < 2 ? 0.7 : 1) + f * 0.05 + grain(x, y, 32, 70) * 0.16 + (y < 20 ? -0.12 : 0)); },
+  wall_drain: (() => { const a = tiles("#6f736c", "#4d514b", 32, 16, { bond: true, vary: 0.16 }); return (x: number, y: number) => { const p = grain(x, y, 32, 71) + (y < 50 ? (50 - y) * 0.008 : 0); return p > 0.16 ? mul(h("#3f5137"), 1 + grain(x, y, 16, 72) * 0.5) : a(x, y); }; })(),
+  floor_drain: (x, y) => { const p = grain(x, y, 64, 73); return mul(h(p > 0.06 ? "#3c4541" : "#61645e"), 1 + grain(x, y, 32, 74) * 0.3); },
+  brick_old: (() => { const a = tiles("#7a4536", "#564640", 16, 8, { bond: true, vary: 0.34 }); return (x: number, y: number) => mul(a(x, y), 1 + grain(x, y, 64, 75) * 0.5 + (stripe(x + 90, 256) < 20 ? -0.1 : 0)); })(),
+  yard: (x, y) => { const p = grain(x, y, 64, 76); return mul(h(p > 0.14 ? "#3b4147" : p < -0.2 ? "#5d5a45" : "#5c5c58"), 1 + grain(x, y, 32, 77) * 0.3 + (rand(x, y, 78) - 0.5) * 0.14 + (stripe(x, 256) < 2 || stripe(y, 256) < 2 ? -0.3 : 0)); },
   roof: (x, y) => { const r = Math.floor(y / 12), u = stripe(x + (r % 2) * 8, 16), v = stripe(y, 12); return mul(h("#4a4550"), (u === 0 || v === 0 ? 0.6 : 1) + (rand(Math.floor((x + (r % 2) * 8) / 16), r, 3) - 0.5) * 0.25); },
 };
 /** 벽과 바닥의 윤기 (0 무광, 1 거울). */
-const GLOSSY: Record<string, number> = { floor_marble: 0.66, wall_vault: 0.5, limestone: 0.08, floor_oak: 0.42, floor_ware: 0.36, wall_panel: 0.3, floor_frost: 0.5, floor_tile: 0.55, floor_vinyl: 0.5, stair: 0.35, wall_tile: 0.5, trim: 0.25, rail: 0.25, concrete: 0.12, deck: 0.08, stone: 0.1 };
+const GLOSSY: Record<string, number> = { floor_marble: 0.66, wall_vault: 0.5, limestone: 0.08, floor_oak: 0.42, floor_ware: 0.36, wall_panel: 0.3, floor_frost: 0.5, floor_tile: 0.55, floor_vinyl: 0.5, stair: 0.35, wall_tile: 0.5, trim: 0.25, rail: 0.25, concrete: 0.12, deck: 0.08, stone: 0.1, floor_dye: 0.5, floor_drain: 0.8, yard: 0.42, wall_lab: 0.6, wall_dye: 0.2 };
 export const LAYER: Record<string, number> = Object.fromEntries(Object.keys(SURFACES).map((k, i) => [k, i]));
 /** 모든 무늬를 한 줄로 이은 RGBA. */
 export function paintSurfaces(used: Set<string>): { size: number; depth: number; data: Uint8Array } {

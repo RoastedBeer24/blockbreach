@@ -3,6 +3,7 @@ import type { Kit } from "../sim/arms";
 import { rummage, disarm, spot } from "../sim/duty";
 import { readClue } from "../sim/clues";
 import { readBook, takeProof } from "../sim/deal";
+import { setFan } from "../sim/fumes";
 import { lay, lift } from "../sim/haul";
 import { command, type Cmd } from "../sim/squad";
 import { zapAgain } from "../sim/shock";
@@ -11,12 +12,12 @@ import { fold, raise } from "../sim/ladder";
 import { blow, force, plant, setWedge, takeBot, throwBot } from "../sim/tools";
 import type { Mode } from "../sim/crush";
 import type { Level } from "../sim/habits";
-import type { Actor, Ev, World } from "../sim/world";
+import type { Actor, Ev, From, World } from "../sim/world";
 import { diff, patch, purse, state, wear } from "./codec";
 import { Hall, type Here } from "./hall";
 import { BUILD, joiner, type Wire } from "./wire";
 
-export interface Start { k: "start"; id: string; from: "front" | "roof"; level: Level; mode: Mode; seed: number; host: { name: string; kit: Kit }; guests: { name: string; kit: Kit }[]; you: number }
+export interface Start { k: "start"; id: string; from: From; level: Level; mode: Mode; seed: number; host: { name: string; kit: Kit }; guests: { name: string; kit: Kit }[]; you: number }
 interface Peer { /** 본부에서의 번호 */ no: number; wire: Wire; name: string; kit: Kit | null; id: number; ready: boolean; last: ReturnType<typeof state> | null; purse: ReturnType<typeof purse> | null; ev: Ev[]; /** 손님이 알려 온 제 몸 */ self: Parameters<typeof wear>[2] }
 export const MAX = 4;
 type A = unknown[]; const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0), p3 = (v: unknown) => { const q = v as { x: number; y: number; z: number }; return { x: n(q?.x), y: n(q?.y), z: n(q?.z) }; };
@@ -29,7 +30,7 @@ const DO: Record<string, (w: World, a: Actor, q: A) => void> = {
   toss: (w, a, [d, s, k]) => { const t = k as "bang"; if (!(w.left[t] > 0)) return; w.left[t]--; w.toss(a, p3(d), Math.min(12, n(s)), t); }, command: (w, _a, [c, pick]) => { w.squad.pick = n(pick); command(w, c as Cmd); },
   force: (w, a, [i, how]) => void force(w, w.sp.doors[n(i)], a, how as "pick"), plant: (w, a, [i]) => void plant(w, w.sp.doors[n(i)], a), detonate: (w, a, [i]) => { const c = w.charges.find((q) => q.door === n(i) && q.by === a.id); if (c) blow(w, c); }, ladder: (w, a, [i, on]) => void (on ? raise : fold)(w, a, n(i)), robot: (w, a, [d, s]) => throwBot(w, a, p3(d), Math.min(9, n(s))), takeBot: (w) => takeBot(w),
   lift: (w, _a, [i]) => lift(w, w.actors[n(i)]), lay: (w) => void lay(w), spot: (w, _a, [i]) => spot(w, w.sp.doors[n(i)]), disarm: (w, _a, [i]) => void disarm(w, w.sp.doors[n(i)]), treat: (w, a, [i]) => void treat(w, a, w.actors[n(i)]), wedge: (w, a, [i, on]) => void setWedge(w, w.sp.doors[n(i)], a, !!on, a.id),
-  rummage: (w, _a, [i]) => { if (!rummage(w, n(i))) w.ev.push({ t: "ui", k: "note", text: "아무도 없다" }); }, clue: (w, _a, [i]) => readClue(w, n(i)), book: (w) => void readBook(w), proof: (w, _a, [i]) => { if (w.deal?.proofs[n(i)]?.state === "there") takeProof(w, n(i)); },
+  rummage: (w, _a, [i]) => { if (!rummage(w, n(i))) w.ev.push({ t: "ui", k: "note", text: "아무도 없다" }); }, clue: (w, _a, [i]) => readClue(w, n(i)), book: (w) => void readBook(w), fan: (w, _a, [on]) => setFan(w, !!on), proof: (w, _a, [i]) => { if (w.deal?.proofs[n(i)]?.state === "there") takeProof(w, n(i)); },
 };
 export class Host {
   peers: Peer[] = []; private w: World | null = null; private beat = 0; /** 명단이 바뀌면 */ onList: (() => void) | null = null; onNote: ((t: string) => void) | null = null; private began = 0;

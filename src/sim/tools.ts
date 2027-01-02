@@ -1,4 +1,5 @@
 // 진입 도구: 방탄 방패가 막는 자리, 문을 여는 네 가지 방법, 정찰 로봇.
+import { ignite } from "./fumes";
 import { shieldy } from "./arms";
 import { slip } from "./friend";
 import { inDrill } from "./drill";
@@ -67,7 +68,7 @@ export function standoff(w: World, c: Charge, n: number): V3[] {
 /** 폭약을 터뜨린다: 문짝은 날아가고, 너머 가까이 있던 사람은 크게 휘청인다. 붙인 쪽도 문 정면은 위험하다. */
 export function blow(w: World, c: Charge): void {
   if (w.link) { w.link("detonate", [c.door]); return; }
-  const d = w.sp.doors[c.door], by = w.actors[c.by], ax = d.def.axis === "x", ajar = !d.broken && Math.abs(d.open) > 0.3, e = w.sp.leaf(d), p = ajar ? v3((d.hx + e.x) / 2, d.def.y + 1, (d.hz + e.z) / 2) : mid(d); w.charges = w.charges.filter((q) => q !== c); w.ev.push({ t: "blast", p, side: c.side, ax, door: d.i, ajar }); if (d.broken) return;
+  const d = w.sp.doors[c.door], by = w.actors[c.by], ax = d.def.axis === "x", ajar = !d.broken && Math.abs(d.open) > 0.3, e = w.sp.leaf(d), p = ajar ? v3((d.hx + e.x) / 2, d.def.y + 1, (d.hz + e.z) / 2) : mid(d); w.charges = w.charges.filter((q) => q !== c); w.ev.push({ t: "blast", p, side: c.side, ax, door: d.i, ajar }); if (w.fumes) for (const n of [-0.7, 0.7]) ignite(w, ax ? v3(p.x, p.y, p.z + n) : v3(p.x + n, p.y, p.z), by); if (d.broken) return;
   d.locked = d.wedged = false; d.hp = 0; d.tried = true; d.to = c.side * 0.02; d.broken = d.fallen = true; d.fallTo = c.side; w.ev.push({ t: "door", door: d.i, how: "burst", p }); w.noise(p, 45, by); gust(w, d, c.side, p, ajar, by);
 }
 /** 터진 바람: 가까운 사람마다. 본부에서는 저마다 제 몸만 셈한다. */

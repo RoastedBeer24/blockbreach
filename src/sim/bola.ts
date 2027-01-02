@@ -26,7 +26,7 @@ export function bola(w: World, a: Actor, dir: V3, o: V3): void {
 export function wrapOn(w: World, b: Actor): void {
   const v = Math.hypot(b.vx, b.vz), seen = b.wrap <= 0; b.wrap = HOLD; b.vx = b.vz = 0; b.run = false; b.nav.path = []; if (v > 1.9 && b.pose === "stand") { b.pain = Math.max(b.pain, 1.7); b.painK = 0.8; b.painZone = "leg"; b.painT = w.t; } if (b.side === "cop") return;
   b.talkT = -9; w.say(b, "wrapped", true); const q = b.brain; if (!q) { if (b.pose === "stand") b.pose = "cower"; return; }
-  q.press += 0.3; q.goal = null; const armed = !!w.gunOf(b); if (seen && b.pose === "stand" && b.grab < 0 && w.rng.chance(clamp((armed ? 0.3 : 0.85) + q.press * 0.25 - q.nerve * 0.45, 0.04, 0.95))) w.yieldTo(b);
+  q.press += 0.3; q.goal = null; const armed = !!w.gunOf(b); if (seen && b.pose === "stand" && b.grab < 0 && !w.crush && w.rng.chance(clamp((armed ? 0.3 : 0.85) + q.press * 0.25 - q.nerve * 0.45, 0.04, 0.95))) w.yieldTo(b);
 }
 /** 한 틱: 발이 묶인 채 버둥거린다. 칼을 든 사람은 금세 끊는다. */
 export function stepWrap(w: World, a: Actor): void {

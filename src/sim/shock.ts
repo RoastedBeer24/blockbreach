@@ -37,7 +37,7 @@ export function stepZap(w: World, a: Actor): void {
   a.stun = z.end - z.t; if (z.t < z.end) return; a.zap = undefined; a.stun = 0; if (a.man || z.up) return;
   if (a.side === "cop") { a.talkT = -9; w.say(a, by?.side === "cop" ? "ffZap" : "pain", true); return; } const b = a.brain; if (!b) { a.pose = "cower"; return; } if (a.pose !== "stand") return;
   // 일어난 뒤: 대개 그만둔다. 배짱이 좋고 지켜보는 사람이 없으면 다시 덤빈다
-  const eyes = w.cops().some((c) => w.sees(c, a, 1.2, 10)); if (z.give || w.rng.chance(clamp((eyes ? 0.9 : 0.35) - b.nerve * 0.4, 0.1, 0.95))) { w.yieldTo(a); b.fakeT = w.rng.range(5, 9); return; }
+  const eyes = w.cops().some((c) => w.sees(c, a, 1.2, 10)); if (!w.crush && (z.give || w.rng.chance(clamp((eyes ? 0.9 : 0.35) - b.nerve * 0.4, 0.1, 0.95)))) { w.yieldTo(a); b.fakeT = w.rng.range(5, 9); return; }
   b.mode = eyes ? "fight" : "alert"; b.t = 20; b.react = Math.max(b.react, 0.5); if (by) { b.last = v3(by.x, by.y, by.z); b.lastT = w.t; }
 }
 /** 침이 막히거나 빗나갔다. */

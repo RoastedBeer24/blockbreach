@@ -6,15 +6,16 @@ import { clamp, damp, v3, wrap, type V3 } from "../sim/math";
 import { FLASHES, LIGHT, shared } from "./material";
 
 /** 이 판에 비가 오는가. 함께하는 사람들도 같은 씨앗이라 같다. */
-export const rains = (w: World): boolean => !!w.mission && !w.map.def.day && Math.imul(w.seed ^ 0x5bd1, 0x9e3779b1) >>> 0 < 0.34 * 2 ** 32;
+export const rains = (w: World): boolean => !!w.mission && !w.map.def.day && !w.map.def.dawn && Math.imul(w.seed ^ 0x5bd1, 0x9e3779b1) >>> 0 < 0.34 * 2 ** 32;
 /** 통제선을 지키는 사람: 모델, x, z, 보는 쪽. */
 const POSTS: Record<string, [string, number, number, number][]> = {
   house: [["patrol_a", 7.1, 27.2, 0.1], ["medic_a", 14.6, 27.4, 0.5], ["patrol_a", -8.3, 21.6, -1.1]],
   motel: [["patrol_a", 26.9, 24.5, 0.4], ["medic_a", 9.9, 24.4, 0.3], ["patrol_a", -3.2, 23.4, -0.7]],
   bank: [["patrol_a", 14.8, 34.6, 0.2], ["medic_a", 4.6, 36.2, 0.3], ["patrol_a", 31.8, 34.8, -0.2], ["patrol_a", 45.4, 28.6, 1.2]],
+  dye: [["patrol_a", 23.2, 49.4, 0.2], ["medic_a", 41.2, 49.8, 0.3], ["patrol_a", 38.6, 53.4, -0.3]],
   cold: [["patrol_a", 27.9, 34.8, 0.5], ["medic_a", 22.6, 34.9, 0.4], ["patrol_a", -4, 26, -0.9]],
 };
-const SKY = new THREE.Color(0.34, 0.47, 0.78), /** 한낮의 볕 */ DAY = new THREE.Color(1, 0.95, 0.85);
+const SKY = new THREE.Color(0.34, 0.47, 0.78), /** 새벽의 하늘빛 */ DAWN = new THREE.Color(0.92, 0.84, 0.95), /** 한낮의 볕 */ DAY = new THREE.Color(1, 0.95, 0.85);
 /** 쇼가 아닌 사람 하나: 규칙의 명단에는 없고 그려지기만 한다. */
 export function bystander(w: World, id: number, model: string, x: number, y: number, z: number, yaw: number): Actor {
   const a = structuredClone(w.me) as Actor; return Object.assign(a, { id, model, name: "", x, y, z, px: x, py: y, pz: z, yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dist: 0, hp: 100, man: false, guns: [null, null, null], slot: 0, vest: "none", plate: 0, helm: false, helmet: 0, visor: 0, mask: false, masked: false, gear: "none", gearN: 0, pose: "stand", torch: false, laser: undefined, aiming: false, ads: 0, pt: 0, reload: 0, swap: 0, swing: -1, seat: null, rope: null, rung: undefined, climb: null, load: undefined, crouch: 0, lean: 0, order: undefined, brain: undefined, safe: true, gone: false, nest: undefined, tool: undefined, tend: undefined, stun: 0, blind: 0, pain: 0, zap: undefined, gas: 0, rag: null, side: "cop", fall: 0, kickP: 0, kickY: 0, run: false }); }
@@ -77,8 +78,8 @@ export class Outside {
     this.t += dt; const t = this.t, c = cam.position, K = soft; let red = 0, blue = 0, near: { p: THREE.Vector3; v: number; blue: boolean } | null = null, nd = 14;
     for (const l of this.lights) { const v = this.beat(t * 0.92 + (l.blue ? 0.5 : 0) + l.k * 0.15) * K, d = l.p.distanceTo(c); (l.s.material as THREE.SpriteMaterial).opacity = v * 0.85; l.s.scale.setScalar(0.5 + 1.1 * v); if (l.blue) blue = Math.max(blue, v); else red = Math.max(red, v); if (v > 0.15 && d < nd) { nd = d; near = { p: l.p, v, blue: l.blue }; } }
     this.air = damp(this.air, 0, 0.028, dt); if (this.motes) this.motes.instanceCount = this.fx < 0.5 ? 0 : Math.round(1100 * this.fx); for (const d of this.drops) d.g.instanceCount = Math.round(d.n * Math.max(0.35, this.fx));
-    if (this.w.map.def.day) shared.uSky.value.copy(DAY); else shared.uSky.value.setRGB(SKY.r + red * 0.42 + blue * 0.03, SKY.g + red * 0.02 + blue * 0.1, SKY.b + red * 0.04 + blue * 0.62); const F = FLASHES - 1, P = shared.uFlashP.value[F]; if (near) { P.set(near.p.x, near.p.y + 0.3, near.p.z, 8.5); shared.uFlashC.value[F].setRGB(near.blue ? 0.05 : 0.8, near.blue ? 0.16 : 0.05, near.blue ? 1 : 0.06).multiplyScalar(near.v * 0.75); shared.uFlashN.value = FLASHES; } else P.set(0, -99, 0, 0.01);
-    this.wet = damp(this.wet, this.rain ? 1 : 0, 99, 1); shared.uWet.value = this.rain ? 1 : 0; for (const m of this.mat) { m.uniforms.uT.value = t % 600; m.uniforms.uK.value = this.air; m.uniforms.uC.value.copy(c); }
+    const S0 = this.w.map.def.dawn ? DAWN : SKY; if (this.w.map.def.day) shared.uSky.value.copy(DAY); else shared.uSky.value.setRGB(S0.r + red * 0.42 + blue * 0.03, S0.g + red * 0.02 + blue * 0.1, S0.b + red * 0.04 + blue * 0.62); const F = FLASHES - 1, P = shared.uFlashP.value[F]; if (near) { P.set(near.p.x, near.p.y + 0.3, near.p.z, 8.5); shared.uFlashC.value[F].setRGB(near.blue ? 0.05 : 0.8, near.blue ? 0.16 : 0.05, near.blue ? 1 : 0.06).multiplyScalar(near.v * 0.75); shared.uFlashN.value = FLASHES; } else P.set(0, -99, 0, 0.01);
+    this.wet = damp(this.wet, this.rain ? 1 : 0, 99, 1); shared.uWet.value = this.rain ? 1 : this.w.map.def.dawn ? 0.6 : 0; for (const m of this.mat) { m.uniforms.uT.value = t % 600; m.uniforms.uK.value = this.air; m.uniforms.uC.value.copy(c); }
     if (this.w.phase === "clear" && !this.sent) { this.sent = true; this.send(); } if (this.crew.length) this.march(Math.min(dt, 0.05));
     // 지키는 사람들은 이따금 둘러본다
     for (const q of this.look) { const a = q.a; a.px = a.x; a.pz = a.z; a.py = a.y; if ((q.t -= dt) <= 0) { q.t = 3 + Math.random() * 5; q.turn = q.yaw + (Math.random() - 0.5) * 1.5; } const d = wrap(q.turn - a.yaw); a.yaw = wrap(a.yaw + clamp(d, -dt * 1.1, dt * 1.1)); a.pitch = Math.sin(t * 0.3 + q.yaw) * 0.06; }

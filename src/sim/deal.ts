@@ -9,7 +9,9 @@ import { rise } from "./habits";
 import { dist2, dist3, v3, type V3 } from "./math";
 import { DT, type Actor, type World } from "./world";
 
-export interface Proof { k: "crate" | "ledger"; x: number; y: number; z: number; turn: number; room: number; state: "there" | "held" | "got" | "lost"; by: number }
+/** 증거의 이름. */
+export const PROOF = { crate: "총기 상자", ledger: "장부", powder: "가루 상자" } as const;
+export interface Proof { k: keyof typeof PROOF; x: number; y: number; z: number; turn: number; room: number; state: "there" | "held" | "got" | "lost"; by: number }
 export interface Stay { g: Guest; who: "gang" | "guest" | "none" }
 export interface Deal { stays: Stay[]; /** 숙박부를 보았다 */ known: boolean; /** 단서로 알게 된 방 */ hint: Set<string>; proofs: Proof[]; /** 일당이 열고 다니는 문 */ keys: Set<number>; /** 벌어진 소란의 수. 잇따른 총성과 경보는 한 번으로 친다 */ loud: number; /** 마지막 큰 소리의 때 */ loudT: number }
 /** 소리를 듣고 하려는 일. */
@@ -60,7 +62,7 @@ const floorOf = (a: { y: number }): string => `${Math.max(1, Math.round(a.y / 3)
 
 /** 큰 소리가 났다: 저마다 할 일을 고른다. 참이면 늘 하던 경계 대신 그 일을 한다. */
 export function rouse(w: World, a: Actor, p: V3, radius: number): boolean {
-  const D = w.deal, b = a.brain!, T = DEAL[w.level]; if (!D || radius < 14) return false; if (w.t - D.loudT > QUIET) D.loud++; D.loudT = w.t; if (b.job) return false;
+  const D = w.deal, b = a.brain!, T = DEAL[w.level]; if (!D || !D.stays.length || radius < 14) return false; if (w.t - D.loudT > QUIET) D.loud++; D.loudT = w.t; if (b.job) return false;
   const near = dist3(a, p) < 5, go = (k: Job["k"], to: V3, t: number) => { b.job = { k, to, t, stage: 0, wait: k === "burn" ? w.rng.range(8, 16) : w.rng.range(0.3, 1.5) }; b.goal = null; b.post = false; w.say(a, k === "burn" ? "burn" : "gather", true); return true; };
   if (near) return false; rise(a); b.habit = undefined;
   const cops = w.cops(), close = cops.some((c) => Math.abs(c.y - a.y) < 1.5);
@@ -93,5 +95,5 @@ export function stepDeal(w: World): void { for (const p of w.deal!.proofs) if (p
 export function readBook(w: World): boolean { if (w.link) { w.link("book", []); return !w.deal?.known; } const D = w.deal; if (!D || D.known) return false; D.known = true; for (const s of D.stays) w.sp.doors[s.g.door].locked = false; w.ev.push({ t: "ui", k: "order", text: "숙박부에서 방을 확인하고 객실 열쇠를 챙겼다" }); return true; }
 /** 손이 닿는 증거. */
 export function proofNear(w: World): number { const D = w.deal, m = w.me; if (!D) return -1; const e = w.eye(m), f = { x: -Math.sin(m.yaw), z: -Math.cos(m.yaw) }; let best = -1, bs = 2.3; D.proofs.forEach((p, i) => { if (p.state !== "there") return; const d = dist3(e, v3(p.x, p.y + 0.2, p.z)), h = dist2(m, p); if (d < bs && (h < 0.7 || ((p.x - m.x) * f.x + (p.z - m.z) * f.z) / h > 0.6) && w.sp.clear(e, v3(p.x, p.y + 0.3, p.z))) (bs = d), (best = i); }); return best; }
-export function takeProof(w: World, i: number): void { if (w.link) { w.link("proof", [i]); return; } const D = w.deal!, p = D.proofs[i]; p.state = "got"; p.by = w.me.id; const n = D.proofs.filter((q) => q.state === "got").length; w.ev.push({ t: "ui", k: "order", text: `${p.k === "crate" ? "총기 상자" : "거래 장부"} 확보 (${n}/${D.proofs.length})` }); }
+export function takeProof(w: World, i: number): void { if (w.link) { w.link("proof", [i]); return; } const D = w.deal!, p = D.proofs[i]; p.state = "got"; p.by = w.me.id; const n = D.proofs.filter((q) => q.state === "got").length; w.ev.push({ t: "ui", k: "order", text: `${PROOF[p.k]} 확보 (${n}/${D.proofs.length})` }); }
 export const proofsLeft = (w: World): number => (w.deal ? w.deal.proofs.filter((p) => p.state === "there" || p.state === "held").length : 0);

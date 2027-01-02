@@ -46,7 +46,7 @@ export function crawl(w: World, a: Actor, n: { prop: number; k: Nest["k"] }): vo
 /** 숨은 데서 나온다. 들켜서 나오면 대개 손을 들고, 기회를 보아 나오면 쏜다. */
 export function emerge(w: World, a: Actor, found: boolean): void {
   const n = a.nest; if (!n) return; a.nest = undefined; a.x = a.px = n.x; a.z = a.pz = n.z; a.crouch = 0.5; const b = a.brain; if (!b) { a.pose = "cower"; return; } b.t = 14; b.goal = null; const me = w.cops().sort((p, q) => dist2(p, a) - dist2(q, a))[0];
-  if (found && w.rng.chance(0.72 - b.nerve * 0.45)) { w.yieldTo(a); b.fakeT = w.rng.range(4, 8); return; } b.mode = "fight"; b.seen = false; b.notice = 1; b.react = found ? w.rng.range(0.25, 0.5) : 0.12; b.shotAt = -9; if (me) { b.last = v3(me.x, me.y, me.z); b.lastT = w.t; a.yaw = yawTo(a.x, a.z, me.x, me.z); } w.say(a, "ambush", true);
+  if (found && !w.crush && w.rng.chance(0.72 - b.nerve * 0.45)) { w.yieldTo(a); b.fakeT = w.rng.range(4, 8); return; } b.mode = "fight"; b.seen = false; b.notice = 1; b.react = found ? w.rng.range(0.25, 0.5) : 0.12; b.shotAt = -9; if (me) { b.last = v3(me.x, me.y, me.z); b.lastT = w.t; a.yaw = yawTo(a.x, a.z, me.x, me.z); } w.say(a, "ambush", true);
 }
 export function stepNest(w: World, a: Actor): void {
   const n = a.nest!; n.t += DT; a.vx = a.vz = 0; const l = w.cops().filter((c) => dist2(c, a) < 4 && Math.abs(c.y - a.y) < 1); if (w.rng.chance(DT * 0.05) && l.length) w.ev.push({ t: "breath", id: a.id, p: w.eye(a) });

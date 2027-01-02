@@ -54,6 +54,6 @@ export function breathe(w: World): void {
     if (a.side === "sus" && a.masked && c > 0.15 && a.pose === "stand" && w.t - a.talkT > 9 && w.rng.chance(0.08)) w.say(a, "shrug");
     if (a.gas < 0.25 || w.t < a.coughT) continue; a.coughT = w.t + w.rng.range(1.5, 3.2) / (0.6 + a.gas); w.ev.push({ t: "cough", id: a.id, k: a.gas });
     if (a.side !== "cop" && a.pose === "stand" && a.gas > 0.45) w.stun(a, 0.5 + a.gas * 0.7); else if (a.side === "cop") { a.blind = Math.max(a.blind, a.man ? 0 : a.gas * 0.7); a.kickP -= 0.03 * a.gas; }
-    if (a.brain) { a.brain.press += 0.08 * a.gas; if (a.pose === "stand" && a.gas > 0.7 && w.rng.chance((0.42 - a.brain.nerve * 0.3) * a.gas)) { a.grab = -1; w.yieldTo(a); a.brain.fakeT = w.rng.range(5, 9); } } else if (a.side === "civ" && w.t - a.talkT > 4) w.say(a, "choke");
+    if (a.brain) { a.brain.press += 0.08 * a.gas; if (a.pose === "stand" && a.gas > 0.7 && !w.crush && w.rng.chance((0.42 - a.brain.nerve * 0.3) * a.gas)) { a.grab = -1; w.yieldTo(a); a.brain.fakeT = w.rng.range(5, 9); } } else if (a.side === "civ" && w.t - a.talkT > 4) w.say(a, "choke");
   }
 }

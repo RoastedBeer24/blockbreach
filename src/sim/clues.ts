@@ -7,10 +7,11 @@ import { dist2, dist3, fwd, Rng, v3 } from "./math";
 import type { World } from "./world";
 
 export interface Clue { m: "clue_photo" | "clue_note" | "clue_phone" | "clue_case" | "clue_cash" | "clue_kit" | "clue_mess" | "clue_radio"; title: string; body: string; /** 평면도에 적어 둘 한 줄 */ fact: string; x: number; y: number; z: number; turn: number; room: number; read: boolean; /** 드러나는 방의 번호 */ no?: string; /** 함정이 드러난다 */ traps?: boolean }
+const F2 = 3;
 const long = (w: World) => w.actors.filter((a) => a.side === "sus" && a.guns[0] && !GUNS[a.guns[0].id].pistol && GUNS[a.guns[0].id].auto);
 
 export function castClues(w: World): void {
-  const R = new Rng(w.seed ^ 0x51ed), S = w.map.def, l: Clue[] = (w.clues = []), put = (m: Clue["m"], x: number, y: number, z: number, turn: number, title: string, body: string, fact = "", more: Partial<Clue> = {}) => { const g = w.sp.ground(x, y, z, 0.03), Y = (g > -5 ? g : y) + (m === "clue_cash" ? 0.032 : m === "clue_kit" ? 0.025 : 0); /* 세면대의 테두리 위에 얹힌다 */ l.push({ m, title, body, fact, x, y: Y, z, turn, room: w.sp.room(x, Y + 0.2, z), read: false, ...more }); };
+  const R = new Rng(w.seed ^ 0x51ed), S = w.map.def, l: Clue[] = (w.clues = []), put = (m: Clue["m"], x: number, y: number, z: number, turn: number, title: string, body: string, fact = "", more: Partial<Clue> = {}) => { const g = w.sp.ground(x, y, z, 0.03), Y = (g > -5 ? g : y) + (m === "clue_cash" ? (S.id === "dye" ? 0.082 : 0.032) : m === "clue_kit" ? 0.025 : 0); /* 세면대의 테두리나 수레의 돈다발 위에 얹힌다 */ l.push({ m, title, body, fact, x, y: Y, z, turn, room: w.sp.room(x, Y + 0.2, z), read: false, ...more }); };
   const sus = w.actors.filter((a) => a.side === "sus"), civ = w.actors.filter((a) => a.side === "civ"), arms = long(w);
   if (S.id === "house") {
     const up = sus.filter((a) => a.y > 1.5).length, hid = R.pick(civ), n = civ.length;
@@ -29,6 +30,18 @@ export function castClues(w: World): void {
     if (!w.crush) put("clue_cash", 22.1, 3.8, 11.1, 2, "떨어진 시간표", "손으로 그린 표다. “0분 정문. 5분 금고. 마치면 모두 객장에 모인다.” 마지막 줄에 동그라미가 쳐 있다.", "금고의 일당은 일을 마치면 객장으로 올라온다");
     if (T.length) put("clue_kit", 11.6, 0.9, 0.9, 0, "함정을 만들고 남은 것", `경보기 상자와 낚싯줄. 상자에 ${names}라고 갈겨써 놓았다.`, `함정이 걸린 문: ${names}`, { traps: true });
     if (arms.length) put("clue_case", 8.9, 0, 7.5, 1, "빈 총 가방", "복도에 던져 둔 가방. 홈이 연발총 모양이다.", `연발총을 든 자가 ${arms.length}명`);
+    return;
+  }
+  if (S.id === "dye") {
+    const B = -3, deep = sus.filter((a) => a.y < -1).length, hid = R.pick(civ.filter((a) => !a.kept)) ?? civ[0], vest = sus.filter((a) => inVest(a) && !a.guise).length, T = w.sp.doors.filter((d) => d.trap), names = T.map((d) => (d.def.name ?? "").replace(/ ?문$/, "")).join(", ");
+    put("clue_note", 46, 1.2, 9.05, 0, "경비실의 근무표", `“지하 ${deep}, 나머지는 위. 지하에서는 불도 총도 안 된다.” 마지막 줄은 붉은 글씨다.`, `지하에 있는 일당: ${deep}명`);
+    put("clue_radio", 41.55, 0.9, 28.9, 1, "부르는 소리가 나는 무전기", "“시끄러우면 다리로 건너와. 마당은 밝아.” 같은 말이 두 번 되풀이된다.", "소란이 나면 다른 건물에서 건너온다");
+    if (civ.length > 1) put("clue_photo", 46.4, F2 + 1.5, 2.7, 0, "압수한 신분증 묶음", `고무줄로 묶은 신분증 ${civ.length}장. 사진 속의 얼굴은 모두 웃고 있다.`, `붙들린 사람은 ${civ.length}명`);
+    if (hid && !w.crush) put("clue_phone", 48.35, 1.2, 10.9, 3, "켜진 전화기", `보내지 못한 글이 남아 있다. “${w.roomName(w.roomOf(hid), hid.y)}에 숨어 있어요. 저희는 여기 갇혀 일했어요.”`, `${w.roomName(w.roomOf(hid), hid.y)}에 일꾼이 있다`);
+    if (vest) put("clue_mess", 43, 0.45, 15.1, 0, "벗어 던진 윗옷", `작업 조끼 ${vest === 1 ? "한" : "두"} 벌이 없어졌다. 옷걸이 밑에 비싼 가죽 윗옷이 떨어져 있다.`, `작업 조끼를 입은 일당: ${vest}명`);
+    if (T.length) put("clue_kit", 41.6, 1.1, 2.75, 0, "함정을 만들고 남은 것", `경보기 상자와 낚싯줄. 상자에 ${names}라고 갈겨써 놓았다.`, `함정이 걸린 문: ${names}`, { traps: true });
+    if (arms.length) put("clue_case", 11.4, 0, 38.9, 1, "빈 총 가방", "팰릿 옆에 던져 둔 가방. 홈이 연발총 모양이다.", `연발총을 든 자가 ${arms.length}명`);
+    put("clue_cash", 32.2, B + 0.8, 17.6, 1, "현금 묶음과 송장", "송장에는 ‘염료’라고 적혀 있다. 지난 석 달 동안 이 공장은 천을 한 필도 물들이지 않았다.");
     return;
   }
   if (S.id === "cold") {

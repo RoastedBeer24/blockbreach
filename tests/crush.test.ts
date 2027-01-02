@@ -15,7 +15,7 @@ import { Guest } from "../src/net/guest";
 import { Host, type Start } from "../src/net/host";
 import { pipe } from "../src/net/wire";
 
-const MAPS = ["house", "motel", "cold", "bank"] as const, N = { house: [10, 12], motel: [16, 18], cold: [16, 18], bank: [18, 20] }, CIV = { house: 1, motel: 0, cold: 1, bank: 1 };
+const MAPS = ["house", "motel", "cold", "bank", "dye"] as const, N = { house: [10, 12], motel: [16, 18], cold: [16, 18], bank: [18, 20], dye: [22, 24] }, CIV = { house: 1, motel: 0, cold: 1, bank: 1, dye: 1 };
 const make = (id: string, s: number, level: Level = "normal", mates = 0) => new World(id, { ...KIT, mates }, s, "front", level, [], "나", "crush");
 const foes = (w: World) => w.actors.filter((a) => a.side === "sus"), civs = (w: World) => w.actors.filter((a) => a.side === "civ");
 describe("진압 모드", () => {
@@ -29,16 +29,29 @@ describe("진압 모드", () => {
   });
   it("일반 모드는 그대로다", () => { for (const id of MAPS) for (let s = 1; s <= 6; s++) { const w = new World(id, { ...KIT, mates: 0 }, s, "front"); expect(foes(w).length).toBeLessThan(N[id][0]); expect(civs(w).length).toBeGreaterThan(1); expect(missionOf(id).goal).not.toBe(missionOf(id, "crush").goal); } });
   it("도중에 적이 더 생기지 않는다", () => { for (const id of MAPS) { const w = make(id, 4, "hard", 2); w.god = true; const n = w.actors.length; for (let i = 0; i < 60 * 60; i++) { w.step({ ...IDLE, yaw: w.me.yaw }); w.ev.length = 0; } expect(w.actors.length).toBe(n); } }, 60000);
-  it("무장한 적은 경고 없이 쏴도 되고, 항복한 적을 쏘면 탓한다", () => {
-    const hit = (mode: "normal" | "crush", give: boolean) => { const w = new World("house", { ...KIT, mates: 0 }, 5, "front", "normal", [], "나", mode), a = foes(w)[0]; a.vest = "none"; a.helm = false; if (give) { w.yieldTo(a); for (let i = 0; i < 90; i++) w.step({ ...IDLE, yaw: w.me.yaw }); } for (let i = 0; i < 9 && a.hp > 0; i++) w.wound(a, w.me, "556fmj", "belly", true, 1, w.chest(a), v3(0, 0, -1)); return w.stats.bad; };
-    expect(hit("normal", false)).toBe(1); expect(hit("crush", false)).toBe(0); expect(hit("crush", true)).toBe(1);
+  it("무장한 적은 경고 없이 쏴도 되고, 쓰러진 적을 더 쏴도 탓하지 않는다. 묶인 적만 안 된다", () => {
+    const hit = (mode: "normal" | "crush", give = false, tie = false) => { const w = new World("house", { ...KIT, mates: 0 }, 5, "front", "normal", [], "나", mode), a = foes(w)[0]; a.vest = "none"; a.helm = false; if (tie) w.cuff(a, w.me); if (give) { w.yieldTo(a); for (let i = 0; i < 90; i++) w.step({ ...IDLE, yaw: w.me.yaw }); } for (let i = 0; i < 9 && a.hp > 0; i++) w.wound(a, w.me, "556fmj", "belly", true, 1, w.chest(a), v3(0, 0, -1)); return w.stats.bad; };
+    expect(hit("normal", false)).toBe(1); expect(hit("crush", false)).toBe(0); expect(hit("normal", true)).toBe(1); expect(hit("crush", true)).toBe(0); expect(hit("crush", false, true)).toBe(1);
+    const w = make("house", 5), a = foes(w)[0]; a.hp = 0; a.pose = "down"; a.quitT = -5; w.wound(a, w.me, "556fmj", "belly", true, 1, w.chest(a), v3(0, 0, -1)); expect(w.stats.bad).toBe(0);
   });
-  it("모두 체포하고 구하면 만점이고, 모두 사살해도 등급이 나온다", () => {
-    for (const id of MAPS) { const w = make(id, 3), n = foes(w).length; w.phase = "clear"; w.stats.civSafe = civs(w).length; for (const p of w.deal?.proofs ?? []) p.state = "got"; w.stats.arrests = n; expect(score(w).points, id).toBe(100); w.stats.arrests = 0; w.stats.kills = n; const s = score(w); expect(["A", "B"], id).toContain(s.grade); expect(s.rows.some((r) => r[0] === "민간인 구조")).toBe(CIV[id] > 0); }
+  it("체포하든 사살하든 점수가 같고, 다 제압하고 구하면 만점이다", () => {
+    for (const id of MAPS) { const w = make(id, 3), n = foes(w).length; w.phase = "clear"; w.stats.civSafe = civs(w).length; for (const p of w.deal?.proofs ?? []) p.state = "got"; w.stats.arrests = n; expect(score(w).points, id).toBe(100); w.stats.arrests = 0; w.stats.kills = n; const s = score(w); expect(s.points, id).toBe(100); expect(s.grade).toBe("S"); expect(s.rows.some((r) => r[0] === "체포")).toBe(false); expect(s.rows.some((r) => r[0] === "민간인 구조")).toBe(CIV[id] > 0); }
   });
+  it("무슨 일을 당해도 항복하지 않고, 총을 잃으면 칼을 뽑는다", () => {
+    for (const id of MAPS) for (let s = 1; s <= 2; s++) {
+      const w = make(id, s, "easy"), l = foes(w); w.god = true; const a = l[s], m = w.me; let gave = 0;
+      for (let i = 0; i < 60 * 40; i++) {
+        if (i % 240 === 0) { m.x = m.px = a.x + 1; m.z = m.pz = a.z; m.y = m.py = a.y; }
+        if (i % 60 === 0) { w.shout(m); for (const b of l) if (b.hp > 20) { b.brain!.press += 0.6; if (i % 300 === 0) w.wound(b, m, "taser", "chest", true, 1, w.chest(b), v3(0, 0, -1)); else if (i % 300 === 60) { b.gas = 1; } else if (i % 300 === 120) w.wound(b, m, "9fmj", "leg", true, 0.1, w.chest(b), v3(0, 0, -1)); else if (i % 300 === 180) b.guns = [null, null, null]; } }
+        w.step({ ...IDLE, yaw: m.yaw }); w.ev.length = 0; gave += l.filter((b) => b.pose === "hands" || b.pose === "kneel").length;
+      }
+      expect(gave, id).toBe(0); expect(l.filter((b) => b.hp > 0).every((b) => b.zap || b.stun > 0 || w.gunOf(b) || b.pose !== "stand"), id).toBe(true);
+    }
+  }, 90000);
+  it("아무도 체포하지 않아도 임무가 끝난다", () => { for (const id of MAPS) { const w = make(id, 2); w.god = true; for (const a of foes(w)) for (let i = 0; i < 40 && a.hp > 0; i++) { a.vest = "none"; w.wound(a, w.me, "556fmj", "belly", true, 1, w.chest(a), v3(0, 0, -1)); } for (const c of civs(w)) w.cuff(c, w.me); for (const p of w.deal?.proofs ?? []) p.state = "got"; for (let i = 0; i < 10; i++) w.step({ ...IDLE, yaw: 0 }); expect(w.phase, id).toBe("clear"); expect(w.stats.arrests).toBe(0); expect(w.stats.bad).toBe(0); expect(score(w).grade, id).toBe("S"); } });
   it("모텔의 증거는 셋 다 놓인다", () => { for (let s = 1; s <= 25; s++) expect(make("motel", s).deal!.proofs.length).toBe(3); });
   it("첫 무전에 녹음이 있고, 기록은 따로 남는다", () => {
-    for (const k of ["crushHouse", "crushMotel", "crushCold", "crushBank"] as const) expect(HQ_LASTS[k]?.length).toBe(RADIO[k].length);
+    for (const k of ["crushHouse", "crushMotel", "crushCold", "crushBank", "crushDye"] as const) expect(HQ_LASTS[k]?.length).toBe(RADIO[k].length);
     const m: Mark = { grade: "B", points: 75, sec: 200, level: "normal", at: 1, men: 1, why: "" }; jot(keyOf("house", "crush"), m); expect(page(keyOf("house", "crush")).n).toBe(1); expect(page(keyOf("house", "normal")).n).toBe(0); for (const M of MISSIONS) expect(missionOf(M.id, "crush").log.lines.length).toBeGreaterThan(2);
   });
   it("함께하면 방장의 모드가 손님에게 그대로 간다", () => {

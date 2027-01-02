@@ -6,7 +6,7 @@ import { type Look, NAMES, PARTS, RUNGS } from "../render/grade";
 import { MAPS } from "../maps";
 import { MODES, type Mode } from "../sim/crush";
 import { MISSIONS, missionOf } from "../maps/missions";
-import type { World } from "../sim/world";
+import type { From, World } from "../sim/world";
 import { LEVELS, type Level } from "../sim/habits";
 import { score } from "../sim/score";
 import { paintPlan } from "./hud";
@@ -19,7 +19,7 @@ const KEYS: [string, string][] = [["W A S D", "이동"], ["Shift", "달리기"],
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 export class Screens {
   readonly el = document.getElementById("screen")!; open = ""; private back: (() => void) | null = null;
-  constructor(private api: { resume(): void; mission(id: string, from: "front" | "roof"): void; hq(): void; sound(k: string): void; changed(): void; gauge(): void }) {}
+  constructor(private api: { resume(): void; mission(id: string, from: From): void; hq(): void; sound(k: string): void; changed(): void; gauge(): void }) {}
   show(name: string, html: string, bind: (q: (s: string) => HTMLElement) => void, back: (() => void) | null = null): void { this.open = name; this.back = back; this.el.style.background = ""; this.el.innerHTML = html; this.el.className = "on"; const q = (s: string) => this.el.querySelector<HTMLElement>(s)!; bind(q); this.el.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => this.api.sound("ui"))); }
   close(): void { this.open = ""; this.back = null; this.el.className = ""; this.el.innerHTML = ""; }
   escape(): boolean { if (!this.open) return false; if (this.back) { this.back(); return true; } return false; }
@@ -54,12 +54,12 @@ export class Screens {
   }
   pause(mission: boolean): void { this.el.style.background = ""; const me = () => this.pause(mission); this.show("pause", `<div class="title"><h1 style="font-size:2.6rem">멈춤</h1><p></p><div class="row"><button class="go" id="go">계속하기</button>${mission ? "" : `<button id="pt">함께하기</button>`}<button id="keys">조작</button><button id="set">설정</button>${mission ? '<button id="hq">임무 포기하고 본부로</button>' : ""}</div></div>`, (q) => { q("#go").onclick = () => this.api.resume(); if (!mission) q("#pt").onclick = () => this.party?.open(me); q("#keys").onclick = () => this.keys(me); q("#set").onclick = () => this.setup(me); if (mission) q("#hq").onclick = () => this.api.hq(); }); }
   /** 고른 임무와 시작 자리. 창을 닫아도 남는다. */
-  private pick = 0; private from: "front" | "roof" = "front";
+  private pick = 0; private from: From = "front";
   /** 함께하기 창 (party.ts) */ party: { open(back: () => void): void; guest: unknown } | null = null;
   /** 펼친 쪽 */ private leaf = 0;
   /** 화면의 크기가 바뀌면 평면도를 다시 그린다. */ fit(): void { if (this.open === "brief") this.brief(); }
   brief(): void {
-    const M = missionOf(MISSIONS[this.pick].id, settings.mode), K = (id: string) => keyOf(id, settings.mode), D = MAPS[M.id], S = M.starts; if (!S) this.from = "front";
+    const M = missionOf(MISSIONS[this.pick].id, settings.mode), K = (id: string) => keyOf(id, settings.mode), D = MAPS[M.id], S = M.starts; if (!S?.some((q) => q.k === this.from)) this.from = "front";
     const tabs = MISSIONS.map((m, i) => `<button class="pill ${i === this.pick ? "on" : ""}" data-m="${i}">${m.title} <small>${m.level}</small>${top(K(m.id)) ? badge(top(K(m.id))!.grade) : ""}</button>`).join(""), plans = M.floors.map((f, i) => `<div><h2>${f}</h2><div><canvas id="p${i}"></canvas></div></div>`).join("");
     const col = (n: string, row: string, note: string) => `<div><h2>${n}</h2><div class="row">${row}</div><p>${note}</p></div>`, pill = (on: boolean, at: string, name: string) => `<button class="pill ${on ? "on" : ""}" ${at}>${name}</button>`;
     const picks = col("시작 자리", S ? S.map((q) => pill(this.from === q.k, `data-s="${q.k}"`, q.name)).join("") : `<span class="only">집 앞</span>`, S ? S.find((q) => q.k === this.from)!.note : "한 곳뿐이다") + col("난이도", (Object.keys(LEVELS) as Level[]).map((k) => pill(settings.level === k, `data-l="${k}"`, LEVELS[k].name)).join(""), LEVELS[settings.level].note) + col("모드", (Object.keys(MODES) as Mode[]).map((k) => pill(settings.mode === k, `data-mode="${k}"`, MODES[k].name)).join(""), MODES[settings.mode].note);
