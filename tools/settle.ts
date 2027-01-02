@@ -73,5 +73,5 @@ export function settle(def: ModelDef): ModelDef {
     while (seen.some(([k, d]) => Math.abs(d + n - up[k]) < NEAR)) n += LIFT;
     up.push(n);
   });
-  return { ...def, boxes: def.boxes.map((b, i) => (up[i] ? { ...b, inflate: (b.inflate ?? 0) + up[i] } : b)) };
+  return { ...def, boxes: def.boxes.map((b, i) => (up[i] && !b.still ? { ...b, inflate: (b.inflate ?? 0) + up[i] } : b)) };
 }

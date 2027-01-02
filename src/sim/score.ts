@@ -4,7 +4,7 @@ export interface Score { grade: string; points: number; rows: [string, string, n
 export function score(w: World): Score {
   const s = w.stats, sus = w.actors.filter((a) => a.side === "sus").length, civ = w.actors.filter((a) => a.side === "civ").length, done = w.phase === "clear", D = w.deal, k = D ? 0.8 : 1, rows: Score["rows"] = [];
   const add = (n: string, v: string, p: number) => rows.push([n, v, p]);
-  add("임무 완료", done ? "성공" : "실패", done ? 40 * k : 0); add("체포", `${s.arrests} / ${sus}`, Math.round((s.arrests / Math.max(1, sus)) * 30 * k)); add("제압 (중상)", `${s.downs}`, Math.round((s.downs / Math.max(1, sus)) * 18 * k)); add("사살", `${s.kills}`, Math.round((s.kills / Math.max(1, sus)) * 10 * k)); add("민간인 구조", `${s.civSafe} / ${civ}`, Math.round((s.civSafe / Math.max(1, civ)) * 30 * k));
+  add("임무 완료", done ? "성공" : "실패", done ? 40 * k : 0); const [A, B, K, C] = w.crush ? (civ ? [40, 34, 28, 20] : [60, 52, 45, 0]) : [30, 18, 10, 30]; /* 진압에서는 구조의 몫을 제압으로 옮긴다 */ add("체포", `${s.arrests} / ${sus}`, Math.round((s.arrests / Math.max(1, sus)) * A * k)); add("제압 (중상)", `${s.downs}`, Math.round((s.downs / Math.max(1, sus)) * B * k)); add("사살", `${s.kills}`, Math.round((s.kills / Math.max(1, sus)) * K * k)); if (civ || !w.crush) add("민간인 구조", `${s.civSafe} / ${civ}`, Math.round((s.civSafe / Math.max(1, civ)) * C * k));
   if (D) { const got = D.proofs.filter((p) => p.state === "got").length; add("증거 확보", `${got} / ${D.proofs.length}`, Math.round((got / D.proofs.length) * 20)); }
   if (s.freed) add("인질을 풀려나게 함", `${s.freed}`, 10 * s.freed);
   if (s.civDead) add("민간인 사망", `${s.civDead}`, -40 * s.civDead); { // 잘못 맞힌 것: 싸우는 중에 스친 것은 가볍게, 아닌 것은 무겁게, 죽인 것은 민간인 사망만큼

@@ -1,5 +1,6 @@
 // 모텔 총기 거래: 누가 어느 방에 있는지 모른 채 시작한다. 숙박부를 보면 알게 된다.
 // 조용하면 방마다 따로 싸우고, 시끄러우면 다른 방의 일당이 깨어나 장부를 없애거나, 모인다.
+import { castCrush } from "./crush";
 import { GUESTS, type Guest } from "../maps/motel";
 import { GUNS } from "./arms";
 import type { Spot } from "../maps/types";
@@ -19,11 +20,12 @@ const onBed = (g: Guest): { x: number; z: number; turn: number } => { const [x, 
 
 /** 사람과 증거를 놓는다. */
 export function castDeal(w: World): void {
-  const R = w.rng, D = w.map.def, order = R.shuffle([...GUESTS]), pair = R.chance(0.5) ? ["201", "202"] : ["304", "305"], n = R.int(3, 4), gang = [...GUESTS.filter((g) => pair.includes(g.no)), ...order.filter((g) => !pair.includes(g.no) && g.y > 0)].slice(0, n), rest = order.filter((g) => !gang.includes(g)), stay = rest.slice(0, 3);
+  const R = w.rng, D = w.map.def, order = R.shuffle([...GUESTS]), pair = R.chance(0.5) ? ["201", "202"] : ["304", "305"], n = w.crush ? 6 : R.int(3, 4), gang = [...GUESTS.filter((g) => pair.includes(g.no)), ...order.filter((g) => !pair.includes(g.no) && g.y > 0)].slice(0, n), rest = order.filter((g) => !gang.includes(g)), stay = w.crush ? [] : rest.slice(0, 3);
   const deal: Deal = (w.deal = { stays: GUESTS.map((g) => ({ g, who: gang.includes(g) ? "gang" : stay.includes(g) ? "guest" : "none" })), known: false, hint: new Set(), proofs: [], keys: new Set(), loud: 0, loudT: -99 });
   // 잠긴 방: 일당은 대개, 손님은 자주, 빈방은 가끔
   for (const s of deal.stays) { w.sp.doors[s.g.door].locked = R.chance(s.who === "gang" ? 0.8 : s.who === "guest" ? 0.6 : 0.3); if (s.who === "gang") { deal.keys.add(s.g.door); deal.keys.add(s.g.door + 1); } }
   w.sp.doors.forEach((d) => { if (/옆문|뒷문|사잇문/.test(d.def.name ?? "")) deal.keys.add(d.i); });
+  if (w.crush) { castCrush(w, gang.map((g) => `r${g.no}`)); return stash(w, deal, gang); }
   // 용의자: 방마다 둘쯤, 하나는 복도나 로비에서 망을 본다
   const T = D.tune!, count = R.int(T.sus[0], T.sus[1]), heavy = R.chance(0.6) ? 2 : 1, kinds = [...R.shuffle(["sus_heavy", "sus_tank"]).slice(0, heavy), "sus_dealer", ...R.shuffle(["sus_track", "sus_jacket", "sus_red", "sus_hood_b", "sus_jacket_b", "sus_hood", "sus_track"])]; w.setEase(T.ease);
   const spots = gang.map((g) => R.shuffle(D.sus.filter((s) => s.room === `r${g.no}`))), out: Spot[] = R.shuffle(D.sus.filter((s) => !/^r\d/.test(s.room))), folk = gang.map(() => 0);
@@ -40,7 +42,11 @@ export function castDeal(w: World): void {
   if (R.chance(T.hostage)) { const l = w.actors.filter((a) => a.brain && !a.gone && GUNS[a.guns[0]!.id].pistol && gang.some((g) => g.room === w.roomOf(a))), c = w.actors.filter((a) => a.side === "civ" && a.name === "투숙객").pop(); if (l.length && c) { const a = R.pick(l), s = D.civ.find((q) => q.room === D.rooms[w.roomOf(a)].id && !w.actors.some((o) => dist3(o, q) < 0.8)); if (s) { Object.assign(c, { x: s.x, y: s.y, z: s.z, px: s.x, py: s.y, pz: s.z, pose: "cower" }); const b = a.brain!; b.taker = true; b.rover = false; b.nerve = R.range(0.3, 0.75); } } }
   // 투숙객인 척 웅크린 일당: 등을 돌리면 권총을 꺼낸다
   if (R.chance(0.15 + (1 - w.ease) * 0.4)) { const l = w.actors.filter((a) => a.brain && !a.brain.taker && a.vest === "none" && GUNS[a.guns[0]!.id].pistol), c = stay.map((g) => D.civ.find((s) => s.room === `r${g.no}` && !w.actors.some((o) => dist3(o, s) < 0.8))).find(Boolean); if (l.length > 3 && c) { const a = l[l.length - 1], y = w.sp.ground(c.x, c.y, c.z, 0.2); Object.assign(a, { x: c.x, y: y > -5 ? y : c.y, z: c.z, px: c.x, py: c.y, pz: c.z, pose: "cower", guise: true, name: "투숙객", model: R.pick(["civ_man", "civ_man_b", "civ_woman_b"]) }); a.guns = [null, null, null]; a.brain!.fakeT = R.range(2.5, 6); a.brain!.home = v3(c.x, c.y, c.z); } }
-  // 증거: 총기 상자 둘과 장부. 저마다 다른 방의 침대 위에 있다
+  stash(w, deal, gang);
+}
+/** 증거를 둔다. */
+function stash(w: World, deal: Deal, gang: (typeof GUESTS)[0][]): void {
+  const R = w.rng; // 증거: 총기 상자 둘과 장부. 저마다 다른 방의 침대 위에 있다
   R.shuffle([...gang]).slice(0, 3).forEach((g, i) => { const p = onBed(g), y = w.sp.ground(p.x, g.y + 0.5, p.z, 0.05); deal.proofs.push({ k: i < 2 ? "crate" : "ledger", ...p, y: (y > g.y ? y : g.y + 0.55) + (i < 2 ? 0.037 : 0), room: g.room, state: "there", by: -1 }); });
 }
 /** 그 방의 일당인가. 장부를 맡은 이는 장부가 있는 방의 첫 사람이다. */

@@ -3,6 +3,7 @@ import { bystander } from "../render/outside";
 import { RIDE_AT } from "../render/stage";
 import type { Actor, World } from "../sim/world";
 import { lasts, LINES, RADIO, type Call } from "../sim/talk";
+import { CRUSH } from "../sim/dispatch";
 import type { Sound } from "./sound";
 import type { Hud } from "./hud";
 
@@ -18,7 +19,7 @@ export class Ride {
     this.yaw = Math.PI / 2; let t = 0.5; const mate = mates.slice(1).filter((m) => !m.man), by = mate.length ? mate[w.seed % mate.length] : null, V: Record<string, [string, number]> = { 모건: ["morgan", 0], 카터: ["carter", 1], 베크: ["beck", 2], 레이스: ["reyes", 3] };
     const gear = (m: Actor, at: number) => { const v = V[m.name]; if (!v) return 0; this.cues.push({ at, f: () => { snd.small("gearup", { gain: 0.7 }); } }, { at: at + 0.35, f: () => { const c = this.crew.find((a) => a.name === m.name); if (c) c.talkT = w.t; snd.talk(v[0] as never, `gear.${v[1]}`, false, { gain: 0.75 }); hud.say(m.name, "#9fc4e8", LINES.gear[v[1]]); } }); return 0.35 + lasts(LINES.gear[v[1]], `gear.${v[1]}`); };
     const call = (k: Call, at: number) => { this.cues.push({ at, f: () => { snd.talk("hq", `${k}.0`, true, { gain: 0.8 }); hud.say("상황실", "#8fb8d8", RADIO[k][0]); } }); return lasts(RADIO[k][0], `${k}.0`, true) + 0.35; };
-    if (!w.crew) { const s = START[w.map.def.id]; if (by) t += gear(by, 0.1) - 0.3; t += call(s, t); w.told(s); } else if (by) t += gear(by, 0.1) - 0.3; t += call(intel(w), t); this.cues.push({ at: t - 0.3, f: () => snd.small("vandoor", { gain: 0.9 }) }); this.len = t + 1.5; void rain; this.cues.sort((a, b) => a.at - b.at);
+    if (!w.crew) { const s = (w.crush ? CRUSH : START)[w.map.def.id]; if (by) t += gear(by, 0.1) - 0.3; t += call(s, t); w.told(s); } else if (by) t += gear(by, 0.1) - 0.3; t += call(intel(w), t); this.cues.push({ at: t - 0.3, f: () => snd.small("vandoor", { gain: 0.9 }) }); this.len = t + 1.5; void rain; this.cues.sort((a, b) => a.at - b.at);
   }
   look(dx: number, dy: number): void { const c = Math.PI / 2; this.yaw = Math.max(c - 1.5, Math.min(c + 1.5, this.yaw - dx)); this.pitch = Math.max(-0.9, Math.min(0.7, this.pitch - dy)); }
   skip(): void { if (this.t < this.len - 0.4) { this.t = this.len - 0.4; this.cues = []; this.snd.hush(); } }

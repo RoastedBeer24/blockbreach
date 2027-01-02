@@ -9,13 +9,14 @@ import { zapAgain } from "../sim/shock";
 import { treat } from "../sim/medic";
 import { fold, raise } from "../sim/ladder";
 import { blow, force, plant, setWedge, takeBot, throwBot } from "../sim/tools";
+import type { Mode } from "../sim/crush";
 import type { Level } from "../sim/habits";
 import type { Actor, Ev, World } from "../sim/world";
 import { diff, patch, purse, state, wear } from "./codec";
 import { Hall, type Here } from "./hall";
 import { BUILD, joiner, type Wire } from "./wire";
 
-export interface Start { k: "start"; id: string; from: "front" | "roof"; level: Level; seed: number; host: { name: string; kit: Kit }; guests: { name: string; kit: Kit }[]; you: number }
+export interface Start { k: "start"; id: string; from: "front" | "roof"; level: Level; mode: Mode; seed: number; host: { name: string; kit: Kit }; guests: { name: string; kit: Kit }[]; you: number }
 interface Peer { /** 본부에서의 번호 */ no: number; wire: Wire; name: string; kit: Kit | null; id: number; ready: boolean; last: ReturnType<typeof state> | null; purse: ReturnType<typeof purse> | null; ev: Ev[]; /** 손님이 알려 온 제 몸 */ self: Parameters<typeof wear>[2] }
 export const MAX = 4;
 type A = unknown[]; const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0), p3 = (v: unknown) => { const q = v as { x: number; y: number; z: number }; return { x: n(q?.x), y: n(q?.y), z: n(q?.z) }; };
@@ -48,7 +49,7 @@ export class Host {
     else if (m.k === "e") for (const e of m.e as Ev[]) if (/^(step|climb|land|rope|ladder|mask|drip|blow)$/.test(e.t)) w.ev.push({ ...e, but: a.id });
   }
   /** 임무를 시작한다. 준비된 손님만 데려간다. */
-  start(id: string, from: Start["from"], level: Level, seed: number): Start { const me = this.me(), l = this.peers.filter((p) => p.kit); this.w = null; this.hall.clear(); const s: Start = { k: "start", id, from, level, seed, host: me, guests: l.map((p) => ({ name: p.name, kit: p.kit! })), you: -1 }; for (const p of this.peers) p.id = -1; l.forEach((p, i) => { p.ready = false; p.wire.send(JSON.stringify({ ...s, you: i })); }); this.waitFor = l; return s; }
+  start(id: string, from: Start["from"], level: Level, seed: number, mode: Mode = "normal"): Start { const me = this.me(), l = this.peers.filter((p) => p.kit); this.w = null; this.hall.clear(); const s: Start = { k: "start", id, from, level, mode, seed, host: me, guests: l.map((p) => ({ name: p.name, kit: p.kit! })), you: -1 }; for (const p of this.peers) p.id = -1; l.forEach((p, i) => { p.ready = false; p.wire.send(JSON.stringify({ ...s, you: i })); }); this.waitFor = l; return s; }
   private waitFor: Peer[] = [];
   /** 세계가 만들어졌다. 손님마다 제 몸을 맡긴다. */
   enter(w: World): void { this.w = w; this.began = performance.now(); w.seats.forEach((s, i) => { const p = this.waitFor[i]; if (p && this.peers.includes(p)) p.id = s.me.id; else w.vacate(s.me); }); }

@@ -109,12 +109,13 @@ export const THROWS: Record<ThrowId, { name: string; kind: string; weight: numbe
 export const GLOWS = 6;
 export const POUCH = 4;
 /** 진입 도구. 한 사람이 하나씩 맡는다. */
-export type ToolId = "none" | "shield" | "halligan" | "picks" | "slugs" | "charge" | "robot" | "medkit" | "ladder" | "camera";
+export type ToolId = "none" | "shield" | "halligan" | "picks" | "ram" | "slugs" | "charge" | "robot" | "medkit" | "ladder" | "camera";
 export const TOOLS: Record<ToolId, { name: string; kind: string; weight: number; model: string; /** 가진 수 */ n: number; note: string }> = {
   none: { name: "없음", kind: "진입 도구", weight: 0, model: "", n: 0, note: "가장 가볍다. 팀은 파성추를 함께 쓴다." },
-  shield: { name: "Baker Batshield", kind: "방탄 방패", weight: 6.8, model: "batshield", n: 0, note: "권총탄과 산탄을 막는다. 소총탄은 뚫린다. 권총이나 비살상 무기를 들면 앞을 가리고, 주무기를 들면 등에 멘다. 앉으면 발끝까지 가린다." },
+  shield: { name: "Baker Batshield", kind: "방탄 방패", weight: 6.8, model: "batshield", n: 0, note: "권총탄과 산탄을 막는다. 소총탄은 뚫린다. Y를 누르면 한 손 무기와 함께 들고, 다시 누르거나 주무기를 들면 등에 멘다. 앉으면 발끝까지 가린다." },
   halligan: { name: "Pro-Bar 할리건", kind: "지렛대", weight: 3.9, model: "halligan", n: 0, note: "잠긴 문과 쐐기 박힌 문을 3초쯤에 벌려 연다. 부수는 것보다 훨씬 조용하고, 몇 번이든 쓴다." },
-  picks: { name: "SouthOrd PXS-14", kind: "자물쇠 따개", weight: 0.14, model: "picks", n: 0, note: "잠긴 문을 거의 소리 없이 연다. 6초쯤 걸리고 그동안 무방비다. 쐐기 박힌 문은 못 연다." },
+  ram: { name: "Blackhawk MonoShock", kind: "파성추", weight: 15.7, model: "ram", n: 0, note: "잠긴 문과 쐐기 박힌 문을 한 번에 부순다. 문 뒤에 선 사람은 휘청인다. 몹시 무거워 걸음이 느려지고, 소리가 크다." },
+  picks: { name: "SouthOrd PXS-14", kind: "자물쇠 따개", weight: 0.14, model: "pickset", n: 0, note: "잠긴 문을 거의 소리 없이 연다. 6초쯤 걸리고 그동안 무방비다. 쐐기 박힌 문은 못 연다." },
   slugs: { name: "CTS 2570", kind: "문 파괴용 산탄", weight: 0.3, model: "slugs", n: 6, note: "자물쇠를 한 발에 부순다. 가장 빠르지만 총소리가 난다. Remington 870이 있어야 한다." },
   charge: { name: "스트립 폭약", kind: "폭파 장약", weight: 1, model: "charge", n: 2, note: "문에 붙이고 물러서서 터뜨린다. 문 너머 가까이 있던 사람은 크게 휘청이거나 다친다. 가장 시끄럽다." },
   robot: { name: "Throwbot 2", kind: "정찰 로봇", weight: 1.3, model: "robot", n: 1, note: "던져 넣고 손에 든 화면으로 조종한다. 어두워도 흑백으로 보인다. 다시 주워 쓴다." },

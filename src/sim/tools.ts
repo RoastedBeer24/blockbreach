@@ -23,10 +23,10 @@ export function onPlate(r: Rect, X: number, Y: number, Z: number, dx: number, dy
   if (Math.abs(dz) < 1e-4) return null; const t = (r.z - Z) / dz; if (t < 0) return null; const x = X + dx * t, y = Y + dy * t; if (x < r.x0 || x > r.x1 || y < r.y0 || y > r.y1) return null;
   const u = x - (r.x0 + r.x1) / 2, v = y - (r.y1 - PLATE.tall); return v > 0.61 && Math.abs(u) > 0.195 ? null : { t, u, v };
 }
-/** 방패를 들 수 있는 때: 한 손으로 쓰는 것을 들었을 때. 두 손이 필요하면 등에 멘다. */
+/** 방패를 들 수 있는 때: 한 손으로 쓰는 것을 들었을 때. 두 손이 필요하면 등에 멘다. 사람은 들기로 했을 때만 든다 (raised). */
 export function stepGuard(w: World, a: Actor): void {
   if (a.gear !== "shield") { a.guard = 0; return; }
-  const one = (a.slot === 1 || a.slot === 2) && a.hp > 0 && a.pose === "stand" && !a.climb && a.rung === undefined && !a.seat && a.cuffer < 0 && !a.tool && !(a === w.me && (w.haul || w.hands)) && a.order?.k !== "mend";
+  const one = (!a.man || !!a.raised) && (a.slot === 1 || a.slot === 2) && a.hp > 0 && a.pose === "stand" && !a.climb && a.rung === undefined && !a.seat && a.cuffer < 0 && !a.tool && !(a === w.me && (w.haul || w.hands)) && a.order?.k !== "mend";
   a.guard = near(a.guard, !one ? 0 : a.run ? 0.72 : a.reload > 0 ? 0.55 : 1, DT * (one ? 3.4 : 4.4));
 }
 

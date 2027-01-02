@@ -3,6 +3,8 @@ import { dist3, v3, type Rng, type V3 } from "./math";
 import { lasts, RADIO, type Call } from "./talk";
 import type { World } from "./world";
 
+/** 진압 모드의 첫 무전 */
+export const CRUSH: Record<string, Call> = { house: "crushHouse", motel: "crushMotel", cold: "crushCold" };
 export class Dispatch {
   private done = new Set<Call>(); private wait: { k: Call; at: number; by: number }[] = []; private lastT = 0; private moved = { x: 0, z: 0, t: 0 }; private arrests = 0; private calls = 0; private power = true; private turn = 0; private next = 6; private near: Record<string, number> = {};
   constructor(private rng: Rng) {}
@@ -13,7 +15,7 @@ export class Dispatch {
   heard(k: Call): void { this.done.add(k); }
   step(w: World): void { w.mission ? this.field(w) : this.station(w); }
   private field(w: World): void {
-    const S = w.stats, cops = w.actors.filter((a) => a.side === "cop"), D = w.deal; if (w.t > 1.4 && !this.done.has("startHouse") && !this.done.has("startMotel") && !this.done.has("startRoof") && !this.done.has("startCold")) this.ask(w, w.map.def.id === "house" ? "startHouse" : w.map.def.id === "cold" ? "startCold" : w.from === "roof" ? "startRoof" : "startMotel", 0.4, 30);
+    const S = w.stats, cops = w.actors.filter((a) => a.side === "cop"), D = w.deal; if (w.t > 1.4 && !(["startHouse", "startMotel", "startRoof", "startCold", "crushHouse", "crushMotel", "crushCold"] as Call[]).some((k) => this.done.has(k))) this.ask(w, w.crush ? CRUSH[w.map.def.id] : w.map.def.id === "house" ? "startHouse" : w.map.def.id === "cold" ? "startCold" : w.from === "roof" ? "startRoof" : "startMotel", 0.4, 30);
     for (const e of w.ev) if (e.t === "shot" && !e.quiet && e.gun !== "taser7" && e.gun !== "bola") this.ask(w, "shots", 3.5, 14); else if (e.t === "blast") this.ask(w, "blast", 2.5); else if (e.t === "alarm") this.ask(w, "alarm", 1.5); else if (e.t === "ui" && e.k === "clue") this.ask(w, "clue", 2);
     if (S.arrests > this.arrests) { if (this.arrests === 0 || S.arrests === 4) { this.done.delete("arrest"); this.ask(w, "arrest", 2.4, 10); } this.arrests = S.arrests; } if (S.civSafe) this.ask(w, "civ", 3.2, 14);
     const held = w.actors.some((a) => a.grab >= 0 && a.hp > 0); if (held) this.ask(w, "hostage", 3.5, 10); else if (this.done.has("hostage") && S.freed) this.ask(w, "freed", 2.4); if (cops.some((a) => a !== w.me && a.hp <= 0)) this.ask(w, "officer", 3, 12); if (S.civHurt || S.civDead) this.ask(w, "civHurt", 3, 12); if (S.friendly) this.ask(w, "friendly", 3.4, 12);

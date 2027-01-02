@@ -1,6 +1,7 @@
 // 지난 출동. 임무마다 난이도별 가장 좋은 성적과 최근 몇 판을 이 브라우저에 담아 둔다.
 import { LEVELS, type Level } from "../sim/habits";
 import { score } from "../sim/score";
+import type { Mode } from "../sim/crush";
 import type { World } from "../sim/world";
 /** 한 판의 성적. at은 마친 때(밀리초), sec는 걸린 시간(초) */
 export interface Mark { grade: string; points: number; sec: number; level: Level; at: number; men: number; why: string }
@@ -17,6 +18,8 @@ export function tidyBook(v: unknown): Record<string, Page> {
   return out;
 }
 const book: Record<string, Page> = (() => { try { return tidyBook(JSON.parse(localStorage.getItem(KEY) ?? "{}")); } catch { return {}; } })();
+/** 기록을 담는 이름. 진압은 따로 적는다. */
+export const keyOf = (id: string, mode: Mode): string => (mode === "crush" ? `${id}:crush` : id);
 export const page = (id: string): Page => book[id] ?? { runs: [], best: {}, n: 0, won: 0 };
 /** 점수가 높은 쪽, 같으면 빨리 마친 쪽이 낫다. */
 export const beats = (a: Mark, b: Mark | undefined): boolean => !b || a.points > b.points || (a.points === b.points && a.sec < b.sec);

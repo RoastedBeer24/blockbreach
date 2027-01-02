@@ -40,6 +40,8 @@ export interface BoxDef {
   to: V3;
   /** 사방으로 부풀리는 양. 겹친 면이 깜빡이지 않게 살짝 띄울 때 쓴다. */
   inflate?: number;
+  /** 부풀려 띄우지 않는다: 손으로 겹치지 않게 놓은 아주 얇은 것 */
+  still?: boolean;
   /** 블록만 따로 돌리는 각도(도)와 그 축이 지나는 점. 한 축만 돌린다. pivot이 없으면 블록의 가운데. */
   rot?: V3;
   pivot?: V3;

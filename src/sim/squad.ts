@@ -214,7 +214,7 @@ export function stepOfficer(w: World, a: Actor): void {
     if (w.t - m.shout > 2.4 && T.stun <= 0) { m.shout = w.t; if (w.t - (w.squad.cryT ?? -9) > 1.3) { w.squad.cryT = w.t; w.shout(a); } else T.warned = w.t; } // 한 사람이 외치면 나머지는 겨눈다
     // 겨누거나 쏘는 놈만 쏜다. 경고한 뒤에도 무기를 든 채면 쏜다
     const soft = !!GUNS[w.gunOf(a)?.id ?? "m4a1"].soft; // 비살상 총은 경고만 듣지 않아도 쏜다
-    const free = m.react <= 0 && T.stun <= 0 && (hot || (w.t - T.warned < 9 && w.t - m.shout > 1.3 && T.aiming) || (soft && w.t - T.warned < 9 && w.t - m.shout > 0.7 && dist2(a, T) < 14)) && off < 0.09;
+    const free = m.react <= 0 && T.stun <= 0 && (hot || (w.crush && T.grab < 0) || (w.t - T.warned < 9 && w.t - m.shout > 1.3 && T.aiming) || (soft && w.t - T.warned < 9 && w.t - m.shout > 0.7 && dist2(a, T) < 14)) && off < 0.09;
     const wall = free ? lined(w, a, T) : undefined;
     if (wall && wall.side !== "cop" && dist2(a, wall) < 0.8) { const k = 1.6 / Math.max(0.05, dist2(a, wall)); a.vx = damp(a.vx, (a.x - wall.x) * k, 10, DT); a.vz = damp(a.vz, (a.z - wall.z) * k, 10, DT); return; } // 묶던 사람에게서 비켜서서 쏜다
     if (wall && wall.side === "cop" && !mv && !m.cov && w.t > (m.slipT ?? 0)) { m.slipT = w.t + 0.8; m.cov = slip(w, a, T); }

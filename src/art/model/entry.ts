@@ -32,10 +32,23 @@ const halligan = tool("halligan", [], (b) => {
   add("body", [-1.9, -1.9, 17.6], [1.9, 1.9, 22], st); strip("body", [[1.4, 20], [7, 20.4], [12, 22], [16.4, 25]], [3, 2, 1.1, 0.3], [1.9, 2.3, 2.6, 2.7], st); strip("body", [[15.4, 24.2], [17, 25.6]], [0.4, 0.12], 2.7, pol);
   for (const [a, r] of [[1.6, 1.5], [5, 1.15], [8.4, 0.8], [11.6, 0.4]]) tube("body", "x", 0, 20, r, a, a + 3.7, a > 11 ? pol : st);
 }, 4);
+/** 손에 드는 따개와 돌림쇠. 돌림쇠는 가만히 둘 때 따개 아래에 떨어져 있다 (view.ts가 손의 자리로 옮긴다). */
+const steel = mat(G.bright, { v: 0.42, g: 0.75, w: 0.12, n: 0.05 }), hold = mat(G.poly, { v: 0.36, g: 0.1, n: 0.08 }, (_t, p) => (p.v % 0.5 < 0.16 ? -0.16 : 0.03));
 const picks = tool("picks", [{ name: "pick", pivot: [0, 0, 0] }, { name: "wrench", pivot: [0, 0, 0] }], (b) => {
-  const { add, strip } = b, h = mat(G.poly, { v: 0.5, g: 0.2, w: 0.12 }, engrave([{ s: "SOUTHORD", side: -1, z: 1, y: 0.28, k: 0.11, c: ink }]));
-  add("pick", [-0.28, -0.5, 0], [0.28, 0.5, 8.4], h); add("pick", [-0.34, -0.36, 7.8], [0.34, 0.36, 8.8], h); add("pick", [-0.07, -0.16, -7.6], [0.07, 0.16, 0.2], M.bright); strip("pick", [[0.05, -7.4], [0.42, -8.2], [0.1, -8.8]], 0.2, 0.07, M.bright);
-  add("wrench", [-0.3, -0.08, -1], [0.3, 0.08, 8], M.bright); add("wrench", [-0.3, -0.1, -1.2], [0.3, 1.8, -1], M.bright); add("wrench", [-0.36, -0.14, 6], [0.36, 0.14, 8.4], M.red);
+  const { add, strip } = b, W = -2.6; add("pick", [-0.26, -0.46, 0.3], [0.26, 0.46, 8.2], hold); add("pick", [-0.2, -0.34, -0.1], [0.2, 0.34, 0.3], hold); add("pick", [-0.2, -0.36, 8.2], [0.2, 0.36, 8.6], hold);
+  strip("pick", [[0, 0.2], [0, -7.2]], 0.24, 0.08, steel); strip("pick", [[0, -7.1], [0.2, -7.8], [0.34, -8.3], [0.06, -8.8]], [0.2, 0.2, 0.2, 0.1], 0.08, steel);
+  add("wrench", [-0.21, W - 0.05, -1], [0.21, W + 0.05, 8], steel); add("wrench", [-0.21, W - 0.05, -1.1], [0.21, W + 1.5, -1], steel);
+}, 9);
+/** 장비 창에 보이는 한 벌: 지퍼 지갑을 펼쳐 놓은 모습. 왼쪽(-X)에서 본다. */
+const pickset = tool("pickset", [], (b) => {
+  const { add, strip } = b, hide = mat(G.poly, { v: 0.3, g: 0.12, n: 0.16 }), seam = mat(G.poly, { v: 0.5, g: 0.06 }, (_t, p) => (p.u % 0.5 < 0.2 ? 0.16 : -0.06)), zip = mat(G.steel, { v: 0.6, g: 0.5 }, (_t, p) => ((p.u + p.v) % 0.44 < 0.2 ? 0.14 : -0.2));
+  add("body", [0, -6.4, -9.6], [0.7, 6.4, 9.6], hide); for (const s of [-1, 1]) { add("body", [-0.12, s * 6.1 - 0.16, -9.3], [0.1, s * 6.1 + 0.16, 9.3], zip); add("body", [-0.12, -6, s * 9.3 - 0.16], [0.1, 6, s * 9.3 + 0.16], zip); }
+  // 아래 주머니와 위의 고무띠: 손잡이는 주머니에, 날은 띠 밑에 꽂힌다
+  add("body", [-0.7, -5.7, -8.8], [0.02, -2.4, 8.8], hide); add("body", [-0.76, -2.56, -8.8], [-0.5, -2.3, 8.8], seam); add("body", [-0.42, 1.5, -8.8], [-0.2, 2.1, 8.8], seam);
+  const tip: ((z: number) => [number, number][])[] = [(z) => [[z, 4.4], [z + 0.34, 5], [z + 0.3, 5.3]], (z) => [[z, 4.4], [z + 0.2, 4.7], [z - 0.16, 5], [z + 0.2, 5.3]], (z) => [[z, 4.3], [z + 0.3, 4.6], [z, 5.1]], (z) => [[z, 4.4], [z - 0.34, 5], [z - 0.3, 5.3]], (z) => [[z, 4.4], [z + 0.26, 4.8], [z, 5.2]]];
+  const up = (z: number, y0: number, y1: number, r: number, m: ReturnType<typeof mat>) => add("body", [-0.36, y0, z - r], [-0.06, y1, z + r], m);
+  for (let i = 0; i < 10; i++) { const z = -8 + i * 1.24; add("body", [-0.6, -5, z - 0.38], [-0.16, -0.3, z + 0.38], hold); up(z, -0.55, 4.45, 0.11, steel); const t = tip[i % 5](0); for (let k = 0; k < t.length - 1; k++) { const [a, c] = [t[k], t[k + 1]]; add("body", [-0.3 + k * 0.06, Math.min(a[1], c[1]) - 0.06, z + Math.min(a[0], c[0]) - 0.1], [-0.1 + k * 0.03, Math.max(a[1], c[1]) + 0.06, z + Math.max(a[0], c[0]) + 0.1], steel); } }
+  for (let i = 0; i < 4; i++) { const z = 4.9 + i * 1.12; up(z, -4.7, 4 - i * 0.4, 0.17, steel); add("body", [-0.29, 3.74 - i * 0.4, z + 0.1], [-0.12, 3.94 - i * 0.4, z + 0.8], steel); } void strip; for (const q of b.boxes) q.still = true;
 }, 9);
 /** 문에 붙이는 폭약 띠. z=0이 문짝, +Z가 붙이는 사람 쪽. */
 const charge = tool("charge", [{ name: "lamp", pivot: [0, 8, 2] }], (b) => {
@@ -84,4 +97,4 @@ const ladderFold = tool("climb_fold", [], (b) => {
   for (let i = 0; i < 12; i++) { const y = -32 + i * 5.7; add("body", [-18.6, y - 1.5, -1.9], [18.6, y + 1.5, 1.9], alu); for (const s of [-1, 1]) { add("body", [s > 0 ? 16.4 : -23.4, y - 2.5, -3.3], [s > 0 ? 23.4 : -16.4, y + 2.5, 3.3], collar); add("body", [s > 0 ? 13.4 : -16.2, y - 1, 1.6], [s > 0 ? 16.2 : -13.4, y + 0.6, 3], thumb); } }
   for (const x of [-9, 6]) { add("body", [x, -33, 1.9], [x + 3, 33, 2.5], M.stipple); add("body", [x, -33, -2.5], [x + 3, 33, -1.9], M.stipple); } add("body", [-3, 31.6, -1], [3, 36, 1], M.stipple);
 }, 3);
-export const entry: ModelDef[] = [ladder, ladderFold, shield, halligan, picks, charge, clicker, slugs, robot, trip, medkit];
+export const entry: ModelDef[] = [ladder, ladderFold, shield, halligan, picks, pickset, charge, clicker, slugs, robot, trip, medkit];

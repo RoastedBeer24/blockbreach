@@ -7,7 +7,7 @@ import type { Actor, World } from "./world";
 export const ALARM = 12;
 const armed = (w: World, o: Actor) => !!o.brain && w.able(o) && !!w.gunOf(o) && o.grab < 0;
 /** 지금 찾아 나선 사람의 수와, 한꺼번에 나설 수 있는 수. */
-const hunting = (w: World) => w.actors.filter((o) => o.brain && o.hp > 0 && (o.brain.mode === "look" || o.brain.flank)).length, packs = (w: World) => (w.ease > 0.75 ? 1 : w.ease > 0.3 ? 2 : 3);
+const hunting = (w: World) => w.actors.filter((o) => o.brain && o.hp > 0 && (o.brain.mode === "look" || o.brain.flank)).length, packs = (w: World) => (w.ease > 0.75 ? 1 : w.ease > 0.3 ? 2 : 3) + (w.crush && w.ease < 0.75 ? 1 : 0);
 /** 얼마나 나서는가 0..1. 배짱과 난이도에 그때의 기분을 더한다. */
 const bold = (w: World, b: Brain) => clamp(b.nerve * 0.65 + (1 - w.ease) * 0.35 + w.rng.range(-0.18, 0.18));
 const spot = (w: World, n: number): V3 => v3(w.nav.x[n], w.nav.y[n], w.nav.z[n]);

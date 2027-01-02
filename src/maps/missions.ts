@@ -1,8 +1,9 @@
 // 임무마다의 이름과 브리핑 글, 고를 수 있는 시작 자리.
+import type { Mode } from "../sim/crush";
 /** 브리핑의 사진과 사람. 그림은 tools/photos.mjs가 찍는다. */
 export interface Photo { img: string; text: string }
 export interface Face { img: string; name: string; text: string; foe: boolean }
-export interface Mission { /** 현장 사진 */ photos: Photo[]; /** 알려진 사람 */ people: Face[]; /** 신고나 첩보의 기록 */ log: { head: string; lines: [string, string][]; tail: string }; id: string; title: string; level: string; lead: string; body: string; ways: string; goal: string; floors: string[]; /** 시작 자리. 첫째가 처음 고른 것이다 */ starts?: { k: "front" | "roof"; name: string; note: string }[] }
+export interface Mission { /** 현장 사진 */ photos: Photo[]; /** 알려진 사람 */ people: Face[]; /** 신고나 첩보의 기록 */ log: { head: string; lines: [string, string][]; tail: string }; id: string; title: string; level: string; lead: string; body: string; ways: string; goal: string; floors: string[]; /** 진압 모드의 글 (crush.ts). only는 사람 쪽에 남길 그림 */ crush: { lead: string; body: string; goal: string; only: string[]; log: Mission["log"] }; /** 시작 자리. 첫째가 처음 고른 것이다 */ starts?: { k: "front" | "roof"; name: string; note: string }[] }
 export const MISSIONS: Mission[] = [
   {
     id: "house", title: "주택가 인질 사건", level: "첫 임무",
@@ -14,6 +15,11 @@ export const MISSIONS: Mission[] = [
       { img: "civ_woman", name: "마라 헤일", text: "집주인. 보석 감정사로, 맡은 물건을 서재 금고에 두는 일이 있다.", foe: false }, { img: "civ_man", name: "오언 헤일", text: "마라의 배우자. 저녁에는 대개 집에 있다.", foe: false }, { img: "civ_elder", name: "로절린드 헤일", text: "오언의 어머니. 걸음이 느리다.", foe: false },
       { img: "sus_hood", name: "신원 미상", text: "두건과 복면. 이웃이 본 사람은 셋이지만 더 있을 수 있다.", foe: true }, { img: "sus_heavy", name: "신원 미상", text: "조끼를 입고 긴 총을 든 자를 보았다는 말이 있다.", foe: true },
     ],
+    crush: {
+      lead: "강도들이 부른 패거리가 집을 통째로 차지하고 버티고 있습니다. 용의자는 <b>10명에서 12명</b>입니다. 집주인 <b>마라 헤일</b> 한 명이 아직 안에 붙들려 있습니다.",
+      body: "협상은 깨졌습니다. 무장한 자는 경고 없이 쏴도 됩니다. 항복한 자는 쏘지 마세요. 집 안을 모두 제압하고 마라 헤일을 데리고 나옵니다.", goal: "용의자를 모두 제압하고 마라 헤일을 구한다", only: ["civ_woman", "sus_hood", "sus_heavy"],
+      log: { head: "현장 보고 · 22시 31분", lines: [["순찰", "승합차 두 대가 저지선을 들이받고 들어왔다. 일고여덟 명이 집으로 뛰어들었다."], ["상황실", "갇힌 사람은?"], ["순찰", "둘은 창으로 빠져나왔다. 집주인이 아직 안에 있다."], ["상황실", "안에서 뭐라고 하나?"], ["순찰", "대답 대신 총을 쏜다."]], tail: "22시 38분, 진압 명령이 떨어졌다." },
+    },
     log: { head: "신고 전화 · 20시 47분", lines: [["신고자", "옆집인데요, 헤일 씨네 집에 사람들이 들어갔어요. 문을 부수는 소리가 났어요."], ["상황실", "몇 명인지 보셨습니까?"], ["신고자", "셋… 아니, 더 있어요. 하나는 긴 총을 들었어요."], ["상황실", "집 안에 누가 있는지 아십니까?"], ["신고자", "차가 그대로 있으니까 누군가는 있을 거예요. 방금 위층 커튼이 움직였어요."]], tail: "20시 53분, 순찰차가 집을 에워쌌다. 안에서는 대답이 없다." },
   },
   {
@@ -26,6 +32,11 @@ export const MISSIONS: Mission[] = [
       { img: "sus_dealer", name: "빅터 솔", text: "총을 파는 사람. 오늘 밤의 거래를 꾸몄다. 권총이나 산탄총을 지닌다.", foe: true }, { img: "sus_tank", name: "솔의 경호", text: "연발총과 방탄복. 한두 명이 늘 곁을 지킨다.", foe: true }, { img: "sus_track", name: "운반책", text: "상자를 나르는 자들. 몇 명인지는 모른다.", foe: true },
       { img: "civ_man_b", name: "야간 직원", text: "1층 로비나 사무실에 있다. 일당이 아니다.", foe: false }, { img: "civ_woman", name: "투숙객", text: "세 방에 나누어 묵는다. 일당이 손님인 척할 수도 있다.", foe: false },
     ],
+    crush: {
+      lead: "거래가 깨지자 사 갈 쪽과 솔의 일당이 함께 모텔에 틀어박혔습니다. 용의자는 <b>16명에서 18명</b>, 방탄복을 입은 자가 여럿입니다. 투숙객과 직원은 모두 빠져나왔습니다.",
+      body: "안에 있는 사람은 모두 용의자입니다. 무장한 자는 경고 없이 쏴도 됩니다. 항복한 자는 쏘지 마세요. <b>총기 상자 2개와 거래 장부</b>도 확보해야 합니다. <b>1층 사무실의 숙박부</b>를 보면 일당이 빌린 방이 평면도에 표시됩니다.", goal: "일당을 모두 제압하고 증거를 확보한다", only: ["sus_dealer", "sus_tank", "sus_track"],
+      log: { head: "잠복 기록 · 마지막 날", lines: [["23시 50분", "사 갈 쪽의 차 세 대가 도착. 모두 긴 가방을 들었다."], ["00시 06분", "2층에서 총소리. 투숙객들이 뛰어나온다."], ["00시 11분", "야간 직원까지 나왔다. 안에 남은 손님은 없다고 한다."], ["00시 14분", "일당이 창마다 사람을 세운다. 나올 생각이 없다."]], tail: "장부를 없애기 전에 들어간다." },
+    },
     log: { head: "잠복 기록 · 6일째", lines: [["18시 20분", "솔이 도착. 긴 상자 여럿을 2층과 3층으로 나누어 옮긴다."], ["19시 05분", "방마다 한 사람씩 문을 열어 보고 무언가를 문틀에 붙인다. 함정으로 보인다."], ["20시 40분", "사 갈 쪽에서 전화. “자정에 간다. 장부를 준비해 둬.”"], ["21시 10분", "망보는 자 하나가 방을 나와 돌아다닌다."]], tail: "사 갈 사람이 오기 전에 들어간다. 장부가 남아 있어야 산 사람들까지 잡을 수 있다." },
     starts: [{ k: "front", name: "정문", note: "숙박부가 가깝다" }, { k: "roof", name: "옥상", note: "창으로 덮친다" }],
   },
@@ -39,8 +50,14 @@ export const MISSIONS: Mission[] = [
       { img: "sus_heavy", name: "신원 미상", text: "방탄조끼와 긴 총. 점거를 이끄는 것으로 보인다.", foe: true }, { img: "sus_jacket", name: "빼돌린 쪽의 운전사", text: "석 달 동안 밤마다 같은 트럭을 몰았다.", foe: true }, { img: "worker_c", name: "조끼를 입은 일당", text: "사물함에서 조끼를 훔쳐 입었다. 몇 명인지는 모른다.", foe: true },
       { img: "worker_b", name: "야간 직원", text: "주황이나 노란 작업 조끼. 겁에 질려 숨어 있다.", foe: false }, { img: "worker_a", name: "지게차 기사", text: "처음 신고한 사람. 전화가 끊겼다.", foe: false },
     ],
+    crush: {
+      lead: "점거한 일당이 무장한 사람을 더 불러들였습니다. 용의자는 <b>16명에서 18명</b>, 연발총을 든 자가 여럿입니다. 처음 신고한 <b>지게차 기사</b> 한 명이 아직 숨어 있습니다.",
+      body: "나머지 직원은 모두 빠져나왔고, 조끼를 훔쳐 입은 자도 없습니다. 작업 조끼를 입은 사람은 지게차 기사뿐입니다. 무장한 자는 경고 없이 쏴도 됩니다. 항복한 자는 쏘지 마세요. 냉동실은 찬 김 때문에 몇 걸음 앞만 보입니다.", goal: "일당을 모두 제압하고 지게차 기사를 구한다", only: ["sus_heavy", "sus_jacket", "worker_a"],
+      log: { head: "현장 보고 · 02시 40분", lines: [["순찰", "직원 다섯이 북쪽 비상문으로 나왔다. 지게차 기사가 안 보인다고 한다."], ["상황실", "전화한 사람인가?"], ["순찰", "그렇다. 그사이 트럭 두 대가 뒤로 들어갔다. 짐칸에 사람이 가득했다."], ["상황실", "몇 명이나 되나?"], ["순찰", "열은 넘는다. 전부 총을 들었다."]], tail: "02시 47분, 진압 명령이 떨어졌다." },
+    },
     log: { head: "신고 전화 · 01시 12분", lines: [["신고자", "노스웰 냉동 창고예요. 사장 몰래 짐을 빼돌리던 놈들이 총을 꺼냈어요."], ["상황실", "지금 어디 계십니까?"], ["신고자", "선반 뒤요. 다들 흩어졌어요. 저놈들이 우리 조끼를 뺏어 입었어요."], ["상황실", "조끼를요?"], ["신고자", "멀리서 보면 누가 누군지 몰라요. 위쪽 통로에도 하나 올라갔……"]], tail: "01시 13분, 전화가 끊겼다. 트럭 한 대가 시동을 켠 채 서 있다." },
     starts: [{ k: "front", name: "앞마당", note: "하역장으로 들어간다" }, { k: "roof", name: "옥상", note: "2층 창으로 덮친다" }],
   },
 ];
-export const missionOf = (id: string): Mission => MISSIONS.find((m) => m.id === id) ?? MISSIONS[0];
+/** 모드를 주면 진압의 글로 바꿔 준다. */
+export const missionOf = (id: string, mode: Mode = "normal"): Mission => { const M = MISSIONS.find((m) => m.id === id) ?? MISSIONS[0], C = M.crush; return mode === "crush" ? { ...M, lead: C.lead, body: C.body, goal: C.goal, log: C.log, people: M.people.filter((p) => C.only.includes(p.img)) } : M; };
